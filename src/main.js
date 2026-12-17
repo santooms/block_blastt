@@ -183,10 +183,15 @@ export function mount(root,platform){
     score.classList.add('rolling')
     const start=performance.now()
     const duration=Math.min(950,150+14*(to-from))
+    let last=from
     function tick(){
       const fraction=Math.min(1,(performance.now()-start)/duration)
-      if(fraction>=1) return finishRoll()
-      const shown=from+Math.floor((to-from)*fraction)
+      // Show every step for ordinary awards, even on slower displays.
+      // Very large combos catch up within the animation budget.
+      const expected=from+Math.floor((to-from)*fraction)
+      const shown=to-from<=50?Math.min(last+1,expected):expected
+      if(shown>=to) return finishRoll()
+      last=shown
       score.dataset.shown=shown
       reel.dataset.digits=fmt(shown)
       rollFrame=requestAnimationFrame(tick)
@@ -332,6 +337,7 @@ export function mount(root,platform){
   listen(root,'click',e=>{
     const b=e.target.closest('button')
     if(!b || b.disabled) return
+    if(b.closest('.shade') && reveal?.playState==='running' && notice) return
     unlock()
     if(b.dataset.action!=='sound' && !hidden && endless.sound) uiAudio.click?.()
     if(b.dataset.stage){
@@ -499,7 +505,8 @@ export function mount(root,platform){
         flash.onfinish=()=>banner.remove()
         delay+=1100
       }
-      reveal=find('.shade').animate([
+      const shade=find('.shade')
+      reveal=shade.animate([
         {opacity:0,pointerEvents:'none'},
         {opacity:1,pointerEvents:'none'}
       ],{delay,duration:calm?1:115,fill:'backwards'})
