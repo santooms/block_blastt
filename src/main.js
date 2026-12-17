@@ -198,6 +198,7 @@ export function mount(root,platform){
     tick()
   }
   function silence(){
+    settle()
     finishRoll()
     notice?.remove()
     notice=null
@@ -248,7 +249,6 @@ export function mount(root,platform){
           class="${i+1===selected?'selected':''}">${i+1}${locked?svg('lock'):passed?svg('check'):''}</button></div></div>`
     }).reverse().join('')
     screen('map',`<header>${round('home','Home')}${title()}${sound()}</header>
-      <nav>${btn('endless','Endless','tab')}${btn('levels','Levels','tab active')}</nav>
       <div class="islands">${islands}</div>${level?.status==='playing'?btn('resume','Resume'):btn('start','▶  Play Level '+selected,'action','Play Level '+selected)}`)
     find('[data-action="start"]')?.setAttribute('data-start',selected)
     find('.selected').scrollIntoView({block:'center'})
@@ -270,7 +270,10 @@ export function mount(root,platform){
     paint()
     connect()
     persist()
-    if(current().over) results()
+    if(current().over){
+      results()
+      if(!isLevel) celebrate()
+    }
   }
   function paint(){
     const s=current()
@@ -301,16 +304,97 @@ export function mount(root,platform){
     root.insertAdjacentHTML('beforeend',`<section class="shade"><div role="dialog" aria-modal="true">${html}</div></section>`)
     find('.shade button').focus({preventScroll:true})
   }
+  let tallyFrame,prizeAudio
+  function settle(){
+    cancelAnimationFrame(tallyFrame)
+    prizeAudio?.dispose()
+    prizeAudio=null
+    const total=find('.finish .stats b')
+    if(!total) return
+    total.textContent=fmt(endless.score)
+    if(endless.newRecord===true && endless.score===endless.best) crown(total.parentElement)
+  }
+  function crown(panel){
+    if(panel.classList.contains('record')) return
+    panel.classList.add('record')
+    panel.querySelector('span').innerHTML=svg('crown')+' New best!'
+  }
+  function celebrate(){
+    const finish=find('.finish')
+    if(!finish || hidden) return
+    finish.classList.add('entered')
+    const panel=find('.stats p')
+    const total=panel.querySelector('b')
+    const target=endless.score
+    const record=endless.newRecord===true && target===endless.best
+    prizeAudio=platform.createAudio()
+    prizeAudio.setSound(endless.sound)
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+      total.textContent=fmt(target)
+      if(record){
+        crown(panel)
+        prizeAudio.victory?.()
+      }
+      return
+    }
+    const start=performance.now()
+    const duration=Math.min(1850,680+Math.sqrt(target)*28)
+    let tickAt=0,previous=0
+    function advance(){
+      const elapsed=performance.now()-start-240
+      const progress=Math.min(1,Math.max(0,elapsed/duration))
+      const shown=Math.floor(target*(1-(1-progress)**1.6))
+      if(shown!==previous){
+        total.textContent=fmt(shown)
+        previous=shown
+        if(elapsed>=tickAt && progress<1){
+          prizeAudio.tally?.(progress)
+          tickAt=elapsed+72-32*progress
+        }
+      }
+      if(progress<1){
+        tallyFrame=requestAnimationFrame(advance)
+        return
+      }
+      total.animate([{scale:1},{scale:1.67,offset:.48},{scale:.84,offset:.66},
+        {scale:1.1,offset:.85},{scale:1}],{duration:425,easing:'ease-out'})
+      const landing=performance.now()+260
+      function slam(){
+        if(performance.now()<landing){
+          tallyFrame=requestAnimationFrame(slam)
+          return
+        }
+        prizeAudio.impact?.()
+        panel.classList.add('hit')
+        if(record){
+          crown(panel)
+          prizeAudio.victory?.()
+          for(let i=0;i<30;i++){
+            const spark=document.createElement('i')
+            spark.className='coin'
+            spark.style.cssText=`--angle:${i*137}deg;--distance:${3+i%6}em;--lag:${i*6}ms`
+            panel.append(spark)
+            spark.onanimationend=()=>spark.remove()
+          }
+        }
+      }
+      tallyFrame=requestAnimationFrame(slam)
+    }
+    advance()
+  }
   function results(){
     const win=level?.status==='won'
     const final=win&&level.id===15
     const homeButton=round('home','Home')
     if(view==='endless'){
+      const action=matchMedia('(max-width: 600px), (pointer: coarse)').matches
+        ?btn('share','Share High Score','action alt','Share high score')
+        :btn('download','Download Picture','action alt','Download picture')
       modal(`<h2><span>Game over</span></h2>
-        <div class="stats"><p>Score <b>${fmt(endless.score)}</b></p>
+        <div class="stats"><p><span>Score</span><b>0</b></p>
         <p>Best ${svg('crown')}<b>${fmt(endless.best)}</b></p></div>
         <div class="final-grid">${endless.board.map(tile).join('')}</div>
-        <div class="actions">${btn('again',svg('restart')+'Play Again','action','Play again')}${btn('share','Share High Score','action alt','Share high score')}</div>${homeButton}`)
+        <div class="actions">${btn('again',svg('restart')+'Play Again','action','Play again')}${action}</div>${homeButton}`)
       find('.shade').classList.add('finish')
     }
     else modal(`<h2>${final?'★ Campaign complete!':win?'Level passed!':'Level failed'}</h2>
@@ -322,6 +406,7 @@ export function mount(root,platform){
     try{
       const blob=await imageOf(snapshot)
       if(!blob||!button.isConnected) return
+      if(button.dataset.action==='download') return platform.savePng(blob)
       const result=await platform.sharePng(blob).catch(()=>'unavailable')
       if(result==='unavailable' && button.isConnected){
         button.textContent='Save image'
@@ -346,7 +431,13 @@ export function mount(root,platform){
       return
     }
     switch(b.dataset.action){
-      case 'home': home(); break
+      case 'home':
+        if(view==='endless' && endless.over){
+          endless=fresh(Math.random,endless.best,endless.sound)
+          persist()
+        }
+        home()
+        break
       case 'sound':
         endless={...endless,sound:!endless.sound}
         fx?.setSound(endless.sound)
@@ -366,23 +457,62 @@ export function mount(root,platform){
         break
       case 'cancel': find('.shade').remove(); find('.play').inert=false; break
       case 'again': endless=fresh(Math.random,endless.best,endless.sound); play('endless'); break
+      case 'download':
       case 'share': share(b); break
     }
   })
 
   // Touch uses native momentum scrolling. Capture a mouse only once it
   // has travelled far enough to distinguish a grab from a stage click.
-  function releaseMap(){
+  let glide,velocity=0
+  const calmMap=matchMedia('(prefers-reduced-motion: reduce)')
+  function stopGlide(){
+    cancelAnimationFrame(glide)
+    velocity=0
+  }
+  function coast(map,speed){
+    stopGlide()
+    if(calmMap.matches) return
+    velocity=Math.max(-3.8,Math.min(3.8,speed))
+    let stamp=performance.now(),position=map.scrollTop
+    function step(){
+      const now=performance.now()
+      const dt=Math.min(50,now-stamp)
+      stamp=now
+      const decay=Math.exp(-dt/235)
+      position+=velocity*235*(1-decay)
+      velocity*=decay
+      map.scrollTop=position
+      if(position<=0 || position>=map.scrollHeight-map.clientHeight || Math.abs(velocity)<.035){
+        stopGlide()
+        return
+      }
+      glide=requestAnimationFrame(step)
+    }
+    glide=requestAnimationFrame(step)
+  }
+  listen(root,'wheel',e=>{
+    const map=e.target.closest('.islands')
+    if(!map || !e.deltaY || e.ctrlKey || calmMap.matches || !e.cancelable) return
+    e.preventDefault()
+    const factor=e.deltaMode===1?18:e.deltaMode===2?map.clientHeight:1
+    const speed=e.deltaY*factor/190
+    coast(map,velocity*speed<0?speed:velocity+speed)
+  })
+  function releaseMap(flick=false){
     if(!grab) return
-    const {map,id}=grab
+    const {map,id,time,speed}=grab
+    if(flick && map.hasPointerCapture(id) && performance.now()-time<100) coast(map,speed)
     grab=null
     map.classList.remove('grabbing')
     if(map.hasPointerCapture(id)) map.releasePointerCapture(id)
   }
   listen(root,'pointerdown',e=>{
-    if(view!=='map'||hidden||e.pointerType==='touch'||!e.isPrimary||e.button!==0) return
+    if(view!=='map'||hidden||!e.isPrimary||e.button!==0) return
+    stopGlide()
+    if(e.pointerType==='touch') return
     const map=e.target.closest('.islands')
-    if(map) grab={map,id:e.pointerId,y:e.clientY,top:map.scrollTop}
+    if(map) grab={map,id:e.pointerId,y:e.clientY,top:map.scrollTop,time:performance.now(),speed:0}
   })
   listen(window,'pointermove',e=>{
     if(!grab || grab.id!==e.pointerId) return
@@ -393,12 +523,18 @@ export function mount(root,platform){
       map.setPointerCapture(id)
       map.classList.add('grabbing')
     }
+    const now=performance.now()
+    const before=map.scrollTop
     map.scrollTop=top+y-e.clientY
+    const dt=Math.max(8,now-grab.time)
+    grab.speed=.55*grab.speed+.45*(map.scrollTop-before)/dt
+    grab.time=now
   })
   for(const type of ['pointerup','pointercancel','lostpointercapture']){
-    listen(window,type,e=>{ if(grab?.id===e.pointerId) releaseMap() })
+    listen(window,type,e=>{ if(grab?.id===e.pointerId) releaseMap(type==='pointerup') })
   }
   function cancel(){
+    stopGlide()
     releaseMap()
     if(!drag) return
     const {slot,id,ghost}=drag
@@ -475,7 +611,11 @@ export function mount(root,platform){
     if(challenge){
       level=result.run
       if(level.status==='won') campaign.passed[level.id-1]=true
-    }else endless=result.state
+    }else{
+      const record=result.state.score>endless.best
+      endless=result.state
+      if(record) endless.newRecord=true
+    }
     persist()
     paint()
     if(!challenge) countUp(prior,endless.score)
@@ -509,6 +649,10 @@ export function mount(root,platform){
         {opacity:0,pointerEvents:'none'},
         {opacity:1,pointerEvents:'none'}
       ],{delay,duration:calm?1:115,fill:'backwards'})
+      if(!challenge){
+        const show=reveal
+        show.finished.then(()=>{if(reveal===show) celebrate()},()=>{})
+      }
     }
   })
   // CSS grid handles layout. Recreate transient layers on density changes.
