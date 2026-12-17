@@ -1,1 +1,47 @@
-export const load=()=>null,save=()=>false,loadLevels=()=>null,saveLevels=()=>false
+import {SHAPES,COLORS} from './catalog.js'
+import {LEVELS} from './levels.js'
+
+const endless='burst-grid.v1'
+const campaign='burst-grid.levels.v1'
+const count=n=>Number.isSafeInteger(n) && n>=0
+const color=n=>count(n) && n<COLORS.length
+const list=(items,size,valid)=>Array.isArray(items) && items.length===size && Array.from(items).every(valid)
+const piece=p=>p===null || (typeof p?.shape==='string' && Object.hasOwn(SHAPES,p.shape) && color(p.color) && p.color>0)
+
+function snapshot(s){
+  if(s?.version!==1 || !list(s.board,64,color) || !list(s.tray,3,piece) || !s.tray.some(Boolean)
+    || !count(s.score) || !count(s.best) || s.best<s.score || !count(s.streak)
+    || typeof s.over!=='boolean' || typeof s.sound!=='boolean') return null
+  return s
+}
+
+function progress(data){
+  if(data?.version!==1 || !list(data.passed,LEVELS.length,v=>typeof v==='boolean')) return null
+  const {active,passed}=data
+  const valid=count(active?.id) && active.id>=1 && active.id<=LEVELS.length &&
+    Array.isArray(active.moves) && active.moves.every(move=>
+      list(move,3,(n,i)=>count(n) && n<(i===0?3:8)))
+  return {version:1,passed,active:valid?active:null}
+}
+
+function read(storage,key,validate){
+  try {
+    return validate(JSON.parse(storage.getItem(key)))
+  } catch {
+    return null
+  }
+}
+
+function write(storage,key,validate,data){
+  try {
+    const value=validate(data)
+    return !!value && storage.setItem(key,JSON.stringify(value))!==false
+  } catch {
+    return false
+  }
+}
+
+export const load=storage=>read(storage,endless,snapshot)
+export const save=(storage,state)=>write(storage,endless,snapshot,state)
+export const loadLevels=storage=>read(storage,campaign,progress)
+export const saveLevels=(storage,data)=>write(storage,campaign,progress,data)
