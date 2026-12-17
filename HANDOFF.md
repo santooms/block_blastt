@@ -6,12 +6,12 @@ Start with [workflow selection](AGENTS.md#choose-the-workflow-by-scope). Read th
 
 The latest verified game is `6c0f5fc2e9c3d6181f5fa7d98656512cdc90c91f`, tagged `S3-verified-1797526238735` on main. A documentation commit follows it. The approved AC25–28 tasks are complete. Next step is physical phone feedback for Human Checkpoint 2. No public deployment.
 
-- Test the independent music note on the main menu, map and during play. Master mute silences all audio. Starlight Mesa plays about 14 dB lower in gameplay. Music preference persists under burst-grid.music.v1.
+- Focused v18 update after S3. The original synthesized Grieg loop plays only on Home and the map. Gameplay has no music button or BGM. First single clears earn Good, doubles and ×2–4 earn Great, then Amazing. Lighter overlay and shorter shake. Use simple checks per user request. Music preference persists under burst-grid.music.v1.
 - Start a fresh game. Check the 1.2 second bottom-up fill, bubbling clicks and top-down reveal. Pick up a tile early to interrupt. Resuming a saved game skips the intro. The empty Endless opening marker uses burst-grid.endless-opened.v1.
 - Check both lengths and slopes of diagonals from 120 points in Endless. Watch colored droplet splatter, Good, Great and Amazing on streaks. Keep levels fixed.
 - On a blocked board try a remaining piece. Only a failed drag with its center over the board confirms loss. Taps, off-board returns and canceled drags keep the attempt. Home and reload preserve pending runs. Existing completed losses open results directly.
 - Reference clips are video_2026-12-17_23-16-26.mp4 and video_2026-12-17_23-16-32.mp4 on Desktop. Preserve the original artwork, fast input, limited motion and volume controls.
-- Cache v17. S2 e87584f. All 82 tests and independent review passed. Evidence in %TEMP%/burst-feedback16/burst-6c0f5fc2-L8zIpF, with review.json and extra captures in the parent directory if retained. Follow AGENTS.md for future scoped work. Save incremental commits and keep updates short.
+- Previous full verification at v17. S2 e87584f. All 82 tests and independent review passed. Evidence in %TEMP%/burst-feedback16/burst-6c0f5fc2-L8zIpF, with review.json and extra captures in the parent directory if retained. Follow AGENTS.md for future scoped work. Save incremental commits and keep updates short.
 
 ## Open the phone preview
 

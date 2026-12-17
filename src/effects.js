@@ -100,7 +100,7 @@ export function createEffects(overlay,audio){
     const impact=lines?530:50
     const power=Math.min(6,streak)+Math.min(2,lines-1)
     // Hold only the painted burst. Input, saves and score stay live.
-    const hold=lines && !calm ? Math.min(56,32+4*(power-1)) : 0
+    const hold=lines && !calm ? Math.min(36,24+2*(power-1)) : 0
 
     function label(text,y,kind,x=size/2){
       const el=doc.createElement('b')
@@ -114,17 +114,17 @@ export function createEffects(overlay,audio){
     }
     const award=(!levels || lines) && label('+'+(levels?lines:points),unit*.82,'burst-award')
     const comboY=unit*4.5
-    const praise=streak>1 && label(streak===2?'Good!':streak<5?'Great!':'Amazing!',unit*3,'burst-praise')
+    const praise=lines>0 && label(streak===1 && lines===1?'Good!':streak<5?'Great!':'Amazing!',unit*3,'burst-praise')
     const combo=streak>1 && label('COMBO ×'+streak,comboY,'burst-combo')
     if(combo && combo.offsetWidth>size*.85) combo.style.fontSize=(size*.11*size*.85/combo.offsetWidth)+'px'
     if(!calm){
       if(lines){
-        const kick=Math.min(unit*.18,9,2+power*1.2)
+        const kick=Math.min(unit*.14,7,1.5+power)
         const frames=[[0,0],[.65,1],[-1,-.62],[.72,.32],[-.4,.16],[.17,-.21],[0,0]]
           .map(([x,y])=>({translate:`${x*kick}px ${y*kick}px`}))
         const surface=board?.closest('.well')??board
         if(surface) animations.push(surface.animate(frames,{
-          id:'clear-kick',duration:124+power*18,delay:90+hold,easing:'linear'
+          id:'clear-kick',duration:96+power*15,delay:90+hold,easing:'linear'
         }))
       }
       // Animate the tile face only. Cell geometry remains the snap target.
@@ -155,7 +155,7 @@ export function createEffects(overlay,audio){
     const left=Math.min(-pad,tx-pad), top=Math.min(-pad,ty-pad)
     const width=Math.max(size+pad,tx+pad)-left, height=Math.max(size+pad,ty+pad)-top
     const canvas=doc.createElement('canvas')
-    const ratio=Math.min(window.devicePixelRatio||1,2,Math.sqrt(1600000/(width*height)))
+    const ratio=Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(950000/(width*height)))
     canvas.width=Math.ceil(width*ratio)
     canvas.height=Math.ceil(height*ratio)
     Object.assign(canvas.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'})
@@ -325,7 +325,7 @@ export function createEffects(overlay,audio){
       }
       ctx.restore()
     }
-    const particleCount=Math.min(streak>=3?9:6,Math.floor(96/Math.max(1,cleared.length)))
+    const particleCount=Math.min(streak>=3?9:6,Math.floor(72/Math.max(1,cleared.length)))
     const origin=cleared.reduce(([x,y],cell)=>{
       const [a,b]=center(cell.index)
       return [x+a/cleared.length,y+b/cleared.length]
@@ -333,7 +333,7 @@ export function createEffects(overlay,audio){
     // Launch from exposed edges only, keeping the center of a large piece legible.
     const droplets=[]
     if(!calm){
-      const perCell=Math.max(7,Math.ceil(24/cells.length))
+      const perCell=Math.max(5,Math.ceil(18/cells.length))
       for(const i of cells){
         const [x,y]=center(i)
         for(let j=0;j<perCell;j++){

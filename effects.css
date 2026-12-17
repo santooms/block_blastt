@@ -69,7 +69,6 @@
   .level .play { gap: 2.7cqh }
   .endless .play header { --button:min(8cqh,56px); min-height:12cqh }
   .endless .play header .round { width:var(--button); align-self:flex-start }
-  .endless .play header [data-action=music] { left:calc(var(--button) + 5px); top:0 }
   .endless .play header small { left:0; bottom:0; font-size:min(2.7cqh,32px) }
 }
 

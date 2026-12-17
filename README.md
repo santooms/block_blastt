@@ -20,7 +20,7 @@ For development, run `npm ci` and use installed Chrome or install Chromium with 
 - Home preserves unfinished games. Leaving finished Endless results through Home prepares a fresh run with your best intact. Reloading first keeps the results available through Endless.
 - Endless results offer **Share Score** for direct download on wide, fine-pointer screens. Narrow screens or a coarse primary pointer get **Share Score** via native file sharing with automatic same-tap download if unavailable. Canceling the sheet skips the download. [AC12](SPEC.md#continuity-and-offline-use) defines the common latest-score image.
 - The first five levels open with interlocking pieces. Levels have line targets and unlimited retries. Drag, swipe or use the mouse wheel to browse the map. Resume continues the one active challenge. Choosing a different unlocked level replaces it.
-- The music note switches Starlight Mesa on or off everywhere. The speaker mutes all audio. Sound starts enabled and needs a browser interaction. The system reduced-motion preference limits animation. Touch controls give immediate press feedback and a brief burst on activation.
+- The music note controls In the Hall of the Mountain King on Home and the map. Gameplay has effects only. The speaker mutes all audio. Sound starts enabled and needs a browser interaction. The system reduced-motion preference limits animation. Touch controls give immediate press feedback and a brief burst on activation.
 
 ## UI contract
 

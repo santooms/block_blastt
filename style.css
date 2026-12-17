@@ -631,10 +631,3 @@ button.pressed:enabled{filter:brightness(1.32) saturate(1.2)}
 .launch .top{aspect-ratio:1}
 .round[aria-label="Music off"] svg{color:#ffa7ba}
 .map header h1{min-width:0;flex:1}
-.play header [data-action=music]{position:absolute;left:calc(clamp(36px,8cqmin,56px) + 5px)}
-@container (min-width:491px) and (min-height:551px){
-  .endless .play header small{left:calc(clamp(36px,8cqmin,56px)*2 + 12px)}
-}
-@container (max-width:490px) and (aspect-ratio < 1/1){
-  .play header [data-action=music]{top:0;left:calc(clamp(38px,11cqw,56px) + 5px)}
-}

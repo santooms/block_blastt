@@ -183,7 +183,7 @@ export function mount(root,platform){
   function syncAudio(){
     const enabled=unlocked && !hidden && endless.sound
     uiAudio.setSound(enabled)
-    uiAudio.menu?.(enabled && bgm,view==='endless'||view==='level')
+    uiAudio.menu?.(enabled && bgm && (view==='home'||view==='map'))
   }
   function unlock(){
     if(hidden || unlocked) return
@@ -307,7 +307,7 @@ export function mount(root,platform){
   function play(name,intro=false){
     const isLevel=name==='level'
     screen(name,`<section class="play">
-      <header>${round('home','Home')}${musicButton()}
+      <header>${round('home','Home')}
       ${isLevel?'<strong class="level-title">Level '+level.id+'</strong>':
         '<small>'+svg('crown')+' <span id="best"></span></small><strong id="score"></strong>'}
       ${sound()}${round('restart','Restart')}

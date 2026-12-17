@@ -218,7 +218,7 @@ test('AC28 praise follows streak tiers alongside the exact combo and award',asyn
   for(const streak of [2,3,4,5,8]){
     const move=event(streak)
     const text=await feedback(page,move)
-    assert.match(text,streak===2?/good/i:streak<5?/great/i:/amazing/i)
+    assert.match(text,streak<5?/great/i:/amazing/i)
     assert.ok(text.includes('COMBO\u00d7'+streak))
     assert.ok(text.includes('+'+move.points))
   }

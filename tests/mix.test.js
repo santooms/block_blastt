@@ -17,7 +17,8 @@ test('AC9 phone mix raises soft cues and music without clipping transitions',asy
       window.AudioContext=class{constructor(){return ctx}}
       const s=createAudio(),extras=[]
       for(const name of names){
-        if(name==='menu' || name==='gameplay') await s.menu(true,name==='gameplay')
+        if(name==='menu') s.menu(true)
+        else if(name==='gameplay') s.menu(false)
         else if(name==='complete') s.levelWin(true)
         else if(name==='place') s.play({rows:[],cols:[],streak:0})
         else if(name==='clear') s.play({rows:[4],cols:[],streak:1})
@@ -57,64 +58,52 @@ test('AC9 phone mix raises soft cues and music without clipping transitions',asy
   const levels=cues.map(c=>c.active)
   const summary=JSON.stringify(report)
   assert.equal(report.muted.peak,0)
-  const ratio=report.gameplay.rms/report.cues.menu.rms
-  assert.ok(ratio>.2 && ratio<.36,summary)
+  assert.equal(report.gameplay.peak,0,summary)
   assert.ok(report.cues.combo.active>report.gameplay.active*3,summary)
   assert.ok([...cues,...report.transitions].every(c=>c.peak>0&&c.peak<1),summary)
   assert.ok(report.cues.menu.rms>.105,summary)
   assert.ok(Math.min(...levels)>=.05 && Math.max(...levels)<=4*Math.min(...levels),summary)
 })
 
-test('Starlight Mesa continues across screens, cancels pending playback and fades on exit',async t=>{
-  const {page,url}=await browserTest(t)
-  await page.goto(url+'harness.html')
-  const result=await page.evaluate(async()=>{
-    const {createAudio}=await import('./src/audio.js')
-    const ctx=new OfflineAudioContext(2,44100*47,44100)
-    ctx.resume=async()=>{}
-    window.AudioContext=class{constructor(){return ctx}}
-    const audio=createAudio()
-    const canceled=audio.menu(true)
-    audio.menu(false)
-    await canceled
-    const sources=[]
-    const original=ctx.createBufferSource.bind(ctx)
-    ctx.createBufferSource=()=>{const node=original(); sources.push(node);return node}
-    await Promise.all([audio.menu(true),audio.menu(true,true)])
-    await audio.menu(true)
-    const playing=ctx.suspend(2), stopped=ctx.suspend(46)
-    const rendered=ctx.startRendering()
-    await playing
-    audio.menu(true,true)
-    await OfflineAudioContext.prototype.resume.call(ctx)
-    await stopped
-    audio.menu(false)
-    await OfflineAudioContext.prototype.resume.call(ctx)
-    const signal=(await rendered).getChannelData(0)
-    const peak=(a,b)=>signal.subarray(Math.floor(a*44100),Math.floor(b*44100)).reduce((m,x)=>Math.max(m,Math.abs(x)),0)
-    audio.dispose()
-    return {count:sources.length,loop:sources[0]?.loopEnd,before:peak(45.6,45.71),after:peak(45.72,45.82),exit:peak(46.5,47)}
+test('menu theme stops on entry and single clears earn praise in both modes',async t=>{
+  const {page,url}=await browserTest(t,{viewport:{width:550,height:947},hasTouch:true})
+  await page.addInitScript(()=>{
+    window.loops=0
+    const start=AudioBufferSourceNode.prototype.start,stop=AudioBufferSourceNode.prototype.stop
+    AudioBufferSourceNode.prototype.start=function(...a){if(this.loop) loops++;return start.apply(this,a)}
+    AudioBufferSourceNode.prototype.stop=function(...a){if(this.loop) loops--;return stop.apply(this,a)}
   })
-  assert.equal(result.count,1)
-  assert.ok(Math.abs(result.loop-64*60/84)<.001)
-  assert.ok(result.before>.01 && result.after>.01)
-  assert.equal(result.exit,0)
-})
-
-test('music preference follows both modes and reload without muting effects',async t=>{
-  const {page,url}=await browserTest(t,{viewport:{width:360,height:646},hasTouch:true})
-  const tap=name=>page.getByRole('button',{name,exact:true}).tap()
   await page.goto(url)
-  await tap('Music on')
-  await tap('Endless')
-  await tap('Music off')
-  await tap('Music on')
-  await tap('Home')
-  await page.reload()
+  const tap=name=>page.getByRole('button',{name,exact:true}).tap()
   await tap('Levels')
+  assert.equal(await page.evaluate(()=>loops),1)
   await tap('Play Level 1')
-  assert.equal(await page.getByRole('button',{name:'Music off'}).count(),1)
-  assert.equal(await page.getByRole('button',{name:'Sound on'}).count(),1)
+  assert.equal(await page.evaluate(()=>loops),0)
+  assert.equal(await page.locator('[data-action=music]').count(),0)
+  await tap('Home')
+  await tap('Music on')
+  await page.reload()
   await tap('Music off')
-  assert.equal(await page.evaluate(()=>localStorage.getItem('burst-grid.music.v1')),'on')
+  await tap('Endless')
+  assert.equal(await page.evaluate(()=>loops),0)
+  assert.equal(await page.locator('[data-action=music]').count(),0)
+  const labels=await page.evaluate(async()=>{
+    const {createEffects}=await import('./src/effects.js')
+    return ['score','line-progress'].map(id=>{
+      document.querySelector('#score,#line-progress').id=id
+      const overlay=document.createElement('div')
+      overlay.style.width='320px'
+      document.body.append(overlay)
+      const fx=createEffects(overlay,{})
+      fx.play({rows:[2],cols:[],cells:[16],points:11,streak:1,color:3,
+        cleared:Array.from({length:8},(_,i)=>({index:16+i,color:3}))})
+      const words=overlay.textContent
+      fx.dispose()
+      return words
+    })
+  })
+  for(const label of labels){
+    assert.match(label,/Good!/)
+    assert.doesNotMatch(label,/COMBO/)
+  }
 })
