@@ -311,6 +311,10 @@ export function mount(root,platform){
     prizeAudio=null
     const total=find('.finish .stats b')
     if(!total) return
+    const finish=find('.finish')
+    finish.classList.add('settled')
+    for(const effect of finish.getAnimations({subtree:true})) effect.cancel()
+    for(const coin of finish.querySelectorAll('.coin')) coin.remove()
     total.textContent=fmt(endless.score)
     if(endless.newRecord===true && endless.score===endless.best) crown(total.parentElement)
   }
