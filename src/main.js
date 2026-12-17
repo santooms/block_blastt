@@ -159,8 +159,14 @@ export function mount(root,platform){
   try { bgm=storage.getItem(musicKey)!=='off' } catch {}
   const musicButton=()=>round('music',bgm?'Music on':'Music off',bgm?'music':'quiet')
   const saved=load(storage)
-  let endless=usable(saved)?saved:fresh(Math.random)
+  const restoring=usable(saved)
+  let endless=restoring?saved:fresh(Math.random)
+  // Other modes can save the starter tray before Endless is ever opened.
+  const openedKey='burst-grid.endless-opened.v1'
   let firstEndless=!endless.score && !endless.board.some(Boolean)
+  if(restoring && firstEndless){
+    try { firstEndless=storage.getItem(openedKey)!=='yes' } catch {}
+  }
   const campaign=loadLevels(storage)??{version:1,passed:Array(15).fill(false),active:null}
   let level=restoreCampaign(campaign)
   let view,drag,fx,reveal,hidden=false,disposed=false
@@ -182,7 +188,9 @@ export function mount(root,platform){
   const current=()=>view==='level'?level:endless
   const sound=()=>round('sound',endless.sound?'Sound on':'Sound off',endless.sound?'speaker':'mute')
   function persist(){
-    save(storage,endless)
+    if(save(storage,endless) && !endless.score){
+      try { storage.setItem(openedKey,firstEndless?'no':'yes') } catch {}
+    }
     const active=level?.status==='playing'?{id:level.id,moves:level.moves}:null
     if(active && level.pending) active.pending=true
     if(active && level.id<=5 && !level.legacy) active.layout=2
