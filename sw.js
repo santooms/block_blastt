@@ -1,8 +1,8 @@
 const scope=self.registration.scope
 const prefix='burst-grid:'+scope+':'
-const cacheName=prefix+'v13'
+const cacheName=prefix+'v14'
 const shell=['art/poster.png','art/sky.png','art/menu.png','art/map.png','art/results.png','art/tiles.png','index.html','style.css','effects.css',
-  ...['audio','browser','catalog','effects','engine','levels','main','platform','save']
+  ...['arcade','audio','browser','catalog','effects','engine','levels','main','platform','save']
     .map(name=>'src/'+name+'.js')]
 
 self.addEventListener('install',event=>{

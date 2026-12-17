@@ -17,7 +17,7 @@ test('AC9 phone mix raises soft cues and music without clipping transitions',asy
       window.AudioContext=class{constructor(){return ctx}}
       const s=createAudio()
       for(const name of names){
-        if(name==='menu') s.menu(true)
+        if(name==='menu') await s.menu(true)
         else if(name==='complete') s.levelWin(true)
         else if(name==='place') s.play({rows:[],cols:[],streak:0})
         else if(name==='clear') s.play({rows:[4],cols:[],streak:1})
@@ -55,4 +55,37 @@ test('AC9 phone mix raises soft cues and music without clipping transitions',asy
   assert.ok([...cues,...report.transitions].every(c=>c.peak>0&&c.peak<1),summary)
   assert.ok(report.cues.menu.rms>.105,summary)
   assert.ok(Math.min(...levels)>=.05 && Math.max(...levels)<=4*Math.min(...levels),summary)
+})
+
+test('Arcade Rush loops once per menu, cancels pending playback and fades on exit',async t=>{
+  const {page,url}=await browserTest(t)
+  await page.goto(url+'harness.html')
+  const result=await page.evaluate(async()=>{
+    const {createAudio}=await import('./src/audio.js')
+    const ctx=new OfflineAudioContext(2,44100*27,44100)
+    ctx.resume=async()=>{}
+    window.AudioContext=class{constructor(){return ctx}}
+    const audio=createAudio()
+    const canceled=audio.menu(true)
+    audio.menu(false)
+    await canceled
+    const sources=[]
+    const original=ctx.createBufferSource.bind(ctx)
+    ctx.createBufferSource=()=>{const node=original(); sources.push(node);return node}
+    await Promise.all([audio.menu(true),audio.menu(true)])
+    await audio.menu(true)
+    const stopped=ctx.suspend(26)
+    const rendered=ctx.startRendering()
+    await stopped
+    audio.menu(false)
+    await OfflineAudioContext.prototype.resume.call(ctx)
+    const signal=(await rendered).getChannelData(0)
+    const peak=(a,b)=>signal.subarray(Math.floor(a*44100),Math.floor(b*44100)).reduce((m,x)=>Math.max(m,Math.abs(x)),0)
+    audio.dispose()
+    return {count:sources.length,loop:sources[0]?.loopEnd,before:peak(25.5,25.6),after:peak(25.6,25.7),exit:peak(26.5,27)}
+  })
+  assert.equal(result.count,1)
+  assert.ok(Math.abs(result.loop-25.6)<.001)
+  assert.ok(result.before>.01 && result.after>.01)
+  assert.equal(result.exit,0)
 })

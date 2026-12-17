@@ -21,7 +21,11 @@ On HTTP LAN, **Share Score** downloads immediately when native sharing is unavai
 - Show Out of moves before both loss panels. On Endless results show score and best, but export only the latest score with “Think you can beat {score}?” and the true final board.
 - Use focused checks for routine feedback, including batches of small fixes. Keep the full pipeline for new gameplay, major releases and other high-risk work per AGENTS.md. Previous assignments are complete. Record focused changes separately from the last verified S3 release.
 
-## Current focused feedback update
+## Current menu music
+
+Cache v14 uses the selected Arcade Rush sample on the menu and level map after a gesture. Gameplay keeps its existing effects. The bundled MP3 is in src/arcade.js.
+
+## Previous focused feedback update
 
 Cache v13 includes first-line impact, visual hit stop, board-only shake, landing animation, optional touch vibration and rendering improvements. See [feedback tuning](FEEDBACK.md) for values and mobile checks. 22 focused tests passed. No new S3 tag.
 
