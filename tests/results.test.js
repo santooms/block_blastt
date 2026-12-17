@@ -1,0 +1,120 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {browserTest} from '../fixtures.js'
+
+const button=(page,name)=>page.getByRole('button',{name,exact:true})
+const saved=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('burst-grid.v1')))
+const score='.stats p:first-child b'
+const crown='.stats p:first-child svg'
+
+async function launch(t,mode='Endless',over=true){
+  const {page,url}=await browserTest(t,{serviceWorkers:'block',viewport:{width:1280,height:900}})
+  page.setDefaultTimeout(3000)
+  await page.clock.install({time:new Date('2026-01-01T00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:01Z'))
+  await page.addInitScript(over=>{
+    const board=Array.from({length:64},(_,i)=>(i+Math.floor(i/8))%2)
+    const tray=[over?null:{shape:'dot',color:2},{shape:'box',color:1},null]
+    if(!localStorage.getItem('burst-grid.v1')) localStorage.setItem('burst-grid.v1',JSON.stringify({
+      version:1,board,tray,score:1299,best:over?2345:1299,streak:0,sound:true,over
+    }))
+    window.shares=0
+    Object.defineProperty(navigator,'canShare',{value:()=>true})
+    Object.defineProperty(navigator,'share',{value:async()=>window.shares++})
+  },over)
+  await page.goto(url)
+  await button(page,mode).click()
+  return page
+}
+
+test('map opens without the two mode tabs',async t=>{
+  const page=await launch(t,'Levels')
+  assert.ok(await button(page,'Level 1').isVisible())
+  for(const name of ['Endless','Levels']) assert.equal(await button(page,name).count(),0)
+})
+
+test('mouse flick continues scrolling after release and settles',async t=>{
+  const page=await launch(t,'Levels')
+  const map=page.locator('.islands')
+  const top=()=>map.evaluate(e=>e.scrollTop)
+  const before=await top()
+  const {x,y}=await map.boundingBox()
+  await page.mouse.move(x+16,y+70)
+  await page.mouse.down()
+  for(let i=1;i<=6;i++){
+    await page.clock.runFor(16)
+    await page.mouse.move(x+16,y+70+18*i)
+  }
+  await page.mouse.up()
+  const released=await top()
+  assert.ok(released<before-70)
+  await page.clock.runFor(120)
+  assert.ok(await top()<released-5,'momentum should continue toward later levels')
+  await page.clock.runFor(3000)
+  const settled=await top()
+  await page.clock.runFor(300)
+  assert.equal(await top(),settled)
+  assert.equal(await page.locator('#board').count(),0)
+})
+
+test('desktop downloads a real PNG in one click even with Web Share available',async t=>{
+  const page=await launch(t)
+  assert.ok(await button(page,'Download picture').isVisible())
+  assert.equal(await button(page,'Share high score').count(),0)
+  const [download]=await Promise.all([page.waitForEvent('download'),button(page,'Download picture').click()])
+  assert.match(download.suggestedFilename(),/\.png$/i)
+  const file=await readFile(await download.path())
+  assert.deepEqual([...file.subarray(0,8)],[137,80,78,71,13,10,26,10])
+  assert.equal(await page.evaluate(()=>window.shares),0)
+  assert.ok(await page.getByRole('dialog').isVisible())
+})
+
+test('Home dismisses a restored loss and the next Endless run starts fresh with best retained',async t=>{
+  const page=await launch(t)
+  assert.ok(await page.getByRole('dialog').isVisible())
+  assert.equal(await page.locator(crown).count(),0)
+  const previous=await saved(page)
+  await button(page.getByRole('dialog'),'Home').click()
+  await button(page,'Endless').click()
+  assert.equal(await page.getByRole('dialog').count(),0)
+  assert.equal(await page.locator('#score').textContent(),'0')
+  const fresh=await saved(page)
+  assert.equal(fresh.best,previous.best)
+  assert.equal(fresh.over,false)
+  assert.equal(fresh.score,0)
+  assert.ok(fresh.board.every(v=>v===0) && fresh.tray.every(Boolean))
+})
+
+test('record loss counts from zero, lands on final score with a scale impact and shows a crown',async t=>{
+  const page=await launch(t,'Endless',false)
+  await page.locator('[data-slot="0"]').hover()
+  await page.mouse.down()
+  const b=await page.locator('#board').boundingBox()
+  await page.mouse.move(b.x+b.width/16,b.y+b.height/16,{steps:4})
+  await page.mouse.up()
+  const run=await saved(page)
+  assert.ok(run.over && run.score===run.best && run.score>1299)
+  assert.equal(await page.locator(score).textContent(),'0')
+  await page.evaluate(({selector,total})=>{
+    const el=document.querySelector(selector)
+    window.values=[]
+    window.impact=false
+    function sample(){
+      const value=Number(el.textContent.replaceAll(',',''))
+      values.push(value)
+      const animations=[...el.getAnimations(),...el.parentElement.getAnimations()]
+      if(value===total && animations.some(a=>a.effect.getKeyframes().some(k=>k.scale||k.transform?.includes('scale')))) window.impact=true
+      requestAnimationFrame(sample)
+    }
+    sample()
+    for(const a of document.querySelector('.shade').getAnimations()) a.finish()
+  },{selector:score,total:run.score})
+  await page.clock.runFor(4000)
+  const {values,impact}=await page.evaluate(()=>({values,impact}))
+  assert.ok(values.some(v=>v>0 && v<run.score))
+  assert.equal(values.at(-1),run.score)
+  assert.ok(impact,'final score should visibly slam into place')
+  assert.ok(await page.locator(crown).isVisible())
+})
+
