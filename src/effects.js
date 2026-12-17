@@ -17,6 +17,60 @@ export function createEffects(overlay,audio){
   layer.setAttribute('aria-hidden','true')
   overlay.append(layer)
 
+  let opening=false
+  function cancelIntro(){
+    if(!opening) return
+    opening=false
+    try { audio.cancelIntro?.() } catch {}
+    clear()
+  }
+
+  function intro(tile){
+    if(disposed) return
+    cancelIntro()
+    if(reduced.matches) return
+    clear()
+    opening=true
+    // Contiguous groups share a face. The wave reverses after a short hold.
+    const pattern=['11222334','15266344','55561342','32211122',
+      '33664452','13364555','11444226','51132266']
+    const grid=doc.createElement('div')
+    grid.className='burst-opening'
+    layer.append(grid)
+    const groups=[]
+    for(let row=0;row<8;row++){
+      for(let col=0;col<8;col++){
+        const color=Number(pattern[row][col])
+        const cell=doc.createElement('div')
+        const face=doc.createElement('span')
+        if(tile){
+          cell.innerHTML=tile(0)
+          face.innerHTML=tile(color)
+        }else face.style.backgroundColor=COLORS[color]
+        cell.append(face)
+        grid.append(cell)
+        const step=(7-row)*60+Math.floor(col/2)*15
+        groups.push({cell,face,step})
+      }
+    }
+    try { audio.intro?.() } catch {}
+    const start=performance.now()
+    function draw(){
+      const ms=performance.now()-start
+      if(ms>=1200 || reduced.matches){ cancelIntro(); return }
+      for(const {cell,face,step} of groups){
+        const rise=clamp((ms-step)/105)
+        const drain=clamp((ms-1110+step)/90)
+        if(drain===1){ cell.style.visibility='hidden'; continue }
+        const scale=1-(1-rise)**3+.13*pulse(rise)-drain**2
+        face.style.transform='scale('+scale+')'
+        face.style.opacity=clamp(rise*3)*(1-drain)
+      }
+      frame=requestAnimationFrame(draw)
+    }
+    draw()
+  }
+
   function clear(){
     cancelAnimationFrame(frame)
     for(const animation of animations) animation.cancel()
@@ -30,6 +84,7 @@ export function createEffects(overlay,audio){
 
   function play(event){
     if(disposed) return
+    cancelIntro()
     clear()
     try { audio.play(event) } catch {}
     const {rows,cols,streak,cells,points,cleared}=event
@@ -371,6 +426,8 @@ export function createEffects(overlay,audio){
 
   return {
     play,
+    intro,
+    cancelIntro,
     setSound(enabled){ try { audio.setSound(enabled) } catch {} },
     dispose(){
       disposed=true
