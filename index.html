@@ -9,5 +9,12 @@
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./effects.css">
 </head>
-<body><main id="app"></main><script type="module" src="./src/browser.js"></script></body>
+<body>
+<main id="app"></main>
+<button id="intro" aria-label="Skip intro">
+  <video muted playsinline preload="none" aria-hidden="true"></video>
+  <span>Skip ›</span>
+</button>
+<script type="module" src="./src/browser.js"></script>
+</body>
 </html>

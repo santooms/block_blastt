@@ -1,4 +1,10 @@
 *{box-sizing:border-box}
+#intro{position:fixed;inset:0;width:100%;height:100%;padding:0;background:#000520;filter:none;scale:1}
+#intro video{width:100%;height:100%;object-fit:contain;pointer-events:none}
+#intro span{
+  position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));
+  padding:8px 16px;border:1px solid #a9ddff99;border-radius:24px;background:#010931aa;font:600 15px system-ui
+}
 body{margin:0;overflow:hidden;background:#000933;color:white;font-family:"Arial Black","Segoe UI",sans-serif;font-weight:900;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #app{
   position:relative;isolation:isolate;width:100%;height:100vh;height:100dvh;
@@ -45,7 +51,8 @@ h1 span,.finish h2 span{opacity:0;position:absolute;pointer-events:none}
 .top .round{width:100%;min-width:36px;position:absolute;right:0}
 .menu-logo{display:block;width:100%;height:100%;object-fit:contain}
 .map h1{width:70%;aspect-ratio:5}
-.mode-label{position:absolute;left:50%;translate:-50% 0;object-fit:contain;pointer-events:none;z-index:1}
+.mode-label{position:absolute;left:50%;translate:-50% 0;object-fit:contain;z-index:1}
+.launch .menu-logo,.launch .mode-label{pointer-events:auto}
 .top [aria-label="Sound on"]:focus-visible,.top [aria-label="Sound on"]:hover{opacity:1}
 .launch nav{position:absolute;inset:9% 0 0;display:grid;grid-template-rows:40% 60%}
 .mode{position:relative;border-radius:16px}

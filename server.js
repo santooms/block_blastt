@@ -15,6 +15,25 @@ export function serve(port=0,host='127.0.0.1'){
       try{
         if(host!=='127.0.0.1' && !local.check(req.socket.remoteAddress)) throw Error()
         const file=new URL(req.url,'http://localhost').pathname.replace(/^\/(?:game\/)?/,'')||'index.html'
+        if(file==='gemini_generated_video_3710bebe.mp4'){
+          const data=await readFile(new URL(file,import.meta.url))
+          const range=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range??'')
+          const start=range?Number(range[1]):0
+          const end=range?.[2]?Math.min(Number(range[2]),data.length-1):data.length-1
+          if(start>end){
+            res.writeHead(416,{'Content-Range':'bytes */'+data.length}).end()
+            return
+          }
+          res.setHeader('Accept-Ranges','bytes')
+          res.setHeader('Content-Type','video/mp4')
+          res.setHeader('Content-Length',end-start+1)
+          if(range){
+            res.statusCode=206
+            res.setHeader('Content-Range',`bytes ${start}-${end}/${data.length}`)
+          }
+          res.end(data.subarray(start,end+1))
+          return
+        }
         if(host!=='127.0.0.1' && file==='harness.html') throw Error()
         if(!/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/[a-z]+\.js|harness\.html|art\/(?:sky|tiles|map|scenery|burst-grid|endless|levels|poster|results)\.png)$/.test(file)) throw Error()
         const data=await readFile(new URL(file,import.meta.url))
