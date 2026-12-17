@@ -25,7 +25,7 @@ export function createEffects(overlay,audio){
   }
 
   function animate(node,keys,duration,delay=0){
-    if(node) animations.push(node.animate(keys,{duration,delay,easing:'ease-out'}))
+    if(node) animations.push(node.animate(keys,{duration,delay,easing:'ease-out',fill:node.classList.contains('burst-label')?'both':'none'}))
   }
 
   function play(event){

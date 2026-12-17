@@ -59,7 +59,8 @@ nav{display:grid;gap:clamp(16px,2.7cqh,29px);width:min(80cqw,45cqh,395px)}
  .launch{font-size:min(19cqw,14cqh);gap:9cqh}
 }
 @media (max-height:510px) and (orientation:landscape){
- .launch{gap:9cqh;font-size:18cqh}
+ .launch{gap:10cqh;font-size:16cqh}
+ .orbit>div:nth-child(6){left:73%!important}
  nav{width:59cqh;gap:4cqh}
  .mode{font-size:6.5cqh}
 }
@@ -83,8 +84,8 @@ header{display:flex;align-items:center;gap:1.4cqmin;width:100%;justify-content:s
 small{display:flex;align-items:center;gap:.35em;font-size:clamp(14px,2.7cqh,24px);color:#ffdf4e;text-shadow:0 2px #794219}
 small svg{fill:#ffbf17}
 strong{display:block;font-size:min(11cqw,6cqh,62px);line-height:1.08;letter-spacing:-.035em}
-#score{background:linear-gradient(100deg,#ffab91,#fff596,#92ffcc,#9eedff,#c6bcff,#ff94c3,#ffab91,#fff596,#92ffcc,#9eedff,#c6bcff,#ff94c3,#ffab91);background-size:200% 100%;background-clip:text;color:transparent;-webkit-text-stroke:.08em #061454;paint-order:stroke fill;animation:rainbow 12s linear infinite}
-@keyframes rainbow{to{background-position:200% 0}}
+#score{background:linear-gradient(90deg,#ffab91,#fff596,#92ffcc,#9eedff,#c6bcff,#ff94c3,#ffab91,#fff596,#92ffcc,#9eedff,#c6bcff,#ff94c3,#ffab91);background-size:200% 100%;background-clip:text;color:transparent;-webkit-text-stroke:.08em #061454;paint-order:stroke fill;animation:rainbow 12s linear infinite}
+@keyframes rainbow{to{background-position:100% 0}}
 .well{width:var(--size);aspect-ratio:1;position:relative;border-radius:3%;background:#070f47;box-shadow:0 0 0 7px #07134f,0 0 0 9px #477eeb,0 10px 0 5px #071046,0 14px 32px #050d56aa}
 #board,#overlay,.projection{position:absolute;inset:0}
 #board,.projection{display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr)}
@@ -128,5 +129,10 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 @media(prefers-reduced-motion:reduce){
  #score{animation:none}
  button{transition:none}
+}
+
+[data-slot] .piece{--unit:min(calc(var(--size)*.29/var(--w)),calc(14cqh/var(--h)),calc(var(--size)*.082),34px)}
+@media(min-aspect-ratio:1/1) and (max-height:570px){
+ [data-slot] .piece{--unit:min(calc(25cqw/var(--w)),calc(18cqh/var(--h)),7cqh)}
 }
 

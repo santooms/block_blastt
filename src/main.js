@@ -255,9 +255,13 @@ export function mount(root,platform){
     const rect=find('#board').getBoundingClientRect()
     const unit=rect.width/8
     const x=e.clientX-w*unit/2
-    const y=e.clientY-h*unit/2-(e.pointerType==='touch'?h*unit/2+22:0)
+    // Keep the last row reachable without dragging into the system gesture area.
+    const gap=Math.min(22, Math.max(0,innerHeight-rect.bottom-26))
+    const y=e.clientY-h*unit/2-(e.pointerType==='touch'?h*unit/2+gap:0)
     const row=Math.round((y-rect.top)/unit), col=Math.round((x-rect.left)/unit)
-    ghost.style.cssText+=';left:'+x+'px;top:'+y+'px;--unit:'+unit+'px'
+    ghost.style.left=x+'px'
+    ghost.style.top=y+'px'
+    ghost.style.setProperty('--unit',unit+'px')
     const hint=preview(current(),index,row,col)
     drag.drop=hint?[index,row,col]:null
     const projection=find('.projection')
