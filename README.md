@@ -4,32 +4,49 @@ An ad-free, untimed browser puzzle with two modes. In **Endless**, place three f
 
 For private-network preview, run `npm start -- YOUR_PRIVATE_IPV4` and open the displayed address on the same subnet. The HTTP preview can download the PNG directly and does not provide the HTTPS offline experience.
 
-**Current build** — [phone preview](SPEC.md) at `6c0f5fc`, tagged `S3-verified-1797526238735`. All 82 tests passed and a fresh reviewer approved the build. Physical-phone acceptance is pending. For the next session, start with [HANDOFF.md](HANDOFF.md).
+**Current preview** — v25 at `2483552`. The last independently verified release was v17 at `6c0f5fc` (82 tests passed). Later changes have partial checks only. See the [handoff](HANDOFF.md) for what remains to verify and the [spec](SPEC.md) for current rules.
 
 ## Run locally
 
-Use Node.js and npm. The phone build was verified with Node 20.18. Start the local server with `npm start` and open [Burst Grid](http://127.0.0.1:4173/). The game uses bundled assets and browser ES modules. It needs no build step. A service worker caches the game after installation on localhost or HTTPS, including when hosted under a subdirectory.
+Use Node.js and npm. The phone build was verified with Node 20.18. Start the local server with `npm start` and open [Burst Grid](http://127.0.0.1:4173/). The game uses bundled assets and browser ES modules. It needs no build step. A service worker caches the game after installation on localhost or HTTPS, including when hosted under a subdirectory. The opening video is optional and outside the offline cache. If it cannot load, the game opens the menu.
 
 For development, run `npm ci` and use installed Chrome or install Chromium with `npx playwright install chromium`. Run `npm run lint` for syntax checks and `npm test` for the suite. See [engineering rules](AGENTS.md) and the [acceptance checklist](.agents/acceptance.md) for candidate verification and promotion.
 
 ## Play and resume
 
+- Tap anywhere when **Tap to Start** appears on the opening screen to play the 10-second video with sound. Tap again to skip. The audio fades over the last 1.5 seconds. Returning Home goes straight to the menu.
 - Drag with a mouse or finger. The touch preview floats above your finger. Lit lines show what will clear. Try any piece. Invalid drops return to the tray.
-- Endless opens with a 3+2+3 line. Early refills use simpler shapes below 120 points and give you a single-cell piece below 250 points. From 120 points you can draw two- and three-cell diagonals in either direction.
-- A placement earns one point per cell plus `10 × lines² × streak`. A valid move without a clear resets the streak. When no piece fits, try dropping one on the board to confirm the loss. Dropping it outside the board keeps your attempt.
+- Endless opens with two three-cell bars and a pair that can fill a line together. Below 120 points, refills use simple shapes. Below 250, the game replaces pieces that cannot fit when a regular shape can play. At 250 and above, it replaces one piece only if the entire new tray is blocked.
+- New games have no single-cell pieces. At 120 points and above, a fresh Endless tray can include one two- or three-cell diagonal in either direction. It must be able to clear a line immediately or be the only type of piece that fits. The game checks this when dealing, so later moves can change what fits.
+- A placement earns one point per cell plus `10 × lines² × streak`. A valid move without a clear resets the streak. When no piece fits, try dropping one on the board to confirm the loss. Dropping it outside the board keeps your attempt. A first single clear earns **Good!**, multi-line clears and streaks of 2–4 earn **Great!**, and streaks of 5 or more earn **Amazing!**.
 - Home preserves unfinished games. Leaving finished Endless results through Home prepares a fresh run with your best intact. Reloading first keeps the results available through Endless.
 - Endless results offer **Share Score** for direct download on wide, fine-pointer screens. Narrow screens or a coarse primary pointer get **Share Score** via native file sharing with automatic same-tap download if unavailable. Canceling the sheet skips the download. [AC12](SPEC.md#continuity-and-offline-use) defines the common latest-score image.
 - The first five levels open with interlocking pieces. Levels have line targets and unlimited retries. Drag, swipe or use the mouse wheel to browse the map. Resume continues the one active challenge. Choosing a different unlocked level replaces it.
-- The music note controls In the Hall of the Mountain King on Home and the map. Gameplay has effects only. The speaker mutes all audio. Sound starts enabled and needs a browser interaction. The system reduced-motion preference limits animation. Touch controls give immediate press feedback and a brief burst on activation.
+- The music note controls In the Hall of the Mountain King on Home and the map. Gameplay has effects only. The speaker mutes game music and effects. The opening video has its own audio. Music starts after an interaction in the menu or map. The system reduced-motion preference limits animation. Touch controls give immediate press feedback and a brief burst on activation.
 
 ## UI contract
 
 | Surface | Hooks and actions |
 | --- | --- |
+| Launch | `#intro` covers the screen. Its accessible name changes from Play intro to Skip intro during playback. |
 | Entry | `#app`, Endless, Levels, Music on/off, Sound on/off |
 | Map | `.islands`, Level 1 through Level 15, Play Level N or Resume, Home |
 | Play | `#board` is the 8×8 hit surface. `#overlay` and `.projection` share its bounds. Tray slots use `data-slot` values 0–2. Home, sound and Restart remain available. |
 | Metrics | Endless uses `#score` and `#best`. Levels uses `#line-progress` and a segmented meter. Effects target the active metric. |
 | Results | Endless offers Play Again and the image action. Levels offers Retry and Map, plus Next level after wins below level 15. Both provide Home. |
 
-Level IDs are one-based. The `LEVELS` array and board coordinates are zero-based. Storage keys are `burst-grid.v1` and `burst-grid.levels.v1`. See [interfaces](SPEC.md#architecture-and-interfaces) for state shapes and adapter contracts.
+Level IDs are one-based. The `LEVELS` array and board coordinates are zero-based. Endless and campaign saves use `burst-grid.v1` and `burst-grid.levels.v1`. The music preference uses `burst-grid.music.v1`. The fresh Endless board animation uses `burst-grid.endless-opened.v1`. See [interfaces](SPEC.md#architecture-and-interfaces) for state shapes and adapter contracts.
+
+## Menu and intro assets
+
+| What to change | Runtime file |
+| --- | --- |
+| Opening movie with audio | [gemini_generated_video_3710bebe.mp4](gemini_generated_video_3710bebe.mp4) |
+| Looping transparent logo on Home and the map | [art/burst-grid.webp](art/burst-grid.webp) |
+| Static logo for reduced motion or animation failure | [art/burst-grid.png](art/burst-grid.png) |
+| Separate mode labels | [art/endless.png](art/endless.png) and [art/levels.png](art/levels.png) |
+| Scenery without lettering | [art/scenery.png](art/scenery.png) |
+
+The original [art/menu.png](art/menu.png) is retained for reference. Position the three foreground images independently in [style.css](style.css). The WebP loops silently at 12 fps. Keep its transparent margins for the sparks. The original green-screen MP4 is unnecessary at runtime.
+
+When changing asset paths, update [server.js](server.js) and the offline shell in [sw.js](sw.js). Bump the cache suffix for changed shell content. Restart the preview server after changing its routes.

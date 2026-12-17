@@ -4,16 +4,28 @@ Start with [workflow selection](AGENTS.md#choose-the-workflow-by-scope). Read th
 
 ## Where to resume
 
-Focused v19 menu update on top of v18. The three transparent images in art/ (burst-grid, endless and levels) are independent of scenery.png. The original menu.png is unused. Quick Chrome layout and map navigation checks only.
+**Resume from v25, commit `2483552`.** This is the latest gameplay savepoint. Changes after v17 have focused checks only. The v25 deal rules and intro controls have not been tested. No public deployment.
 
-The latest verified game is `6c0f5fc2e9c3d6181f5fa7d98656512cdc90c91f`, tagged `S3-verified-1797526238735` on main. A documentation commit follows it. The approved AC25–28 tasks are complete. Next step is physical phone feedback for Human Checkpoint 2. No public deployment.
+| Change | What to check next |
+| --- | --- |
+| Entry and audio | Tap to Start plays the 10-second clip with its own sound. Tap again to skip. Check the final 1.5-second fade on a phone. Offline video failure should open Home. |
+| Menu and map | Check the looping logo and static reduced-motion fallback. Both mode illustrations open at 107.5% scale. See [asset paths](README.md#menu-and-intro-assets). |
+| Endless | No new single tiles. Check 119/120 and 249/250, a clearable diagonal, a diagonal-only rescue and an isolated hole with no legal shape. A new tray may have at most one diagonal. |
+| Campaign | New levels 1–5 use layout 3 with a pair. Preserve unmarked and layout 2 replays, including existing single tiles. Verify a save across a refill. |
+| Browser checks | On the game entry page, start the video and let it finish or tap again to skip before looking for menu buttons. Tests mounting the game directly bypass this screen. |
 
-- Focused v18 update after S3. The original synthesized Grieg loop plays only on Home and the map. Gameplay has no music button or BGM. First single clears earn Good, doubles and ×2–4 earn Great, then Amazing. Lighter overlay and shorter shake. Use simple checks per user request. Music preference persists under burst-grid.music.v1.
-- Start a fresh game. Check the 1.2 second bottom-up fill, bubbling clicks and top-down reveal. Pick up a tile early to interrupt. Resuming a saved game skips the intro. The empty Endless opening marker uses burst-grid.endless-opened.v1.
-- Check both lengths and slopes of diagonals from 120 points in Endless. Watch colored droplet splatter, Good, Great and Amazing on streaks. Keep levels fixed.
+## Last full verification
+
+The last S3 release is `6c0f5fc2e9c3d6181f5fa7d98656512cdc90c91f`, tagged `S3-verified-1797526238735`. The 82 passing tests and independent review apply to that commit. Physical-phone acceptance remains pending.
+
+## Gameplay reminders
+
+- The original synthesized Grieg loop plays only on Home and the map. Gameplay has no music button or BGM. First single clears earn Good, multi-line clears and ×2–4 earn Great, then Amazing. Lighter overlay and shorter shake. Use simple checks per user request. Music preference persists under burst-grid.music.v1.
+- Start a fresh game. Check the 1.2 second bottom-up fill, bubbling clicks and top-down reveal. Pick up a tile early to interrupt. Resuming a saved game skips the board animation. The empty Endless opening marker uses burst-grid.endless-opened.v1.
+- Check the placement splatter and the praise, combo and score timing against [feedback tuning](FEEDBACK.md).
 - On a blocked board try a remaining piece. Only a failed drag with its center over the board confirms loss. Taps, off-board returns and canceled drags keep the attempt. Home and reload preserve pending runs. Existing completed losses open results directly.
 - Reference clips are video_2026-12-17_23-16-26.mp4 and video_2026-12-17_23-16-32.mp4 on Desktop. Preserve the original artwork, fast input, limited motion and volume controls.
-- Previous full verification at v17. S2 e87584f. All 82 tests and independent review passed. Evidence in %TEMP%/burst-feedback16/burst-6c0f5fc2-L8zIpF, with review.json and extra captures in the parent directory if retained. Follow AGENTS.md for future scoped work. Save incremental commits and keep updates short.
+- Historical v17 evidence from S2 `e87584f` through S3 may still be in `%TEMP%/burst-feedback16/burst-6c0f5fc2-L8zIpF`, with review.json and extra captures in its parent directory.
 
 ## Open the phone preview
 
