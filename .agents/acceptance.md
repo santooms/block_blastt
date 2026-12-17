@@ -38,3 +38,4 @@ The current baseline passed 73 tests. Record actual counts for each future candi
 - Inspect the offline audio renders. The current mix test requires menu RMS above 0.105, strongest 20 ms RMS of at least 0.05 per cue, at most 4× variation across cues, peaks below 1 including transitions and silent mute. Preserve the impact test for multi-line bass and debris. Device speakers still need a listening check.
 
 Check normal appearance and invalid drag return for non-fitting pieces. Check all four menu edges and title continuity. Measure rising single-line impact from x2 through x6 against simultaneous lines. Verify one Share Score tap per action and cancellation without download.
+Check AC25–28. Verify both lengths and slopes, deferral, resume, interruptible intro and splatter on mobile. Check mute and reduced motion.

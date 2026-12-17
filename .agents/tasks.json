@@ -2,30 +2,31 @@
   "shared_contracts": "Read .agents/acceptance.md for approved updates to the original spec.\nPreserve all unrelated interactions, labels and assets.\nKeep device services behind platform adapters.\nUse relative URLs for all game resources.\nNo third-party requests, accounts or ads.\nBoard cells are row-major with 0 empty and 1–6 palette indices.\nUse the existing fixed tile atlas and live state.\nSave data and the rules of both modes stay unchanged.\nUse loopback-only browser tests.\nRespect reduced motion and mute.\nKeep animations decorative and interruptible.\nUse only assigned files.\nNever alter the protected harness or assertions.\nTest only the scoped suite before integration.\nReport concrete blockers with evidence.",
   "tasks": [
     {
+      "id": "TASK-01",
+      "requirements": [
+        "AC25 AC26 and invoke optional intro methods AC27"
+      ],
       "allowed_files": [
-        "style.css",
-        "effects.css",
         "src/main.js",
-        "src/platform.js",
+        "src/catalog.js",
+        "src/save.js",
         "sw.js"
       ],
-      "test_cmd": "npm test -- tests/polish.test.js tests/integration.test.js tests/mobile.test.js tests/screen.test.js tests/feedback.test.js",
-      "requirements": [
-        "Revised AC1 AC12 AC20 and v11 cache"
-      ],
-      "objective": "Tray, menu and Share Score",
-      "id": "TASK-01"
+      "test_cmd": "npm test -- tests/engine.test.js tests/save.test.js tests/polish.test.js tests/results.test.js tests/chance.test.js",
+      "objective": "Diagonals and last chance"
     },
     {
-      "allowed_files": [
-        "src/audio.js"
-      ],
-      "test_cmd": "npm test -- tests/impact.test.js tests/mix.test.js",
+      "id": "TASK-02",
       "requirements": [
-        "Revised AC21 preserve mix and mute"
+        "AC27 AC28 expose fx.intro() and fx.cancelIntro()"
       ],
-      "objective": "Single-line combo impacts",
-      "id": "TASK-02"
+      "allowed_files": [
+        "src/effects.js",
+        "src/audio.js",
+        "effects.css"
+      ],
+      "test_cmd": "npm test -- tests/effects.test.js tests/mix.test.js tests/impact.test.js",
+      "objective": "Opening and placement effects"
     }
   ]
 }
