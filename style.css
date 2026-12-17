@@ -150,10 +150,12 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 .trail{position:absolute;top:-50%;width:100%;height:100%;stroke:#fff6ca;stroke-dasharray:1 13;stroke-width:5;filter:drop-shadow(0 0 3px #ff8000) drop-shadow(0 0 4px gold)}
 .island{position:absolute;top:50%;z-index:1;transform:translate(-50%,-50%);width:26%;aspect-ratio:1.2;display:grid;place-items:center}
 .island:before{position:absolute;content:'';inset:49% -5% -30%;background:url(art/map.png) 43% 26.6%/1155% 1100%;clip-path:polygon(0 25%,50% 6%,100% 25%,89% 54%,68% 78%,55% 74%,48% 100%,29% 70%,14% 65%);filter:saturate(1.45)}
-.island button{position:relative;width:95%;height:61%;border-radius:50%;background:radial-gradient(ellipse,cyan,#008fff 72%);font-size:clamp(24px,6cqmin,48px);font-style:italic;box-shadow:inset 0 0 5px 2px white,0 7px #003887,0 9px #bceaff,0 12px 18px #0015ae;text-shadow:0 3px 5px #00011a;-webkit-text-stroke:.08em #000631;paint-order:stroke fill}
-.island button:disabled{background:radial-gradient(ellipse,#98adff,#344388 62%,#8fc8ff)}
-.island .selected{background:radial-gradient(ellipse,#ffed33,#ff9700 68%,#fff700);scale:1.17;box-shadow:inset 0 0 4px 2px white,0 8px #d94d15,0 10px gold,0 0 30px 9px #ffdf3e}
-.selected:before{content:'';position:absolute;inset:-25% -29%;border-radius:50%;border:2px solid #fff5ac;transform:rotate(-12deg);box-shadow:0 0 8px orange,inset 0 0 8px orange;pointer-events:none}
+.island button{position:relative;width:95%;height:61%;border-radius:50%;padding:0;filter:none}
+.island .face{pointer-events:none;position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;background:radial-gradient(ellipse,cyan,#008fff 72%);font-size:clamp(24px,6cqmin,48px);font-style:italic;box-shadow:inset 0 0 5px 2px white,0 7px #003887,0 9px #bceaff,0 12px 18px #0015ae;text-shadow:0 3px 5px #00011a;-webkit-text-stroke:.08em #000631;paint-order:stroke fill}
+.island button:disabled .face{background:radial-gradient(ellipse,#98adff,#344388 62%,#8fc8ff)}
+.island button.selected{scale:1.17}
+.island .selected .face{background:radial-gradient(ellipse,#ffed33,#ff9700 68%,#fff700);box-shadow:inset 0 0 4px 2px white,0 8px #d94d15,0 10px gold,0 0 30px 9px #ffdf3e}
+.selected .face:before{content:'';position:absolute;inset:-25% -29%;border-radius:50%;border:2px solid #fff5ac;transform:rotate(-12deg);box-shadow:0 0 8px orange,inset 0 0 8px orange;pointer-events:none}
 .island svg{position:absolute;top:-49%;height:70%;stroke-width:3;filter:drop-shadow(0 2px 3px #000524)}
 .island button:enabled svg{color:#fff830}
 @media(prefers-reduced-motion:reduce){
@@ -230,7 +232,7 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
     clip-path:polygon(50% 0,57% 43%,100% 50%,57% 57%,50% 100%,43% 57%,0 50%,43% 43%)
   }
   .map .sky{animation:breeze 17s ease-in-out infinite alternate}
-  .map .selected:before{animation:orbit 5s ease-in-out infinite alternate}
+  .map .selected .face:before{animation:orbit 5s ease-in-out infinite alternate}
   #board .gem:not(.c0),.tray .gem{overflow:hidden}
   #board .gem:not(.c0):after,.tray :not(.blocked)[data-slot] .gem:after{
     content:'';position:absolute;inset:0;pointer-events:none;
@@ -342,7 +344,7 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 @media (prefers-reduced-motion:no-preference){
   .islands:not(.grabbing) .island:has(button:enabled):is(:hover,:has(:focus-visible)){
     z-index:4;
-    & button{
+    & button .face{
       z-index:2;
       animation:island-bounce .58s cubic-bezier(.2,.78,.27,1) both;
       filter:brightness(1.1) drop-shadow(0 0 10px #ffe37a)
@@ -402,4 +404,3 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   100%{transform:rotate(var(--angle)) translateY(calc(-1 * var(--reach) * 1cqi)) scale(.44);opacity:0}
 }
 @keyframes ignite{from{opacity:.75;scale:.94 .92}to{opacity:1;scale:1.15 1.06}}
-

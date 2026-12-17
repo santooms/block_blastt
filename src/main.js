@@ -325,7 +325,7 @@ export function mount(root,platform){
       ).join('')
       return `<div class="stage">${trail}<div class="island" style="left:${x(i)}%">
         <button aria-label="Level ${i+1}" data-stage="${i+1}" ${locked?'disabled':''}
-          class="${i+1===selected?'selected':''}">${i+1}${locked?svg('lock'):passed?svg('check'):''}</button><i aria-hidden="true" class="thruster"></i>${sparks}</div></div>`
+          class="${i+1===selected?'selected':''}"><span class="face">${i+1}${locked?svg('lock'):passed?svg('check'):''}</span></button><i aria-hidden="true" class="thruster"></i>${sparks}</div></div>`
     }).reverse().join('')
     screen('map',`<header>${round('home','Home')}${title()}${sound()}</header>
       <div class="islands">${islands}</div>${level?.status==='playing'?btn('resume','Resume'):btn('start','▶  Play Level '+selected,'action','Play Level '+selected)}`)
