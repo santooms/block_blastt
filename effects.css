@@ -33,7 +33,7 @@
   text-shadow: 0 .11em 0 #220764, 0 .03em .36em #ff9217;
 }
 .burst-praise {
-  font:1000 13cqw/1 "Arial Black", system-ui, sans-serif;
+  font:1000 calc(13cqw * var(--praise,1))/1 "Arial Black", system-ui, sans-serif;
   letter-spacing:-.055em;
   transform:rotate(-5deg) skewX(-12deg) translate(-50%,-50%);
   color:#fff;
@@ -81,9 +81,10 @@
     background:linear-gradient(90deg,transparent,#38faff 65%,white 88%,transparent);
     filter:drop-shadow(0 0 4px cyan);
     offset-path:inset(-6px round 4%);
-    animation:edge-run 7.2s linear infinite
+    opacity:var(--lights,1);
+    animation:edge-run var(--edge,7.2s) linear infinite
   }
-  .well::after {animation-delay:-3.6s}
+  .well::after {animation-delay:calc(var(--edge,7.2s) * -.5)}
   .play small svg {animation:prize-spark 3.6s ease-in-out infinite;transform-origin:50% 75%}
   .progress {position:relative;overflow:hidden}
   .progress::after {

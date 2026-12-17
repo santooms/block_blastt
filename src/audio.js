@@ -1,3 +1,5 @@
+import {tuning} from './tuning.js'
+
 // Edvard Grieg, Peer Gynt Suite No. 1, Op. 46, IV (Peters, 1888).
 // Slow, low-register adaptation of the opening theme. Each slot is an
 // eighth note. Wrap echoes into the start of the loop for a continuous tail.
@@ -46,6 +48,13 @@ const bells=[523.25,659.26,783.99,1046.5,1318.51,1567.98]
 // UI, gameplay and results can overlap. Give them one output stage while
 // each adapter keeps control of its own voices and mute/dispose lifecycle.
 let mixer
+
+export function updateMix(){
+  if(!mixer)return
+  for(const key of ['master','music','effects']){
+    mixer[key].gain.setTargetAtTime(tuning[key]/100,mixer.context.currentTime,.008)
+  }
+}
 function acquireMixer(){
   if(!mixer){
     const context=new (window.AudioContext || window.webkitAudioContext)()
@@ -56,8 +65,14 @@ function acquireMixer(){
       // gives quiet detail +2.6 dB and its soft ceiling leaves peak headroom.
       input.gain.value=.5
       limiter.curve=Float32Array.from({length:4097},(_,i)=>.93*Math.tanh(2.9*(i/2048-1)))
-      input.connect(limiter).connect(context.destination)
-      mixer={context,input,users:0}
+      const master=context.createGain(), music=context.createGain(), effects=context.createGain()
+      master.gain.value=tuning.master/100
+      music.gain.value=tuning.music/100
+      effects.gain.value=tuning.effects/100
+      music.connect(input)
+      effects.connect(input)
+      input.connect(limiter).connect(master).connect(context.destination)
+      mixer={context,master,music,effects,users:0}
     } catch(error) {
       context.close?.().catch(()=>{})
       throw error
@@ -103,7 +118,7 @@ export function createAudio(){
   function withAudio(schedule){
     if(!enabled || disposed) return
     try {
-      if(!context) ({context,input:output}=acquireMixer())
+      if(!context) ({context,effects:output}=acquireMixer())
       if(context.state==='suspended') context.resume().catch(()=>{})
       schedule(context.currentTime)
     } catch { stop() }
@@ -126,7 +141,7 @@ export function createAudio(){
       const envelope=context.createGain()
       source.buffer=score
       source.loop=true
-      source.connect(envelope).connect(output)
+      source.connect(envelope).connect(mixer.music)
       const gain=envelope.gain
       const start=context.currentTime
       gain.setValueAtTime(0,start)

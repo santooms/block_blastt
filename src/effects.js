@@ -1,4 +1,5 @@
 import {COLORS} from './catalog.js'
+import {tuning} from './tuning.js'
 
 const gold='#ffdb57'
 const clamp=n=>Math.min(1,Math.max(0,n))
@@ -119,7 +120,7 @@ export function createEffects(overlay,audio){
     if(combo && combo.offsetWidth>size*.85) combo.style.fontSize=(size*.11*size*.85/combo.offsetWidth)+'px'
     if(!calm){
       if(lines){
-        const kick=Math.min(unit*.14,7,1.5+power)
+        const kick=Math.min(unit*.14,7,(1.5+power)*tuning.shake/100)
         const frames=[[0,0],[.65,1],[-1,-.62],[.72,.32],[-.4,.16],[.17,-.21],[0,0]]
           .map(([x,y])=>({translate:`${x*kick}px ${y*kick}px`}))
         const surface=board?.closest('.well')??board
@@ -135,10 +136,10 @@ export function createEffects(overlay,audio){
           {scale:'1.09 .90',easing:'cubic-bezier(.18,.8,.28,1)'},
           {scale:'.96 1.05',offset:.47,easing:'ease-out'},
           {scale:'1'}
-        ],{duration:155}))
+        ],{duration:tuning.settle}))
       }
       if(award){
-        animate(target,[{scale:'1'},{scale:lines?'1.16':'1.07'},{scale:'1'}],205,impact)
+        animate(target,[{scale:'1'},{scale:lines?String(tuning.pop/100):'1.07'},{scale:'1'}],205,impact)
         animate(award,[{scale:'.7',opacity:0},{scale:'1.13',opacity:1,offset:.17},
           {scale:'1',opacity:1,offset:.72},{translate:'0 -10px',opacity:0}],lines?465:430,lines?300:0)
       }
@@ -325,7 +326,7 @@ export function createEffects(overlay,audio){
       }
       ctx.restore()
     }
-    const particleCount=Math.min(streak>=3?9:6,Math.floor(72/Math.max(1,cleared.length)))
+    const particleCount=Math.min(streak>=3?9:6,Math.floor(tuning.shards/Math.max(1,cleared.length)))
     const origin=cleared.reduce(([x,y],cell)=>{
       const [a,b]=center(cell.index)
       return [x+a/cleared.length,y+b/cleared.length]
@@ -333,7 +334,7 @@ export function createEffects(overlay,audio){
     // Launch from exposed edges only, keeping the center of a large piece legible.
     const droplets=[]
     if(!calm){
-      const perCell=Math.max(5,Math.ceil(18/cells.length))
+      const perCell=Math.round(Math.max(5,Math.ceil(18/cells.length))*tuning.spray/100)
       for(const i of cells){
         const [x,y]=center(i)
         for(let j=0;j<perCell;j++){
@@ -344,7 +345,7 @@ export function createEffects(overlay,audio){
           const seed=i*13+j*7
           const speed=1.9+(seed%11)*.2
           droplets.push({x:x+dx*unit*.39,y:y+dy*unit*.39,
-            vx:dx*speed,vy:dy*speed*.74-1.35,r:unit*(.052+.013*(seed%6)),
+            vx:dx*speed,vy:dy*speed*.74-1.35,r:unit*(.052+.013*(seed%6))*tuning.droplets/100,
             duration:280+seed%9*20,trail:j%3===0})
         }
       }

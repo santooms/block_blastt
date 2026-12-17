@@ -1,3 +1,4 @@
+import {installPlaytest} from './playtest.js'
 import {mount} from './main.js'
 import {createPlatform} from './platform.js'
 
@@ -22,7 +23,9 @@ function start(){
   clip.pause()
   clip.removeAttribute('src')
   clip.load()
-  mount(document.querySelector('#app'),platform)
+  const app=document.querySelector('#app')
+  mount(app,platform)
+  installPlaytest(app)
 }
 intro.onclick=()=>{
   intro.querySelector('span').hidden=true

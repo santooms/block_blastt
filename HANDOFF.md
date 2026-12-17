@@ -2,6 +2,10 @@
 
 Start with [workflow selection](AGENTS.md#choose-the-workflow-by-scope). Read the relevant parts of [SPEC.md](SPEC.md) and the [acceptance checklist](.agents/acceptance.md). [README.md](README.md) covers setup and the UI.
 
+## Playtest panel
+
+The v26 working tree adds [live tuning](README.md#live-playtest-controls) over v25. Focused browser checks covered panel navigation, touch, scale, reset, board geometry, save isolation, JSON download, menu audio, mix and impact. Physical phone and full release checks remain pending.
+
 ## Where to resume
 
 **Resume from v25, commit `2483552`.** This is the latest gameplay savepoint. Changes after v17 have focused checks only. The v25 deal rules and intro controls have not been tested. No public deployment.

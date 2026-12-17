@@ -4,13 +4,21 @@ An ad-free, untimed browser puzzle with two modes. In **Endless**, place three f
 
 For private-network preview, run `npm start -- YOUR_PRIVATE_IPV4` and open the displayed address on the same subnet. The HTTP preview can download the PNG directly and does not provide the HTTPS offline experience.
 
-**Current preview** — v25 at `2483552`. The last independently verified release was v17 at `6c0f5fc` (82 tests passed). Later changes have partial checks only. See the [handoff](HANDOFF.md) for what remains to verify and the [spec](SPEC.md) for current rules.
+**Current preview** — v26 adds the playtest panel to v25 at `2483552`. The last independently verified release was v17 at `6c0f5fc` (82 tests passed). Later changes have partial checks only. See the [handoff](HANDOFF.md) for what remains to verify and the [spec](SPEC.md) for current rules.
 
 ## Run locally
 
 Use Node.js and npm. The phone build was verified with Node 20.18. Start the local server with `npm start` and open [Burst Grid](http://127.0.0.1:4173/). The game uses bundled assets and browser ES modules. It needs no build step. A service worker caches the game after installation on localhost or HTTPS, including when hosted under a subdirectory. The opening video is optional and outside the offline cache. If it cannot load, the game opens the menu.
 
 For development, run `npm ci` and use installed Chrome or install Chromium with `npx playwright install chromium`. Run `npm run lint` for syntax checks and `npm test` for the suite. See [engineering rules](AGENTS.md) and the [acceptance checklist](.agents/acceptance.md) for candidate verification and promotion.
+
+## Live playtest controls
+
+After the intro, press **F2** to open or hide the panel. On a phone, append **?debug** to the game URL, for example [local playtest](http://127.0.0.1:4173/?debug). That opens the panel automatically and leaves a **Tune** button when hidden. Drag the **Playtest** title with a mouse or finger to reposition the panel. Use **⇄** to switch sides or **Hide** to uncover the board.
+
+Choose **UI layout** and pick a visible element to tune its scale, X and Y offsets and opacity. The list updates as you navigate. **Reset item** restores just that element. **Save JSON** includes layout overrides.
+
+Other groups include Audio, Motion, Lighting, Scale and Particles. Music plays on Home and the map after a game interaction. The speaker and reduced-motion preference still apply. Continuous changes appear live. Try a new placement or clear to see one-shot changes. Reset a group or all controls to compare with defaults. **Save JSON** downloads the current values for reference. Reloading resets tuning and keeps your game saves.
 
 ## Play and resume
 
