@@ -34,13 +34,17 @@ const openings = [
   [['hook','bar','box'], '00000044','05500004','05500100','00001100','00000000','00000000','20000300','20055500'],
   [['tee','zig','pair'], '11000300','01003300','00000055','00660050','00000000','00000000','00000422','10120000']
 ]
-export const LEVELS=originalLevels.map((level,index)=>{
-  if(!openings[index]) return level
-  const [first,...rows]=openings[index]
-  const sequence=[...first,...patterns[4],...patterns[5],...patterns[0], 'dot']
-  const trays=[]
-  for(let j=0;j<sequence.length;j+=3){
-    trays.push(sequence.slice(j,j+3).map((shape,k)=>({shape,color:1+(index+j+2*k)%6})))
-  }
-  return {...level,board:[...rows.join('')].map(Number),trays}
-})
+function buildLevels(filler){
+  return originalLevels.map((level,index)=>{
+    if(!openings[index]) return level
+    const [first,...rows]=openings[index]
+    const sequence=[...first,...patterns[4],...patterns[5],...patterns[0],filler]
+    const trays=[]
+    for(let j=0;j<sequence.length;j+=3){
+      trays.push(sequence.slice(j,j+3).map((shape,k)=>({shape,color:1+(index+j+2*k)%6})))
+    }
+    return {...level,board:[...rows.join('')].map(Number),trays}
+  })
+}
+export const layoutTwo=buildLevels('dot')
+export const LEVELS=buildLevels('pair')

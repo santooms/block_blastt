@@ -18,7 +18,7 @@ function random(seed){
 test('opening, reset, replacement sampling and deterministic streams',()=>{
   const rng=random(32), again=random(32)
   const advanced={...boardState('dot'),score:249,best:249}
-  const counts = new Map(Object.keys(SHAPES).map(k=>[k,0]))
+  const counts = new Map(Object.keys(SHAPES).filter(k=>k!=="dot"&&!k.startsWith("diagonal")).map(k=>[k,0]))
   const orientations=new Set()
   for(let i=0;i<4000;i++){
     const state=fresh(rng,91,false)
@@ -54,14 +54,14 @@ test('the opening clears one line and gap assistance transitions at 120 and 250'
       state=place(state,slot,draw?pos:0,draw?0:pos,rng).state
     assert.deepEqual(state.board,empty())
     assert.equal(state.score,18)
-    assert.ok(state.tray.some(p=>p.shape==='dot'))
+    assert.ok(state.tray.every(p=>p.shape!=='dot'))
   }
-  const simple=/^(dot|pair1?|bar1?|four1?|box|corner[123]?)$/
+  const simple=/^(pair1?|bar1?|four1?|box|corner[123]?)$/
   for(const score of [119,120,249,250]){
     const rng=random(125)
     const source={...boardState('dot'),score:score-1,best:score-1}
     const deals=Array.from({length:100},()=>place(source,0,0,0,rng).state.tray)
-    assert.equal(deals.every(tray=>tray.some(p=>p.shape==='dot')),score<250)
+    assert.ok(deals.flat().every(p=>p.shape!=='dot'&&!p.shape.startsWith('diagonal')))
     assert.equal(deals.flat().every(p=>simple.test(p.shape)),score<120)
   }
 })
@@ -141,14 +141,20 @@ test('blocked new batches rescue one slot, with all three slots reachable',()=>{
   s.board=empty().map((_,i)=>i%8===holes[i>>3]?0:1)
   assert.deepEqual(Object.keys(SHAPES).filter(shape=>hasMove(s.board,[piece(shape)])),['dot'])
   s.board[0]=0
+  const isolated=place(s,2,0,0,()=>0).state
+  assert.ok(isolated.over)
+  assert.ok(isolated.tray.every(p=>p.shape!=='dot'))
+  s.board=empty().map((_,i)=>i%9===0?0:1)
+  s.board[7]=0
   const rng=random(893), rescues=new Set()
   for(let i=0;i<100;i++){
-    const result=place(s,2,0,0,rng)
+    const result=place(s,2,0,7,rng)
     assert.ok(result)
     assert.equal(result.state.over,false)
     const tray=result.state.tray
     assert.ok(tray.every(Boolean))
-    const slot=tray.findIndex(p=>p.shape==='dot')
+    assert.equal(tray.filter(p=>p.shape.startsWith('diagonal')).length,1)
+    const slot=tray.findIndex(p=>p.shape.startsWith('diagonal'))
     assert.ok(slot>=0)
     rescues.add(slot)
   }

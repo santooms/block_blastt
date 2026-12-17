@@ -112,7 +112,7 @@ test('AC13–15/19/20 map, replay validation, mode isolation, resume and unlock'
   await drag(page,1,6.5,2.5,false)
   await background(page)
   await page.mouse.up()
-  assert.deepEqual((await saved(page,levels)).active,{id:1,layout:2,moves:[[0,6,0]]})
+  assert.deepEqual((await saved(page,levels)).active,{id:1,layout:3,moves:[[0,6,0]]})
   await click(page,'Sound on')
   await click(page,'Home')
   await click(page,'Endless')

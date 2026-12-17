@@ -8,7 +8,16 @@ test('AC26 both diagonal slopes at each length enter at 120 and score occupied c
   const keys=Object.keys(SHAPES)
   function deals(total){
     const state={...fresh(()=>0),tray:[{shape:'dot',color:1},null,null],score:total-1,best:total-1}
-    return new Set(keys.flatMap((_,i)=>place(state,0,0,0,()=>(i+.5)/keys.length).state.tray.map(p=>p.shape)))
+    state.board.fill(2,24,32)
+    state.board[27]=0
+    const shapes=new Set()
+    let seed=42
+    const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32)
+    for(let i=0;i<256;i++){
+      const tray=place(state,0,0,0,rng).state.tray
+      for(const p of tray)shapes.add(p.shape)
+    }
+    return shapes
   }
   const early=deals(119),full=deals(120)
   for(const length of [2,3])for(const rising of [false,true]){
