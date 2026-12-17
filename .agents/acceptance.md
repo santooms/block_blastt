@@ -39,3 +39,7 @@ The v17 release passed 82 tests. Record actual counts for each future candidate.
 
 - Check all four menu edges at rest and on hover. Confirm independent mode labels, 107.5% default scenery scale, looping transparent title and static fallback. Check one-tap Share Score and cancellation without download.
 - Check AC25–28 on mobile. Try an unplayable piece, cancel off-board, resume a pending loss and confirm it with an on-board drop. Check interruptible board fill, placement splatter, Good! on the first single, Great! on doubles and streaks 2–4, then Amazing! from 5. Compare single-line impact through ×6 with simultaneous clears. Check mute, music only on Home and map, and reduced motion.
+
+## Approved v27 integration
+
+Apply the v27 overrides in SPEC.md to the corresponding checks above. Verify fivefold scoring, 600 and 1,250 boundaries, helpful refills, all 50 solutions, legacy saves, 15 to 16 and final completion. Capture continuous menu hover, half volume, island feedback and debug previews. Confirm saved state is unchanged by preview. Current builder contracts are in tasks.json.

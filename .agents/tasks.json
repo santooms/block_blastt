@@ -1,32 +1,9 @@
 {
-  "shared_contracts": "Read .agents/acceptance.md for approved updates to the original spec.\nPreserve all unrelated interactions, labels and assets.\nKeep device services behind platform adapters.\nUse relative URLs for all game resources.\nNo third-party requests, accounts or ads.\nBoard cells are row-major with 0 empty and 1–6 palette indices.\nUse the existing fixed tile atlas and live state.\nSave data and the rules of both modes stay unchanged.\nUse loopback-only browser tests.\nRespect reduced motion and mute.\nKeep animations decorative and interruptible.\nUse only assigned files.\nNever alter the protected harness or assertions.\nTest only the scoped suite before integration.\nReport concrete blockers with evidence.",
+  "shared_contracts": "Approved v27 section of SPEC.md supersedes v26. Preserve unrelated behavior and assets. Only assigned files. No test edits by builders. Audio exposes hover() and menu(active, volume=1) with 0.5 for half. Accessible names Music on, Music half, Music off. Motion and Particles offer Preview placement, Preview clear, Preview combo. The app root accepts a playtest-preview CustomEvent with detail placement, clear, combo or cancel. Menu renders .menu-scene and .mode-outline within each .mode. CSS uses --scenery for the combined scene. Default layout applies without opening the panel. Use existing offline modules.",
   "tasks": [
-    {
-      "id": "TASK-01",
-      "requirements": [
-        "AC25 AC26 and invoke optional intro methods AC27"
-      ],
-      "allowed_files": [
-        "src/main.js",
-        "src/catalog.js",
-        "src/save.js",
-        "sw.js"
-      ],
-      "test_cmd": "npm test -- tests/engine.test.js tests/save.test.js tests/polish.test.js tests/results.test.js tests/chance.test.js",
-      "objective": "Diagonals and last chance"
-    },
-    {
-      "id": "TASK-02",
-      "requirements": [
-        "AC27 AC28 expose fx.intro() and fx.cancelIntro()"
-      ],
-      "allowed_files": [
-        "src/effects.js",
-        "src/audio.js",
-        "effects.css"
-      ],
-      "test_cmd": "npm test -- tests/effects.test.js tests/mix.test.js tests/impact.test.js",
-      "objective": "Opening and placement effects"
-    }
+    {"id":"rules","allowed_files":["src/engine.js","src/save.js","src/levels.js"],"objective":"Scoring, deals, campaign and migration","test_cmd":"npm test -- tests/engine.test.js tests/save.test.js"},
+    {"id":"menu","allowed_files":["style.css","src/menu.js"],"objective":"Continuous menu, responsive highlights and labels, half-volume icon styling","test_cmd":"npm test -- tests/mobile.test.js"},
+    {"id":"feedback","allowed_files":["src/audio.js","src/playtest.js","src/tuning.js","src/effects.js"],"objective":"Audio adapter, preview controls and tuning defaults","test_cmd":"npm test -- tests/impact.test.js tests/effects.test.js"},
+    {"id":"integration","allowed_files":["src/main.js","src/browser.js","sw.js","README.md","HANDOFF.md"],"objective":"Connect campaign, preview, menu and audio to browser UI and cache","test_cmd":"npm test -- tests/offline.test.js"}
   ]
 }

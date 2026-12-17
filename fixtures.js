@@ -16,3 +16,9 @@ export async function browserTest(t,options={}){
   const page=await context.newPage()
   return {page,context,url,browser}
 }
+
+// Follow the actual launch controls even with a paused animation clock.
+export async function skipIntro(page){
+  await page.getByRole('button',{name:'Play intro',exact:true}).click()
+  await page.getByRole('button',{name:'Skip intro',exact:true}).click()
+}

@@ -1,6 +1,37 @@
 # Burst Grid
 
-**Working specification · v25 · Physical-phone acceptance pending**
+**Working specification · v27 · Checkpoint 1 approved**
+
+## Approved v27 changes
+
+These criteria supersede the corresponding v26 rules below. Retain the other requirements, including immediate input, reduced motion, offline support and legacy replay.
+
+### Scoring and helpful deals (AC4–6, AC21, AC26)
+
+- Award five times the previous total for each new placement, including its combo bonus. Use `5 × (cells + 10 × lines² × streak)`. A three-cell placement earns 15, a first single with three cells earns 65, and a two-line clear with three cells at streak two earns 415. Use the actual award for the pop-up, counter, best, results and share image. Preserve saved totals and best scores. Level goals still count lines.
+- Scale the Endless difficulty thresholds to 600 and 1,250 so new games retain the previous pacing. Apply these thresholds to the committed score for future refills, including resumed games. Preserve the opening 3+2+3 deal, partially used trays, no new dots, fit assistance and diagonal eligibility.
+- At each Endless refill prioritize an immediately scoring shape. Consider all legal placements of eligible ordinary shapes on the post-clear board. Rank placements first by lines cleared, then by how many of those lines had just one or two holes, then by points. Guarantee one piece from the best tied shapes when a clear is possible. Use injected randomness to break ties and choose a slot, preserving any qualifying diagonal. When no ordinary shape can clear, prefer one that leaves a row or column one hole from completion if possible. Preserve diagonal-only rescue, blocked-board rules and variety in the other slots. Never autoplay or change fixed campaign trays.
+
+### Fifty levels and save compatibility (AC13–15, AC19, AC24)
+
+- Keep levels 1–15 and their replay layouts intact. Add 35 distinct fixed challenges with varied starting boards and tray sequences, progressively harder through level 50. Continue the level number plus one line target. Verify a legal winning sequence for each of the 50 levels.
+- Use the campaign length for map, unlocks, save validation, next-level actions and completion effects. Level 15 leads to 16 and only level 50 awards campaign completion. Read original 15-flag saves by appending 35 false flags, preserving passes, valid active moves, pending losses and layout markers. A player who passed 15 can start 16. Write 50 flags under the existing key. Reject malformed lengths and invalid legacy IDs. Keep map scrolling and resume usable at both ends.
+
+### Menu, audio and feedback (AC7, AC9, AC14, AC20, AC23)
+
+- Render the full text-free scenery as one stationary composition with independent logo and labels. Keep the middle continuous during hover, press, focus and release. Preserve the entire central artwork with complementary edge fill on wider screens. Align the two hit regions with the depicted upper and lower destinations. Avoid a second baked-in copy of any text.
+- On hover or keyboard focus, trace the upper infinity and gems in cyan or the lower island and castle in gold with a flowing luminous outline. Only the corresponding Endless or Levels label grows, by about 10% over its resting size. Keep its blinking light and ease back on exit. Give touch presses equivalent feedback without sticky hover. Use static highlights with reduced motion.
+- On entering an unlocked island with a mouse or keyboard focus, play one short, soft synthesized sparkle effect. Suppress repeats within the same island, drag scrolling, locked stages, touch scrolling, mute and hidden state. Respect browser audio activation and the shared effects mix.
+- The music button cycles full → half → off → full. Distinguish each setting visually and by accessible name. Persist on, half or off under the existing music key, defaulting to full. Half applies 50% gain to the current music mix without restarting the loop. Preserve master mute, separate intro audio, effects volume and menu/map-only music.
+
+### Tuning and previews (AC11, AC29)
+
+- Adopt the supplied burst-grid-tuning.json as built-in defaults, including Home logo Y −21 px, level map scale 99% and opacity 84%, island scale 90%, and map logo scale 99%. All other supplied values stay as given. Keep the logo visible within safe areas. Reset and JSON export must reflect these defaults, including outside debug sessions. Bundle all runtime data locally and version the offline cache.
+- In the playtest panel provide repeatable placement, single clear and combo previews for Motion and Particles, using the live settings and the real feedback renderer on a play screen. Indicate when a board is required. Demonstrate settle, splatter, shake, shards and score pop without committing moves, modifying progress, advancing randomness or writing saves. Cancel previews on real input, navigation or hide. Respect mute and reduced motion.
+
+### Verification
+
+Exercise scoring examples, threshold boundaries, tied and blocked deals, all 50 solutions, legacy migration and level 15/50 transitions. Inspect menu edges and outlines at rest and during interaction, test audio state persistence, hover and mute, and compare game state before and after previews. Run the full independent verification and review workflow in AGENTS.md.
 
 The latest gameplay savepoint is `2483552`. The most recent independently verified build is v17 at `6c0f5fc`, tagged `S3-verified-1797526238735`. Later changes are documented here separately from the historical test results. See the [handoff](HANDOFF.md), [acceptance checklist](.agents/acceptance.md) and [setup instructions](README.md).
 
@@ -28,7 +59,7 @@ Choose Endless or Levels from the main menu. Build up a colorful 8×8 field, fin
 ### Continuity and offline use
 
 - **AC10** Save after accepted moves, restart and sound changes. Restore exact board colors, tray slots, score, best, streak, terminal status and sound preference on reload. Reject malformed or incompatible saves without crashing. With unavailable storage, continue in memory. Returning Home from completed Endless results immediately saves a fresh run with the previous best and sound setting. Closing or reloading before dismissing results retains the finished run.
-- **AC11** After a successful first load and service worker installation on localhost or HTTPS, reopening offline loads the full game and local save. Use only bundled resources. If service workers are unavailable, allow ordinary browser play. The worker versions its cache per registration URL. The current cache suffix is `v25`. The private HTTP phone preview supports online play and may lack service workers and native sharing. The shell contains the HTML, both stylesheets, game modules, and the ten local images for the menu, map, sky, results, poster and tiles. The optional launch MP4 is outside the shell. Opening the game offline must still reach Home if the video fails to load.
+- **AC11** After a successful first load and service worker installation on localhost or HTTPS, reopening offline loads the full game and local save. Use only bundled resources. If service workers are unavailable, allow ordinary browser play. The worker versions its cache per registration URL. The current cache suffix is `v26.2`. The private HTTP phone preview supports online play and may lack service workers and native sharing. The shell contains the HTML, both stylesheets, game modules, and the ten local images for the menu, map, sky, results, poster and tiles. The optional launch MP4 is outside the shell. Opening the game offline must still reach Home if the video fails to load.
 
 - **AC12** Only Endless results offer an image action. Choose the action when opening the results. Both flows render the actual final board locally, use formatted numbers and retain replay access. The on-screen stats always show score and best. Never auto-share, upload or include personal data.
 
@@ -77,6 +108,10 @@ AC1–AC6 and AC12 describe Endless. Levels share placement, clearing, effects a
 - **AC26** Decide at refill using the board after clears and the updated score. Before 120 points exclude diagonals. From 120 points, allow at most one per new Endless tray, in either slope and length 2 or 3. If a regular piece fits, a diagonal qualifies only if some legal placement completes a row or column immediately. With N ordinary shapes and H qualifying diagonals, offer one uniformly chosen qualifying shape in a random slot with probability `1 − (N / (N + H))³`. If no regular piece fits, always offer one fitting diagonal when possible. If none fits, apply AC25. Leave partial trays unchanged. Count only occupied cells.
 - **AC27** On a fresh game, retry, replay or new level, fill bottom-up in multicolor groups, briefly hold a full board, then empty top-down to the true layout. Stagger tile clicks and a release sound over about 1.2 seconds. Skip on resume, restored results and reduced motion. Keep input live and cancel on pickup. Effects expose optional intro(tile) and cancelIntro().
 - **AC28** Add a tile-colored splatter of bright droplets and streaks with gravity on accepted drops. Layer Good on the first single clear, Great on multi-line clears and ×2–4 and Amazing from ×5 while retaining COMBO ×N and real awards. Preserve hit stop, 800 ms cap, reduced motion, mute and preview priority.
+
+### Optional playtest controls
+
+- **AC29** After launch, F2 toggles an in-game panel. With `?debug` show it automatically and provide a touch button to reopen it. Tune audio, motion, lighting, visual scale and particles across views. Offer UI layout sliders for scale, X and Y offsets and opacity on the current screen. Include individual resets and layout overrides in JSON export. Apply transient settings on the next effect. Keep the panel on screen when dragged by its title with mouse or touch and on resize. Allow switching sides, hiding, resetting one group or all groups and downloading the values as JSON. Keep the default experience, mute, reduced motion, placement coordinates, game rules and save formats intact. Reset tuning on reload.
 
 ## Non-goals
 
