@@ -136,9 +136,12 @@ export function createAudio(){
     })
   }
 
-  function blast(hit,lines){
-    const power=Math.min(1,(lines-2)/4)
-    tone(104,hit+.008,.54+.14*power,.27+.09*power,43-10*power)
+  function blast(hit,lines,streak){
+    // Bring the crack and low thump up together from ×2 to ×6.
+    // Reserve the full layer and extended decay for simultaneous lines.
+    const strength=lines===1 ? .5+.1*Math.min(4,streak-2) : 1
+    const power=Math.min(1,Math.max(0,lines-2)/4)
+    tone(104,hit+.008,.54+.14*power,(.27+.09*power)*strength,43-10*power)
 
     // A sharp crack gives way to scattered, progressively softer chip impacts.
     // Reuse the same noise texture, stretching it for larger bursts.
@@ -169,7 +172,7 @@ export function createAudio(){
     source.buffer=debris
     source.playbackRate.value=1-.17*power
     const gain=context.createGain()
-    gain.gain.value=.82+.32*power
+    gain.gain.value=(.82+.32*power)*strength
     source.connect(gain).connect(output)
     voices.add(source)
     source.onended=()=>{
@@ -189,7 +192,7 @@ export function createAudio(){
       if(!lines) return
       const hit=now+.09
       const note=bells[Math.min(5,streak-1)]
-      if(lines>1) blast(hit,lines)
+      if(lines>1 || streak>=2) blast(hit,lines,streak)
       tone(164,hit,.34,.25,49)
       tone(note,hit,.53,.125)
       tone(note*2.01,hit,.205,.034)
