@@ -1,8 +1,8 @@
 # Burst Grid
 
-**Phone feedback revision · Human Checkpoint 1 approved**
+**Phone feedback revision · S3 verified · Human Checkpoint 2 pending**
 
-The current gameplay baseline is `44a1f987f3d82051ecf32a55d391c1cffd1b555a`, tagged `S3-verified-1797518129430`. This document includes the phone release changes in AC1–AC24. See the [session handoff](HANDOFF.md), [review checklist](.agents/acceptance.md) and [setup instructions](README.md).
+The current gameplay baseline is `d3e506a4f1a633160283f5cfb5544c08398b7e35`, tagged `S3-verified-1797520347789`. This document includes the phone release changes in AC1–AC24. See the [session handoff](HANDOFF.md), [review checklist](.agents/acceptance.md) and [setup instructions](README.md).
 
 ## Product intent
 
@@ -100,8 +100,10 @@ Use static HTML, CSS and browser ES modules with Node tooling. The pure engine o
 | S1 | `466303b` through `af94d27` recorded contracts, scoped assignments and required evidence. |
 | S2 | `a60dd76eecb019402718c0be8510092824eb2dcb` recorded independent tests. The baseline had 66 passes and five expected behavioral failures. |
 | S3 | `44a1f98` passed 71 of 71 tests. A fresh reviewer approved that exact candidate with no blocking issues. The pipeline promoted it to main. |
+| Feedback S2 | 8a32e7c recorded five expected failures out of 73 tests. |
+| Feedback S3 | d3e506a passed 73 of 73 and independent review. |
 | Human Checkpoint 2 | Pending feedback on the updated physical-phone experience. |
 
 The first browser cycle completed Human Checkpoint 2 at `checkpoint-2-87b26e9` with 64 tests. Keep this tag for historical comparison. The newer S3 tag identifies the phone build.
 
-See [AGENTS.md](AGENTS.md) for engineering rules and the [acceptance checklist](.agents/acceptance.md) for review. The [kickoff plan](.agents/kickoff-tasks.json) describes completed scopes. Current assignments cover the approved phone feedback revision.
+See [AGENTS.md](AGENTS.md) for engineering rules and the [acceptance checklist](.agents/acceptance.md) for review. The [kickoff plan](.agents/kickoff-tasks.json) describes completed scopes. The phone feedback assignments are complete. Define fresh scopes for future changes.

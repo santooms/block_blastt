@@ -4,7 +4,7 @@ An ad-free, untimed browser puzzle with two modes. In **Endless**, place three f
 
 For private-network preview, run `npm start -- YOUR_PRIVATE_IPV4` and open the displayed address on the same subnet. The HTTP preview can download the PNG directly and does not provide the HTTPS offline experience.
 
-**Prior verified build** — [phone preview](SPEC.md) at `44a1f98`, tagged `S3-verified-1797518129430`. All 71 tests passed and a fresh reviewer approved the build. Physical-phone acceptance is pending. For the next session, start with [HANDOFF.md](HANDOFF.md).
+**Current build** — [phone preview](SPEC.md) at `d3e506a`, tagged `S3-verified-1797520347789`. All 73 tests passed and a fresh reviewer approved the build. Physical-phone acceptance is pending. For the next session, start with [HANDOFF.md](HANDOFF.md).
 
 ## Run locally
 
