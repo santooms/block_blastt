@@ -3,30 +3,27 @@
   "tasks": [
     {
       "id": "TASK-01",
-      "objective": "Fix desktop exports and add active island feedback.",
+      "objective": "Menu, map, buttons and dialogs motion and fit",
       "requirements": [
-        "Use art/poster.png behind a single latest score and preserve challenge copy and the live board. Keep phone shares unchanged.",
-        "Allow and precache the new asset. Update the service worker cache version.",
-        "Add a moving hover and keyboard effect on playable islands with decorative .spark elements. Preserve hit areas, scrolling and locked stages."
+        "Implement first whole-game motion bullet in acceptance.md. Use CSS and existing DOM hooks. Cover both portrait and wide menus. Prevent overlap in short landscape results."
       ],
       "allowed_files": [
-        "src/main.js",
-        "style.css",
-        "sw.js",
-        "server.js"
+        "style.css"
       ],
-      "test_cmd": "npm test -- tests/visual.test.js"
+      "test_cmd": "npm test -- tests/scenes.test.js tests/visual.test.js"
     },
     {
       "id": "TASK-02",
-      "objective": "Layer stronger impact effects on multi-line clears.",
+      "objective": "Gameplay feedback and layout",
       "requirements": [
-        "Scale the low end and tail with line count. Keep peaks below clipping, preserve the original single clear and obey mute and disposal."
+        "Implement second motion bullet in acceptance.md, add dialog outcome data-outcome=won/lost/complete/restart on non-finish .shade for styling, bump worker cache."
       ],
       "allowed_files": [
-        "src/audio.js"
+        "effects.css",
+        "src/main.js",
+        "sw.js"
       ],
-      "test_cmd": "npm test -- tests/impact.test.js tests/effects.test.js"
+      "test_cmd": "npm test -- tests/playmotion.test.js tests/effects.test.js"
     }
   ]
 }
