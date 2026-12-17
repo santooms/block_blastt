@@ -89,6 +89,7 @@ function assertNonZeroTests(output) {
 if (mode === 'red') {
   console.log('[VERIFY] Checking Red-Before-Green...');
   const res = run(cfg.commands.testAll, { allowFail: true });
+  if (!res.ok) console.log(res.output);
   assertNonZeroTests(res.output);
   if (res.ok) {
     console.error('\n[VERIFY FAIL] Tests passed before implementation exists.');

@@ -2,9 +2,9 @@
 
 An ad-free, untimed browser puzzle with two modes. In **Endless**, place three fixed pieces per deal and clear rows and columns to build a score. In **Levels**, solve 15 fixed challenges on a scrollable crystal-island map. Runs and sound preferences are stored locally.
 
-For private-network preview, run `npm start -- YOUR_PRIVATE_IPV4` and open the displayed address on the same subnet. The HTTP preview can fall back to Save image and does not provide the HTTPS offline experience.
+For private-network preview, run `npm start -- YOUR_PRIVATE_IPV4` and open the displayed address on the same subnet. The HTTP preview can download the PNG directly and does not provide the HTTPS offline experience.
 
-**Current build** — [phone preview](SPEC.md) at `44a1f98`, tagged `S3-verified-1797518129430`. All 71 tests passed and a fresh reviewer approved the build. Physical-phone acceptance is pending. For the next session, start with [HANDOFF.md](HANDOFF.md).
+**Prior verified build** — [phone preview](SPEC.md) at `44a1f98`, tagged `S3-verified-1797518129430`. All 71 tests passed and a fresh reviewer approved the build. Physical-phone acceptance is pending. For the next session, start with [HANDOFF.md](HANDOFF.md).
 
 ## Run locally
 
@@ -14,11 +14,11 @@ For development, run `npm ci` and use installed Chrome or install Chromium with 
 
 ## Play and resume
 
-- Drag with a mouse or finger. The touch preview floats above your finger. Lit lines show what will clear. Dim pieces have no current fit.
+- Drag with a mouse or finger. The touch preview floats above your finger. Lit lines show what will clear. Try any piece. Invalid drops return to the tray.
 - Endless opens with a 3+2+3 line. Early refills use simpler shapes below 120 points and give you a single-cell piece below 250 points.
 - A placement earns one point per cell plus `10 × lines² × streak`. A valid move without a clear resets the streak. A run ends when none of the remaining pieces fits.
 - Home preserves unfinished games. Leaving finished Endless results through Home prepares a fresh run with your best intact. Reloading first keeps the results available through Endless.
-- Endless results offer **Share Score** for direct download on wide, fine-pointer screens. Narrow screens or a coarse primary pointer get **Share Score** via native file sharing with a **Save image** fallback. [AC12](SPEC.md#continuity-and-offline-use) defines the common latest-score image.
+- Endless results offer **Share Score** for direct download on wide, fine-pointer screens. Narrow screens or a coarse primary pointer get **Share Score** via native file sharing with automatic same-tap download if unavailable. Canceling the sheet skips the download. [AC12](SPEC.md#continuity-and-offline-use) defines the common latest-score image.
 - The first five levels open with interlocking pieces. Levels have line targets and unlimited retries. Drag, swipe or use the mouse wheel to browse the map. Resume continues the one active challenge. Choosing a different unlocked level replaces it.
 - Sound starts enabled and needs a browser interaction. The system reduced-motion preference limits animation. Touch controls give immediate press feedback and a brief burst on activation.
 
