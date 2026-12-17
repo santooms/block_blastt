@@ -138,7 +138,7 @@ export function mount(root,platform){
   let endless=usable(saved)?saved:fresh(Math.random)
   const campaign=loadLevels(storage)??{version:1,passed:Array(15).fill(false),active:null}
   let level=restoreCampaign(campaign)
-  let view,drag,fx,hidden=false,disposed=false
+  let view,drag,fx,reveal,hidden=false,disposed=false
   const lifetime=new AbortController()
   const listen=(el,type,fn)=>el.addEventListener(type,fn,{signal:lifetime.signal})
   const find=selector=>root.querySelector(selector)
@@ -151,6 +151,8 @@ export function mount(root,platform){
   }
   if(campaign.active && !level) saveLevels(storage,{...campaign,active:null})
   function silence(){
+    reveal?.cancel()
+    reveal=null
     fx?.dispose()
     fx=null
   }
@@ -375,7 +377,17 @@ export function mount(root,platform){
     paint()
     fx?.play(result.event)
     platform.haptic?.(result.event.cleared.length?'clear':'placement')
-    if(current().over) results()
+    if(current().over){
+      // The terminal state is already saved and inert. Keep the final award
+      // in view, then reveal the dialog. Restored results skip this transition.
+      results()
+      const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
+      const delay=calm?445:result.event.cleared.length?780:460
+      reveal=find('.shade').animate([
+        {opacity:0,pointerEvents:'none'},
+        {opacity:1,pointerEvents:'none'}
+      ],{delay,duration:calm?1:115,fill:'backwards'})
+    }
   })
   // CSS grid handles layout. Recreate transient layers on density changes.
   function resize(){
