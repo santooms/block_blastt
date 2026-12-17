@@ -39,7 +39,7 @@ const bells=[523.25,659.26,783.99,1046.5,1318.51,1567.98]
 
 export function createAudio(){
   let context, enabled=true, disposed=false
-  let score, music
+  let score, music, debris
   const voices=new Set()
 
   function stop(){
@@ -112,6 +112,50 @@ export function createAudio(){
     })
   }
 
+  function blast(hit,lines){
+    const power=Math.min(1,(lines-2)/4)
+    tone(104,hit+.008,.54+.14*power,.27+.09*power,43-10*power)
+
+    // A sharp crack gives way to scattered, progressively softer chip impacts.
+    // Reuse the same noise texture, stretching it for larger bursts.
+    if(!debris){
+      const rate=22050
+      debris=context.createBuffer(1,Math.round(rate*.56),rate)
+      const samples=debris.getChannelData(0)
+      let seed=73
+      function scatter(){
+        seed=(Math.imul(seed,1664525)+1013904223)>>>0
+        return seed/2**32
+      }
+      function crunch(at,length,level){
+        const offset=Math.round(at*rate)
+        const count=Math.round(length*rate)
+        let noise=0
+        for(let i=0;i<count;i++){
+          noise=.55*noise+.45*(scatter()*2-1)
+          samples[offset+i]+=noise*level*(1-i/count)**2
+        }
+      }
+      crunch(0,.14,.28)
+      for(let t=.04;t<.51;t+=.012+scatter()*.045){
+        crunch(t,.018+scatter()*.032,.11*(1-t))
+      }
+    }
+    const source=context.createBufferSource()
+    source.buffer=debris
+    source.playbackRate.value=1-.17*power
+    const gain=context.createGain()
+    gain.gain.value=.82+.32*power
+    source.connect(gain).connect(context.destination)
+    voices.add(source)
+    source.onended=()=>{
+      voices.delete(source)
+      source.disconnect()
+      gain.disconnect()
+    }
+    source.start(hit)
+  }
+
   function play({rows,cols,streak}){
     withAudio(now=>{
       stop()
@@ -121,6 +165,7 @@ export function createAudio(){
       if(!lines) return
       const hit=now+.09
       const note=bells[Math.min(5,streak-1)]
+      if(lines>1) blast(hit,lines)
       tone(164,hit,.34,.25,49)
       tone(note,hit,.53,.125)
       tone(note*2.01,hit,.205,.034)
@@ -187,6 +232,7 @@ export function createAudio(){
     },
     setSound(value){ enabled=value; if(!enabled) stop() },
     dispose(){
+      debris=null
       score=null
       disposed=true
       stop()
