@@ -162,7 +162,41 @@ export function mount(root,platform){
     saveLevels(storage,{...campaign,active})
   }
   if(campaign.active && !level) saveLevels(storage,{...campaign,active:null})
+  let rollFrame,notice
+  function finishRoll(){
+    cancelAnimationFrame(rollFrame)
+    const score=find('#score.rolling')
+    if(!score) return
+    score.classList.remove('rolling')
+    score.textContent=score.textContent
+    delete score.dataset.shown
+  }
+  function countUp(from,to){
+    const score=find('#score')
+    if(!score || to<=from || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // Keep the actual score accessible while the visual counter catches up.
+    const value=document.createElement('span')
+    value.textContent=fmt(to)
+    const reel=document.createElement('span')
+    reel.setAttribute('aria-hidden','true')
+    score.replaceChildren(value,reel)
+    score.classList.add('rolling')
+    const start=performance.now()
+    const duration=Math.min(950,150+14*(to-from))
+    function tick(){
+      const fraction=Math.min(1,(performance.now()-start)/duration)
+      if(fraction>=1) return finishRoll()
+      const shown=from+Math.floor((to-from)*fraction)
+      score.dataset.shown=shown
+      reel.dataset.digits=fmt(shown)
+      rollFrame=requestAnimationFrame(tick)
+    }
+    tick()
+  }
   function silence(){
+    finishRoll()
+    notice?.remove()
+    notice=null
     reveal?.cancel()
     reveal=null
     fx?.dispose()
@@ -429,6 +463,8 @@ export function mount(root,platform){
     cancel()
     if(!drop) return
     const challenge=view==='level'
+    const prior=Number(find('#score')?.dataset.shown??endless.score)
+    finishRoll()
     const result=challenge?playLevel(level,...drop):place(endless,...drop,Math.random)
     if(!result) return
     if(challenge){
@@ -437,6 +473,7 @@ export function mount(root,platform){
     }else endless=result.state
     persist()
     paint()
+    if(!challenge) countUp(prior,endless.score)
     fx?.play(result.event)
     platform.haptic?.(result.event.cleared.length?'clear':'placement')
     if(current().over){
@@ -444,8 +481,24 @@ export function mount(root,platform){
       // in view, then reveal the dialog. Restored results skip this transition.
       results()
       const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
-      const delay=calm?445:result.event.cleared.length?780:460
-      if(endless.sound && (!challenge || level.status==='lost')) uiAudio.fail?.(delay/1000)
+      const lost=!challenge || level.status==='lost'
+      let delay=calm?445:result.event.cleared.length?780:460
+      if(lost){
+        if(endless.sound) uiAudio.fail?.(delay/1000)
+        notice=document.createElement('div')
+        notice.className='no-moves'
+        notice.setAttribute('role','status')
+        notice.textContent='Out of moves'
+        find('.well').append(notice)
+        const flash=notice.animate(calm?[{opacity:1},{opacity:1}]:[
+          {opacity:0,scale:'.7'}, {opacity:1,scale:'1.07',offset:.14},
+          {opacity:1,scale:'1',offset:.23},{opacity:1,scale:'1',offset:.9},
+          {opacity:0,scale:'1'}
+        ],{delay,duration:1100,fill:'backwards'})
+        const banner=notice
+        flash.onfinish=()=>banner.remove()
+        delay+=1100
+      }
       reveal=find('.shade').animate([
         {opacity:0,pointerEvents:'none'},
         {opacity:1,pointerEvents:'none'}
