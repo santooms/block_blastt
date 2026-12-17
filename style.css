@@ -404,3 +404,139 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   100%{transform:rotate(var(--angle)) translateY(calc(-1 * var(--reach) * 1cqi)) scale(.44);opacity:0}
 }
 @keyframes ignite{from{opacity:.75;scale:.94 .92}to{opacity:1;scale:1.15 1.06}}
+
+/* Each mode has its own lights anchored to the artwork. */
+.mode{--beam:#52faff;--rim:#15a3ff;--hub:50% 36%}
+.mode.levels{--beam:#fff077;--rim:#ff7900;--hub:76% 10%}
+@container (aspect-ratio < 1/1){
+  .mode.endless{--hub:50% 38%}
+  .mode.levels{--hub:77% 14%}
+}
+@container (min-aspect-ratio:1/1){
+  .mode{box-shadow:0 0 0 2px var(--beam),0 0 18px -3px var(--rim),0 10px 20px #00063d}
+  .mode span{z-index:1}
+  .mode span:after{display:inline-block;white-space:pre}
+  .mode:is(:hover,:focus-visible){box-shadow:0 0 0 3px white,0 0 26px var(--rim),0 0 44px var(--rim)}
+}
+.action{position:relative;overflow:hidden}
+@media(prefers-reduced-motion:no-preference){
+  .mode:after{
+    content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;
+    background:
+      radial-gradient(ellipse 24% 1% at var(--hub),white,var(--beam) 19%,transparent),
+      radial-gradient(ellipse 1% 15% at var(--hub),white,var(--beam) 12%,transparent),
+      radial-gradient(ellipse 18% 23% at var(--hub),var(--beam),transparent),
+      radial-gradient(ellipse 40% 3% at 50% 89%,var(--beam),transparent);
+    animation:flare-up 3.3s ease-in-out infinite
+  }
+  .mode.levels:after{animation-delay:-1.7s;animation-duration:4.2s}
+  .mode:is(:hover,:active,:focus-visible):after{animation:solar-flare 1.4s ease-out infinite}
+  @container(min-aspect-ratio:1/1){
+    .mode span:after{animation:beckon 2s ease-in-out infinite}
+    .mode.levels span:after{animation-delay:-1s}
+    .mode span{transition:translate .25s ease-out,scale .25s ease-out}
+    .mode:is(:hover,:focus-visible) span{translate:0 -8%;scale:1.1}
+    .launch h1{animation:lift-logo 4s ease-in-out infinite}
+  }
+  .map h1{animation:lift-logo 4s ease-in-out infinite}
+  .trail path{animation:path-flow 1.15s linear infinite}
+  .action:after{
+    content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+    background:linear-gradient(115deg,transparent 34%,#ffffff36 39%,#ffffffe6 46%,transparent 47% 49%,#ffffff94 50%,transparent 59%);
+    animation:arcade-sheen 3.6s ease-in-out infinite both
+  }
+  .action.alt:after{animation-delay:-1.8s}
+  .action:is(:hover,:focus-visible):after{animation:trigger-sheen .64s ease-out both}
+  .action:is(:hover,:focus-visible) svg,.round:is(:hover,:focus-visible,:active) svg{animation:icon-kick .48s ease-out}
+  .round[data-action=restart]:is(:hover,:focus-visible) svg{animation:icon-spin .54s ease-out}
+}
+@keyframes flare-up{
+  0%,100%{opacity:.25}
+  40%{opacity:.64}
+  48%{opacity:.49}
+  56%{opacity:.96}
+}
+@keyframes solar-flare{
+  0%,100%{opacity:.5}
+  28%{opacity:1;filter:drop-shadow(0 0 9px var(--beam)) brightness(1.45)}
+}
+@keyframes beckon{0%,65%,100%{translate:0}80%{translate:19%;filter:drop-shadow(0 0 .12em currentColor)}}
+@keyframes lift-logo{50%{translate:0 -2.5%;filter:brightness(1.16)}}
+@keyframes path-flow{to{stroke-dashoffset:-14}}
+@keyframes arcade-sheen{0%,76%{translate:-86% 0}100%{translate:86% 0}}
+@keyframes trigger-sheen{from{translate:-86% 0}to{translate:86% 0}}
+@keyframes icon-kick{40%{scale:1.28;rotate:-13deg}70%{scale:1.06;rotate:7deg}}
+@keyframes icon-spin{to{rotate:-1turn}}
+
+/* Keep the dialog and all button hit areas still. Animate the light,
+   emblem and headline independently of the controls. */
+.shade:not(.finish){
+  --glint:#82ffff;--aura:#046bff;--punch:headline;
+  background:radial-gradient(ellipse,#081075c9,#00051aa8);
+  overflow:hidden
+}
+.shade[data-outcome=won]{--glint:#fff039;--aura:#ff8500;--punch:triumph}
+.shade[data-outcome=complete]{--glint:#fff748;--aura:#ef39ff;--punch:triumph}
+.shade[data-outcome=lost]{--glint:#ffa8ca;--aura:#ff155d;--punch:miss}
+.shade:not(.finish) [role=dialog]{
+  width:min(90cqw,480px);padding:clamp(18px,5cqmin,36px);
+  background:radial-gradient(ellipse at 50% -20%,var(--aura),transparent 64%),linear-gradient(#0929ac,#040844 72%,#00208a);
+  border:2px solid var(--glint);
+  box-shadow:inset 0 3px 6px #ffffffe6,inset 0 -3px 12px #009cff,0 0 0 5px #000530,0 9px #001271,0 0 28px 5px var(--aura)
+}
+.shade:not(.finish) h2{
+  font-size:min(8cqw,6cqh,40px);font-style:italic;letter-spacing:-.04em;text-transform:uppercase;
+  text-wrap:balance;color:white;text-shadow:0 .09em #0646ef,0 .15em #001960,0 .21em .15em #00062b;
+  -webkit-text-stroke:.11em #000635;paint-order:stroke fill;margin-bottom:.35em
+}
+.shade:is([data-outcome=won],[data-outcome=complete]) h2{color:#fff879;text-shadow:0 .08em #ff7611,0 .16em #6f3000,0 .24em .16em #130327}
+.shade:not(.finish) .action{width:90%;font-size:clamp(16px,min(6cqw,4.7cqh),29px)}
+.shade:not(.finish) .round{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top))}
+.finish{--glint:#fff9ab;--aura:#ff9900;overflow:hidden}
+.shade [role=dialog]:before,.shade [role=dialog]:after{
+  content:"";position:absolute;pointer-events:none;z-index:-1;
+  width:min(140cqmax,1500px);aspect-ratio:1;align-self:center;justify-self:center;
+  mask-image:radial-gradient(closest-side,#000 14%,transparent 82%)
+}
+.shade [role=dialog]:before{
+  background:repeating-conic-gradient(transparent 0 9deg,var(--glint) 9.5deg,transparent 11deg 14deg,var(--aura) 15deg,transparent 21deg 24deg);
+  opacity:.49
+}
+.shade [role=dialog]:after{
+  background:repeating-conic-gradient(transparent 0 12deg,white 12.6deg,var(--glint) 13deg,transparent 13.3deg 30deg);
+  mask-image:radial-gradient(closest-side,transparent 30%,black 42%,transparent 51%)
+}
+.finish [role=dialog]:before{opacity:.27}
+.finish .stats b{font-size:min(1.9em,calc(min(20cqh,33cqw) / var(--digits,4)))}
+@container (min-aspect-ratio:1/1) and (max-height:550px){
+  .finish [role=dialog]{
+    width:90cqw;grid-template-columns:min(41cqw,77cqh) min(43cqw,83cqh);
+    grid-template-rows:24cqh auto auto;justify-content:center;gap:4cqh 4cqw
+  }
+  .finish .final-grid{grid-area:1/1/4/2;width:100%}
+  .finish h2{height:24cqh}
+  .finish .stats p{font-size:3.6cqh}
+  .finish .stats b{font-size:min(1.75em,calc(min(26cqh,14cqw) / var(--digits,4)))}
+  .finish .actions{gap:2.4cqh}
+  .finish .action{font-size:clamp(14px,min(4.8cqh,3cqw),22px)}
+}
+@media(prefers-reduced-motion:no-preference){
+  .shade:not(.settled) [role=dialog]:before{animation:prize-rays 36s linear infinite}
+  .shade:not(.settled) [role=dialog]:after{animation:prize-burst 2.1s ease-out infinite}
+  .shade[data-outcome=lost] [role=dialog]:after{animation-direction:reverse}
+  .shade[data-outcome=complete] [role=dialog]:before{animation:prize-rays 14s linear infinite,spectrum 5s linear infinite}
+  .shade.presented:not(.finish) h2{animation:var(--punch) .56s ease-out,glory 2.6s .6s ease-in-out infinite}
+  .finish .final-grid .gem:not(.c0){overflow:hidden;position:relative}
+  .finish .final-grid .gem:not(.c0):after{
+    content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 25%,#fffb 48%,transparent 70%);
+    animation:polish 6.5s ease-in-out infinite
+  }
+}
+@keyframes prize-rays{to{rotate:1turn}}
+@keyframes prize-burst{0%{scale:.55;opacity:0}45%{opacity:.8}100%{scale:1.32;opacity:0}}
+@keyframes spectrum{to{filter:hue-rotate(360deg)}}
+@keyframes glory{50%{filter:drop-shadow(0 0 6px var(--glint));translate:0 -4%}}
+@keyframes headline{from{scale:.5;rotate:-12deg}60%{scale:1.12;rotate:4deg}}
+@keyframes triumph{from{scale:1.6;translate:0 -60%;opacity:0}56%{scale:.86;translate:0 10%}76%{scale:1.12}}
+@keyframes miss{0%{translate:0 -40%;opacity:0}45%{translate:-7% 6%}62%{translate:5%}78%{translate:-2%}}
+
