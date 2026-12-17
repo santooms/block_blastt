@@ -6,7 +6,7 @@ export function serve(port=0){
     const server=createServer(async(req,res)=>{
       const file=new URL(req.url,'http://localhost').pathname.replace(/^\/(?:game\/)?/,'')||'index.html'
       try{
-        if(!/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/[a-z]+\.js|harness\.html|art\/(?:sky|tiles|map|menu|results)\.png)$/.test(file)) throw Error()
+        if(!/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/[a-z]+\.js|harness\.html|art\/(?:sky|tiles|map|menu|poster|results)\.png)$/.test(file)) throw Error()
         const data=await readFile(new URL(file,import.meta.url))
         res.setHeader('Content-Type',({png:'image/png','html':'text/html','css':'text/css','js':'text/javascript'})[file.split('.').pop()]+'; charset=utf-8')
         res.end(data)

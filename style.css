@@ -332,3 +332,74 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 @keyframes trophy-glow{50%{translate:0 -3%;filter:brightness(1.15) drop-shadow(0 0 12px #ffb01080)}}
 
 .finish.settled *{animation:none!important}
+
+/* The stationary island wrapper keeps the hover area under the cursor
+   while its platform, crystal base and orbit lift together. */
+.island{container-type:inline-size}
+.island .thruster,.island .spark{display:none;pointer-events:none}
+.island:has(button:focus-visible){z-index:3}
+.island:has(button:focus-visible) button{outline:3px solid #fff;outline-offset:6px}
+@media (prefers-reduced-motion:no-preference){
+  .islands:not(.grabbing) .island:has(button:enabled):is(:hover,:has(:focus-visible)){
+    z-index:4;
+    & button{
+      z-index:2;
+      animation:island-bounce .58s cubic-bezier(.2,.78,.27,1) both;
+      filter:brightness(1.1) drop-shadow(0 0 10px #ffe37a)
+    }
+    &::before{animation:crystal-lift .58s ease-out both}
+    & .thruster{
+      display:block;position:absolute;z-index:-1;pointer-events:none;
+      inset:10% -34% -59%;
+      background:radial-gradient(ellipse 9% 50% at 50% 49%,#fff 1%,#aaffff 21%,#009fffbb 40%,transparent 97%),
+        radial-gradient(ellipse 52% 24% at 50% 26%,white 11%,#ffae00bf 60%,transparent 97%);
+      animation:ignite .74s ease-in-out infinite alternate
+    }
+    & .thruster:before{
+      content:'';position:absolute;inset:0;
+      background:repeating-conic-gradient(from 6deg at 50% 31%,transparent 0deg 10deg,#fff9aa 11deg,transparent 13deg 23deg);
+      mask-image:radial-gradient(ellipse 50% 38% at 50% 31%,#000 41%,transparent);
+    }
+    &::after{
+      content:'';position:absolute;pointer-events:none;
+      inset:13% -18% 15%;border-radius:50%;border:2px solid #fff5ad;
+      box-shadow:0 0 7px #ff9500,inset 0 0 6px #ff9500;
+      animation:magic-ring 1.65s infinite ease-in-out
+    }
+    & .spark{
+      display:block;position:absolute;left:47%;top:39%;width:10%;height:25%;
+      background:conic-gradient(from 45deg,#fff5a5,#ff9000,#ffff8a,#fff,#ffb000,#fff5a5);
+      clip-path:polygon(50% 0,100% 56%,50% 100%,0 56%);
+      animation:crystal-shower 1.44s var(--lag) ease-out infinite both
+    }
+    & .spark:nth-child(3n){
+      background:#fffddd;clip-path:polygon(50% 0,62% 40%,100% 50%,62% 60%,50% 100%,38% 60%,0 50%,38% 40%)
+    }
+  }
+}
+@keyframes island-bounce{
+  0%{translate:0 0;transform:scale(1)}
+  36%{translate:0 -29%;transform:scale(1.21) rotate(-6deg)}
+  67%{translate:0 -7%;transform:scale(1.04) rotate(2deg)}
+  100%{translate:0 -20%;transform:scale(1.12)}
+}
+@keyframes crystal-lift{
+  0%{translate:0 0}
+  36%{translate:0 -21%;scale:1.16}
+  67%{translate:0 -6%}
+  100%{translate:0 -15%;scale:1.1}
+}
+@keyframes magic-ring{
+  0%{transform:rotate(14deg) scale(.65);opacity:0}
+  23%{opacity:1}
+  100%{transform:rotate(-26deg) scale(1.43);opacity:0}
+}
+@keyframes crystal-shower{
+  0%{transform:rotate(var(--angle)) translateY(-39cqi) scale(.1);opacity:0}
+  25%{opacity:1}
+  43%{transform:rotate(var(--angle)) translateY(calc(-.78 * var(--reach) * 1cqi)) scale(1.04);opacity:1}
+  56%{opacity:1}
+  100%{transform:rotate(var(--angle)) translateY(calc(-1 * var(--reach) * 1cqi)) scale(.44);opacity:0}
+}
+@keyframes ignite{from{opacity:.75;scale:.94 .92}to{opacity:1;scale:1.15 1.06}}
+
