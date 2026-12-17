@@ -1,3 +1,4 @@
+import {LEVELS} from './levels.js'
 import {menuMarkup} from './menu.js'
 import {SHAPES} from './catalog.js'
 import {fresh,hasMove,preview,place,startLevel,playLevel} from './engine.js'
@@ -168,9 +169,14 @@ function usable(state){
 export function mount(root,platform){
   const {storage}=platform
   const musicKey='burst-grid.music.v1'
-  let bgm=true
-  try { bgm=storage.getItem(musicKey)!=='off' } catch {}
-  const musicButton=()=>round('music',bgm?'Music on':'Music off',bgm?'music':'quiet')
+  const musicModes=['on','half','off']
+  let bgm='on'
+  try {
+    const mode=storage.getItem(musicKey)
+    if(musicModes.includes(mode)) bgm=mode
+  } catch {}
+  const musicIcon=()=>bgm==='off'?'quiet':'music'
+  const musicButton=()=>round('music','Music '+bgm,musicIcon())
   const saved=load(storage)
   const restoring=usable(saved)
   let endless=restoring?saved:fresh(Math.random)
@@ -180,7 +186,7 @@ export function mount(root,platform){
   if(restoring && firstEndless){
     try { firstEndless=storage.getItem(openedKey)!=='yes' } catch {}
   }
-  const campaign=loadLevels(storage)??{version:1,passed:Array(15).fill(false),active:null}
+  const campaign=loadLevels(storage)??{version:1,passed:Array(LEVELS.length).fill(false),active:null}
   let level=restoreCampaign(campaign)
   let view,drag,fx,reveal,hidden=false,disposed=false
   const uiAudio=platform.createAudio()
@@ -188,7 +194,7 @@ export function mount(root,platform){
   function syncAudio(){
     const enabled=unlocked && !hidden && endless.sound
     uiAudio.setSound(enabled)
-    uiAudio.menu?.(enabled && bgm && (view==='home'||view==='map'))
+    uiAudio.menu?.(enabled && bgm!=='off' && (view==='home'||view==='map'),bgm==='half' ? .5 : 1)
   }
   function unlock(){
     if(hidden || unlocked) return
@@ -287,11 +293,11 @@ export function mount(root,platform){
   }
   function map(){
     const next=campaign.passed.indexOf(false)
-    const selected=level?.status==='playing'?level.id:next===-1?15:next+1
+    const selected=level?.status==='playing'?level.id:next===-1?LEVELS.length:next+1
     const x=i=>50+29*Math.sin(i*1.33)
     const islands=campaign.passed.map((passed,i)=>{
       const locked=i>0&&!campaign.passed[i-1]
-      const trail=i===14?'':`<svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      const trail=i===LEVELS.length-1?'':`<svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <path vector-effect="non-scaling-stroke" d="M${x(i)} 100 Q${x(i)} 28 ${x(i+1)} 0"/></svg>`
       const sparks=locked?'':Array.from({length:14},(_,j)=>
         `<i aria-hidden="true" class="spark" style="--angle:${j*360/14}deg;--lag:${j%4*65}ms;--reach:${81+j%3*12}"></i>`
@@ -361,7 +367,7 @@ export function mount(root,platform){
       shade.dataset.outcome='restart'
       shade.classList.add('presented')
     }else if(view==='level'){
-      shade.dataset.outcome=level.status==='won' && level.id===15?'complete':level.status
+      shade.dataset.outcome=level.status==='won' && level.id===LEVELS.length?'complete':level.status
     }
     find('.shade button').focus({preventScroll:true})
   }
@@ -450,7 +456,7 @@ export function mount(root,platform){
   let poster
   function results(){
     const win=level?.status==='won'
-    const final=win&&level.id===15
+    const final=win&&level.id===LEVELS.length
     const homeButton=round('home','Home')
     if(view==='endless'){
       // Prepare locally so the share gesture need not wait for PNG encoding.
@@ -480,6 +486,25 @@ export function mount(root,platform){
       if(result==='unavailable' && button.isConnected) platform.savePng(blob)
     }finally{button.disabled=false}
   }
+  // Exercise the real scoring and effect paths on an isolated example board.
+  // A spare piece prevents a refill and keeps the live deal stream untouched.
+  listen(root,'playtest-preview',({detail})=>{
+    if(detail==='cancel')return fx?.cancelPreview?.()
+    if(!fx || hidden || drag || !find('#board') || find('.shade') || current().over)return
+    if(!['placement','clear','combo'].includes(detail))return
+    const board=Array(64).fill(0)
+    const combo=detail==='combo'
+    for(let i=0;i<8;i++){
+      if(detail!=='placement' && (i<2 || i>4)) board[32+i]=1+i%6
+      if(combo && i!==4) board[i*8+3]=1+i%6
+    }
+    const piece={shape:'bar',color:1}
+    const demo={board,tray:[piece,piece,null],score:0,best:0,streak:combo?4:0}
+    const {event}=place(demo,0,4,2,()=>0)
+    fx.play({...event,color:piece.color,preview:true,tile})
+  })
+  listen(root,'pointerdown',()=>fx?.cancelPreview?.())
+  listen(root,'keydown',()=>fx?.cancelPreview?.())
   listen(root,'pointerdown',unlock)
   listen(window,'keydown',unlock)
   listen(root,'click',e=>{
@@ -504,11 +529,11 @@ export function mount(root,platform){
         home()
         break
       case 'music':
-        bgm=!bgm
-        try { storage.setItem(musicKey,bgm?'on':'off') } catch {}
+        bgm=musicModes[(musicModes.indexOf(bgm)+1)%musicModes.length]
+        try { storage.setItem(musicKey,bgm) } catch {}
         syncAudio()
-        b.setAttribute('aria-label',bgm?'Music on':'Music off')
-        b.innerHTML=svg(bgm?'music':'quiet')
+        b.setAttribute('aria-label','Music '+bgm)
+        b.innerHTML=svg(musicIcon())
         break
       case 'sound':
         endless={...endless,sound:!endless.sound}
@@ -605,6 +630,17 @@ export function mount(root,platform){
     }
     glide=requestAnimationFrame(step)
   }
+  function islandCue(e){
+    if(view!=='map' || hidden || !unlocked || !endless.sound || grab || velocity)return
+    const island=e.target.closest('.island')
+    if(!island || !island.querySelector('button:enabled'))return
+    if(e.type==='pointerover'){
+      if(e.pointerType!=='mouse' || e.buttons || island.contains(e.relatedTarget))return
+    }else if(!e.target.matches('button:focus-visible'))return
+    uiAudio.hover?.()
+  }
+  listen(root,'pointerover',islandCue)
+  listen(root,'focusin',islandCue)
   listen(root,'wheel',e=>{
     const map=e.target.closest('.islands')
     if(!map || !e.deltaY || e.ctrlKey || reducedMotion.matches || !e.cancelable) return
@@ -805,7 +841,7 @@ export function mount(root,platform){
         shade.classList.add('presented')
         if(!hidden && endless.sound){
           if(lost) uiAudio.almost?.()
-          else uiAudio.levelWin?.(level.id===15)
+          else uiAudio.levelWin?.(level.id===LEVELS.length)
         }
       }
       else celebrate()

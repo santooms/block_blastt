@@ -2,13 +2,17 @@
 
 Start with [workflow selection](AGENTS.md#choose-the-workflow-by-scope). Read the relevant parts of [SPEC.md](SPEC.md) and the [acceptance checklist](.agents/acceptance.md). [README.md](README.md) covers setup and the UI.
 
-## Playtest panel
+## v27 preview
+
+This preview extends the campaign to 50 while preserving the first 15 levels. New awards are multiplied by five and the refill thresholds are 600 and 1,250. The bundled layout uses the supplied logo and map settings. See [live controls](README.md#live-playtest-controls) for previews. No S3 promotion or physical-phone sign-off for this build.
+
+## Earlier playtest panel
 
 The v26 working tree adds [live tuning](README.md#live-playtest-controls) over v25. Focused browser checks covered panel navigation, touch, scale, reset, board geometry, save isolation, JSON download, menu audio, mix and impact. Physical phone and full release checks remain pending.
 
-## Where to resume
+## Historical v25 baseline
 
-**Resume from v25, commit `2483552`.** This is the latest gameplay savepoint. Changes after v17 have focused checks only. The v25 deal rules and intro controls have not been tested. No public deployment.
+**v25 was recorded at `2483552`.** Changes after v17 have focused checks only. The v25 deal rules and intro controls have not been tested. No public deployment.
 
 | Change | What to check next |
 | --- | --- |
