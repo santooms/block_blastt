@@ -84,7 +84,8 @@ header{display:flex;position:relative;align-items:center;gap:1cqmin;width:100%;j
 small svg,.stats svg{fill:gold;stroke:#fff98a;stroke-width:1}
 strong{display:block;position:absolute;left:50%;transform:translateX(-50%) skew(-12deg);font-size:min(13cqw,8.6cqh);line-height:1.1;letter-spacing:-.06em;padding-inline:.14em;filter:drop-shadow(0 .09em #003aff) drop-shadow(0 .09em .055em #000325)}
 #score{background:linear-gradient(90deg,#ffab91,#fff596,#92ffcc,#9eedff,#c6bcff,#ff94c3,#ffab91,#fff596,#92ffcc,#9eedff,#c6bcff,#ff94c3,#ffab91);background-size:200% 100%;background-clip:text;color:transparent;-webkit-text-stroke:.06em #010735;paint-order:stroke fill;animation:rainbow 12s linear infinite}
-@keyframes rainbow{to{background-position:100% 0}}
+/* Three continuous passes in the 12s loop. The endpoints share a color. */
+@keyframes rainbow{to{background-position:300% 0}}
 .level .play header{flex-wrap:wrap}
 .level-title{top:0;font-size:min(8cqw,5.5cqh);text-transform:uppercase;white-space:nowrap}
 .progress{display:flex;width:100%;align-items:center;justify-content:center;gap:.6em;border:1px solid #009fff;box-shadow:inset 0 0 9px #006aff;background:#000c43;font-style:italic;font-size:min(4cqw,2.7cqh);padding:.35em;border-radius:.85em}
@@ -201,3 +202,65 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
  .map .sky{background-size:100% 140%;background-position:center 80%}
 }
 
+/* The map viewport takes the full width, even outside the island path. */
+.islands{width:100%;touch-action:pan-y;cursor:grab;overflow-x:hidden}
+.stage{max-width:600px;margin-inline:auto}
+.island button:disabled{pointer-events:none}
+.islands.grabbing,.islands.grabbing *{cursor:grabbing}
+[data-slot].blocked{opacity:.36;filter:saturate(.35);cursor:default}
+[data-slot].blocked.holding{opacity:.16}
+.wind{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3;display:none}
+@media(prefers-reduced-motion:no-preference){
+  .wind{display:block}
+  .wind:before,.wind:after{
+    content:'';position:absolute;inset:0 -22%;
+    background:radial-gradient(ellipse 36% 7% at 30% 46%,#74dfff2e,transparent),
+               radial-gradient(ellipse 28% 5% at 70% 78%,#ecaaff38,transparent);
+    mix-blend-mode:screen;animation:mist 14s ease-in-out infinite alternate
+  }
+  .wind:after{animation-delay:-9s;animation-duration:18s;scale:-1 1}
+  .wind i{
+    position:absolute;width:3px;height:3px;border-radius:50%;background:white;
+    box-shadow:0 0 5px 2px #8cfeff,0 0 14px 4px #237fff;
+    animation:drift var(--speed) ease-in-out var(--phase) infinite
+  }
+  .wind i:nth-child(3n){box-shadow:0 0 6px 2px #ffdf83,0 0 12px 3px #ff7d00}
+  .wind i:nth-child(odd):after{
+    content:'';position:absolute;inset:-7px;background:white;
+    clip-path:polygon(50% 0,57% 43%,100% 50%,57% 57%,50% 100%,43% 57%,0 50%,43% 43%)
+  }
+  .map .sky{animation:breeze 17s ease-in-out infinite alternate}
+  .map .selected:before{animation:orbit 5s ease-in-out infinite alternate}
+  #board .gem:not(.c0),.tray .gem{overflow:hidden}
+  #board .gem:not(.c0):after,.tray :not(.blocked)[data-slot] .gem:after{
+    content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(115deg,transparent 23%,#fff4 39%,#fffd 48%,#fff6 54%,transparent 70%);
+    animation:polish 8s ease-in-out var(--phase,-2s) infinite
+  }
+  #board>div:nth-child(8n+1){--phase:-5.6s}
+  #board>div:nth-child(8n+2){--phase:-5.48s}
+  #board>div:nth-child(8n+3){--phase:-5.36s}
+  #board>div:nth-child(8n+4){--phase:-5.24s}
+  #board>div:nth-child(8n+5){--phase:-5.12s}
+  #board>div:nth-child(8n+6){--phase:-5s}
+  #board>div:nth-child(8n+7){--phase:-4.88s}
+  #board>div:nth-child(8n){--phase:-4.76s}
+  .tray [data-slot="0"]{--phase:-7s}
+  .tray [data-slot="1"]{--phase:-6.68s}
+  .tray [data-slot="2"]{--phase:-6.36s}
+}
+@keyframes mist{from{translate:-14% 3%;opacity:.32}to{translate:14% -5%;opacity:.87}}
+@keyframes drift{
+  0%{opacity:0;transform:translate(-10px,25px) scale(.3)}
+  30%{opacity:.5}
+  44%{opacity:.98;transform:translate(7px,0) scale(1.12)}
+  65%{opacity:.2}
+  100%{opacity:0;transform:translate(27px,-48px) scale(.3)}
+}
+@keyframes breeze{from{transform:scale(1.01)}to{transform:scale(1.06) translate(-.9%,.6%)}}
+@keyframes orbit{to{transform:rotate(10deg);filter:brightness(1.5)}}
+@keyframes polish{
+  0%,90%{transform:translateX(-110%);opacity:0}
+  94%{opacity:.86}
+  100%{transform:translateX(110%);opacity:0}
+}

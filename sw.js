@@ -1,12 +1,12 @@
 const scope=self.registration.scope
 const prefix='burst-grid:'+scope+':'
-const cacheName=prefix+'v2'
+const cacheName=prefix+'v3'
 const shell=['art/sky.png','art/menu.png','art/map.png','art/results.png','art/tiles.png','index.html','style.css','effects.css',
   ...['audio','browser','catalog','effects','engine','levels','main','platform','save']
     .map(name=>'src/'+name+'.js')]
 
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(shell)))
+  event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(shell)).then(()=>self.skipWaiting()))
 })
 
 self.addEventListener('activate',event=>{

@@ -139,6 +139,18 @@ export function mount(root,platform){
   const campaign=loadLevels(storage)??{version:1,passed:Array(15).fill(false),active:null}
   let level=restoreCampaign(campaign)
   let view,drag,fx,reveal,hidden=false,disposed=false
+  const uiAudio=platform.createAudio()
+  let unlocked=false, grab=null
+  function syncAudio(){
+    const enabled=unlocked && !hidden && endless.sound
+    uiAudio.setSound(enabled)
+    uiAudio.menu?.(enabled && (view==='home'||view==='map'))
+  }
+  function unlock(){
+    if(hidden || unlocked) return
+    unlocked=true
+    syncAudio()
+  }
   const lifetime=new AbortController()
   const listen=(el,type,fn)=>el.addEventListener(type,fn,{signal:lifetime.signal})
   const find=selector=>root.querySelector(selector)
@@ -167,6 +179,18 @@ export function mount(root,platform){
     view=name
     root.className=name
     root.innerHTML=sky(name)+html
+    if(name==='home' || name==='map'){
+      const dust=document.createElement('div')
+      dust.className='wind'
+      dust.setAttribute('aria-hidden','true')
+      for(let i=0;i<26;i++){
+        const mote=document.createElement('i')
+        mote.style.cssText=`left:${(i*47+9)%99}%;top:${(i*31+12)%98}%;--phase:-${i*.83}s;--speed:${4+i%6}s`
+        dust.append(mote)
+      }
+      root.append(dust)
+    }
+    syncAudio()
   }
   function home(){
     const mode=(id,label)=>btn(id,'<span>'+label+'</span>','mode '+id,label)
@@ -228,7 +252,10 @@ export function mount(root,platform){
       }
     }
     find('#board').innerHTML=s.board.map(c=>'<div>'+tile(c)+'</div>').join('')
-    find('.tray').innerHTML=s.tray.map((p,i)=>`<div data-slot="${i}">${p?piece(p):''}</div>`).join('')
+    find('.tray').innerHTML=s.tray.map((p,i)=>{
+      const blocked=p && !hasMove(s.board,[p])
+      return `<div data-slot="${i}" class="${blocked?'blocked':''}">${p?piece(p):''}</div>`
+    }).join('')
   }
   function modal(html){
     cancel()
@@ -266,9 +293,13 @@ export function mount(root,platform){
       }
     }finally{button.disabled=false}
   }
+  listen(root,'pointerdown',unlock)
+  listen(window,'keydown',unlock)
   listen(root,'click',e=>{
     const b=e.target.closest('button')
     if(!b || b.disabled) return
+    unlock()
+    if(b.dataset.action!=='sound' && !hidden && endless.sound) uiAudio.click?.()
     if(b.dataset.stage){
       const id=Number(b.dataset.stage)
       if(id===level?.id && level.status==='playing') play('level')
@@ -280,6 +311,8 @@ export function mount(root,platform){
       case 'sound':
         endless={...endless,sound:!endless.sound}
         fx?.setSound(endless.sound)
+        syncAudio()
+        if(endless.sound) uiAudio.click?.()
         b.outerHTML=sound()
         persist()
         break
@@ -298,7 +331,36 @@ export function mount(root,platform){
     }
   })
 
+  // Touch uses native momentum scrolling. Capture a mouse only once it
+  // has travelled far enough to distinguish a grab from a stage click.
+  function releaseMap(){
+    if(!grab) return
+    const {map,id}=grab
+    grab=null
+    map.classList.remove('grabbing')
+    if(map.hasPointerCapture(id)) map.releasePointerCapture(id)
+  }
+  listen(root,'pointerdown',e=>{
+    if(view!=='map'||hidden||e.pointerType==='touch'||!e.isPrimary||e.button!==0) return
+    const map=e.target.closest('.islands')
+    if(map) grab={map,id:e.pointerId,y:e.clientY,top:map.scrollTop}
+  })
+  listen(window,'pointermove',e=>{
+    if(!grab || grab.id!==e.pointerId) return
+    if(!(e.buttons&1)) return releaseMap()
+    const {map,id,y,top}=grab
+    if(!map.hasPointerCapture(id)){
+      if(Math.abs(y-e.clientY)<5) return
+      map.setPointerCapture(id)
+      map.classList.add('grabbing')
+    }
+    map.scrollTop=top+y-e.clientY
+  })
+  for(const type of ['pointerup','pointercancel','lostpointercapture']){
+    listen(window,type,e=>{ if(grab?.id===e.pointerId) releaseMap() })
+  }
   function cancel(){
+    releaseMap()
     if(!drag) return
     const {slot,id,ghost}=drag
     drag=null
@@ -383,6 +445,7 @@ export function mount(root,platform){
       results()
       const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
       const delay=calm?445:result.event.cleared.length?780:460
+      if(endless.sound && (!challenge || level.status==='lost')) uiAudio.fail?.(delay/1000)
       reveal=find('.shade').animate([
         {opacity:0,pointerEvents:'none'},
         {opacity:1,pointerEvents:'none'}
@@ -407,12 +470,14 @@ export function mount(root,platform){
   const unsubscribe=platform.onVisibility(visible=>{
     if(hidden===!visible || disposed) return
     hidden=!visible
+    syncAudio()
     if(hidden){cancel();silence();persist()}
     else resize()
   })
   home()
   return ()=>{
     disposed=true
+    uiAudio.dispose()
     lifetime.abort()
     unsubscribe()
     cancel()

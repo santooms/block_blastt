@@ -1,8 +1,45 @@
+// Edvard Grieg, Peer Gynt Suite No. 1, Op. 46, IV (Peters, 1888).
+// Slow, low-register adaptation of the opening theme. Each slot is an
+// eighth note. Wrap echoes into the start of the loop for a continuous tail.
+function renderTheme(context){
+  const theme=[
+    47,49,50,52,54,50,54,null, 53,49,53,null,52,48,52,null,
+    47,49,50,52,54,50,54,59, 57,55,54,52,50,52,54,null
+  ]
+  const rate=22050, step=.36
+  const buffer=context.createBuffer(1,Math.round(theme.length*2*step*rate),rate)
+  const samples=buffer.getChannelData(0)
+  function note(midi,slot,duration,level,attack=.008){
+    const first=Math.round(slot*step*rate)
+    const count=Math.round(duration*step*rate)
+    const phase=2*Math.PI*440*2**((midi-69)/12)/rate
+    for(let i=0;i<count;i++){
+      const amplitude=Math.min(1,i/(attack*rate))*(1-i/count)**3
+      samples[(first+i)%samples.length]+=level*amplitude*Math.sin(phase*i)
+    }
+  }
+  for(let i=0;i<theme.length*2;i++){
+    const pitch=theme[i%theme.length]
+    if(i%4===0){
+      note(35,i,13,.16,.35)
+      note(42,i,12,.068,.4)
+    }
+    if(pitch==null) continue
+    note(pitch,i,3,.15)
+    note(pitch+12,i,2.5,i<theme.length ? .048 : .098)
+    note(pitch+19,i,.75,.026)
+    note(pitch+12,i+1.5,3,.019)
+    note(pitch,i+3,4,.013)
+  }
+  return buffer
+}
+
 // Major arpeggio over a short, pitched-drum attack.
 const bells=[523.25,659.26,783.99,1046.5,1318.51,1567.98]
 
 export function createAudio(){
   let context, enabled=true, disposed=false
+  let score, music
   const voices=new Set()
 
   function stop(){
@@ -10,6 +47,7 @@ export function createAudio(){
       try { voice.disconnect(); voice.stop() } catch {}
     }
     voices.clear()
+    music=null
   }
 
   function tone(hz,at,length,volume,endHz=hz,type='sine'){
@@ -32,13 +70,51 @@ export function createAudio(){
     voice.stop(at+length)
   }
 
-  function play({rows,cols,streak}){
+  function withAudio(schedule){
     if(!enabled || disposed) return
     try {
       context ??= new (window.AudioContext || window.webkitAudioContext)()
       if(context.state==='suspended') context.resume().catch(()=>{})
+      schedule(context.currentTime)
+    } catch { stop() }
+  }
+
+  function menu(active){
+    if(!active && !music) return
+    withAudio(now=>{
+      if(!active){
+        const {source,gain}=music
+        gain.cancelScheduledValues(now)
+        gain.setTargetAtTime(0,now,.045)
+        source.stop(now+.28)
+        music=null
+        return
+      }
+      if(music) return
+      score ??= renderTheme(context)
+      const source=context.createBufferSource()
+      const envelope=context.createGain()
+      source.buffer=score
+      source.loop=true
+      source.connect(envelope).connect(context.destination)
+      const gain=envelope.gain
+      const start=context.currentTime
+      gain.setValueAtTime(0,start)
+      gain.setTargetAtTime(.8,start,.15)
+      voices.add(source)
+      source.onended=()=>{
+        voices.delete(source)
+        source.disconnect()
+        envelope.disconnect()
+      }
+      source.start(start)
+      music={source,gain}
+    })
+  }
+
+  function play({rows,cols,streak}){
+    withAudio(now=>{
       stop()
-      const now=context.currentTime
       tone(410,now,.095,.17,126)
       tone(820,now,.054,.044,296,'triangle')
       const lines=rows.length+cols.length
@@ -56,16 +132,31 @@ export function createAudio(){
       if(streak>=6){
         for(const [i,ratio] of [1.5,2,3].entries()) tone(note*ratio,hit+.2+i*.058,.24,.021)
       }
-    } catch { stop() }
+    })
   }
 
   return {
     play,
-    menu(active){},
-    click(){},
-    fail(delaySeconds){},
+    menu,
+    click(){
+      withAudio(now=>{
+        tone(610,now,.062,.13,175,'triangle')
+        tone(880,now,.14,.074)
+        tone(1320,now+.024,.21,.046)
+      })
+    },
+    // Descending A–G–F♯ fragment from the same theme.
+    fail(delaySeconds=0){
+      withAudio(now=>{
+        const start=now+delaySeconds
+        tone(440,start,.42,.14)
+        tone(392,start+.18,.48,.15)
+        tone(369.99,start+.39,.89,.17,365,'triangle')
+      })
+    },
     setSound(value){ enabled=value; if(!enabled) stop() },
     dispose(){
+      score=null
       disposed=true
       stop()
       try { context?.close().catch(()=>{}) } catch {}
