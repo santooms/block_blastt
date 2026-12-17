@@ -2,7 +2,14 @@
 
 Start with [workflow selection](AGENTS.md#choose-the-workflow-by-scope). Read the relevant parts of [SPEC.md](SPEC.md) and the [acceptance checklist](.agents/acceptance.md). [README.md](README.md) covers setup and the UI.
 
-## Where to resume
+## Current cycle · emergency resume
+
+- Checkpoint 1 approved. Continue from S1 commits f473ed1 and f426bb1. Read AC25–28 in SPEC.md and .agents/tasks.json. The independent S2 writer was interrupted by a usage limit before writing tests. Begin with S2 tests and red gate, then isolated tasks, verification and fresh review. Keep incremental commits.
+- Already complete in e4f0adb: quieter Starlight Mesa and a persistent music switch independent of master mute. Five focused checks passed. Runtime cache v16. The next release targets v17.
+- Pending: Endless 2- and 3-cell diagonals in both slopes from 120 points, one failed on-board try before loss in both modes with resume, new game intro with sound, exaggerated placement splatter and escalating combo praise. Keep original gameplay and visuals elsewhere.
+- References on Desktop: video_2026-12-17_23-16-26.mp4 fills bottom-up, holds briefly then clears top-down with a bubbling pitch sweep. video_2026-12-17_23-16-32.mp4 shows colored fragments, a line flash and combo stamp. Game-dev dictionary techniques include particle systems, follow-through, hit stop and animation canceling. Preserve the actual board under transient effects.
+
+## Previous cycle
 
 The phone preview on `main` includes focused changes after S3. The last full S3 game commit is `d3e506a4f1a633160283f5cfb5544c08398b7e35`, tagged `S3-verified-1797520347789`. A documentation commit follows it. The previous human approval, `checkpoint-2-87b26e9`, belongs to the earlier browser cycle.
 
@@ -23,7 +30,7 @@ On HTTP LAN, **Share Score** downloads immediately when native sharing is unavai
 
 ## Current menu music
 
-Cache v15 plays Starlight Mesa on the menu and map after a gesture. The same loop continues about 11 dB lower in both play modes and their results, with unchanged effects. The bundled MP3 is in src/arcade.js.
+Cache v16 plays Starlight Mesa on the menu and map after a gesture. The same loop continues about 14 dB lower in both play modes and their results, with unchanged effects. The bundled MP3 is in src/arcade.js.
 
 ## Previous focused feedback update
 
