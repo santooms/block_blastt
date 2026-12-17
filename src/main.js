@@ -1,4 +1,4 @@
-import {SHAPES,COLORS} from './catalog.js'
+import {SHAPES} from './catalog.js'
 import {fresh,hasMove,preview,place,startLevel,playLevel} from './engine.js'
 import {load,save,loadLevels,saveLevels} from './save.js'
 import {createEffects} from './effects.js'
@@ -9,17 +9,13 @@ const icons={
   speaker:'M3 9H7L12 5V19L7 15H3Z M16 9Q19 12 16 15 M19 5Q25 12 19 19',
   mute:'M3 9H7L12 5V19L7 15H3Z M16 10L21 15M21 10L16 15',
   restart:'M4 10A8 8 0 1 1 5 17M4 4V10H10',
-  levels:'M1 20 9 5 14 14 17 9 23 20Z M6 11 9 12 11 10',
-  endless:'M12 12C8 5 2 6 2 12S8 19 12 12 22 6 22 12 16 19 12 12Z',
   lock:'M5 10H19V21H5Z M8 10V7A4 4 0 0 1 16 7V10',
   crown:'M4 17 2 6 8 11 12 4 16 11 22 6 20 17Z M5 21H19',
-  next:'M9 6L15 12 9 18',
   check:'M4 12 10 18 21 6'
 }
 const svg=name=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`
 const btn=(id,text,cls='action',label=text)=>`<button class="${cls}" data-action="${id}" aria-label="${label}">${text}</button>`
 const round=(id,label,icon=id)=>btn(id,svg(icon),'round',label)
-const tile=color=>`<i style="--tile:${COLORS[color]}"></i>`
 function dimensions(shape){
   return [1,0].map(axis=>1+Math.max(...SHAPES[shape].map(p=>p[axis])))
 }
@@ -29,57 +25,96 @@ function piece({shape,color}){
     `<span style="grid-area:${r+1}/${c+1}">${tile(color)}</span>`).join('')}</div>`
 }
 
-// Decorative pieces use the same facets and palette as the playable tiles.
-function sky(){
-  const orbit=[['tee',1,16,22,-24],['hook',2,83,24,24],['box',4,13,71,18],
-    ['zig',5,86,76,-23],['corner',3,32,94,-26],['pair',6,66,7,28]]
-  const stars=Array.from({length:100},(_,i)=>
-    `<b style="left:${(i*313%101)}%;top:${i*i*59%103}%;--n:${i%7}"></b>`).join('')
-  return `<div class="sky" aria-hidden="true">${stars}</div><div class="orbit" aria-hidden="true">${orbit.map(([shape,color,x,y,a])=>
-    `<div style="left:${x}%;top:${y}%;--a:${a}deg">${piece({shape,color})}</div>`).join('')}</div>`
+// Reuse the supplied atlas regions for both the live tiles and result cards.
+const sprites=[[76,254,100,102],[185,366,105,107],[405,252,105,108],
+  [735,366,106,107],[185,975,106,107],[295,478,105,107],[405,252,105,108]]
+const tile=color=>{
+  const [x,y,w,h]=sprites[color]
+  return `<i class="gem c${color}" style="--x:${x};--y:${y};--w0:${w};--h0:${h}"></i>`
 }
-
+function sky(name){
+  if(name==="map") return '<div class="sky" aria-hidden="true"></div>'
+  const stars=Array.from({length:180},(_,i)=>{
+    const size=1+i%3
+    return `<b style="left:${i*137%181/1.81}%;top:${(i*i*59+i)%197/1.97}%;width:${size}px;height:${size}px;opacity:${.2+(i%7)/9}"></b>`
+  }).join('')
+  return '<div class="sky" aria-hidden="true">'+stars+'</div>'
+}
 function title(){
-  const letters=['BURST','GRID'].map(word=>`<span data-text="${word}">${word}</span>`).join(' ')
-  return `<h1><em></em>${letters}<b>✦</b><b>✦</b><b>✦</b></h1>`
+  return '<h1><span>Burst Grid</span></h1>'
 }
-
-function imageOf(state){
+async function asset(name){
+  const image=new Image()
+  image.src='./art/'+name+'.png'
+  await image.decode()
+  return image
+}
+async function imageOf(state){
+  const [art,tiles]=await Promise.all([asset('results'),asset('tiles')])
   const canvas=document.createElement('canvas')
   canvas.width=900
-  canvas.height=1220
+  canvas.height=1280
   const ctx=canvas.getContext('2d')
-  const gradient=ctx.createLinearGradient(0,0,0,1220)
-  gradient.addColorStop(0,'#243ebe')
-  gradient.addColorStop(1,'#060e3f')
-  ctx.fillStyle=gradient
-  ctx.fillRect(0,0,900,1220)
-  function label(text,y,size,color='white'){
-    ctx.font='900 '+size+'px "Arial Black",sans-serif'
+  // The border and flares frame the live statistics, with no baked-in numbers.
+  ctx.drawImage(art,769,0,766,1024,0,0,900,1280)
+  const fill=ctx.createRadialGradient(450,330,0,450,330,580)
+  fill.addColorStop(0,'#184de1')
+  fill.addColorStop(1,'#020b43')
+  ctx.fillStyle=fill
+  ctx.fillRect(0,0,900,513)
+  ctx.fillRect(135,516,630,630)
+  for(let i=0;i<80;i++){
+    ctx.save()
+    ctx.translate(450,340)
+    ctx.rotate(i*Math.PI/40)
+    const length=275+(i*71)%170
+    ctx.beginPath()
+    ctx.moveTo(0,-7)
+    ctx.lineTo(length,0)
+    ctx.lineTo(0,10)
+    ctx.fillStyle=i%5?'#428fff30':'#ffffff50'
+    ctx.fill()
+    ctx.restore()
+  }
+  function label(text,y,size,gold=false){
+    ctx.font='italic 1000 '+size+'px "Arial Black",sans-serif'
     ctx.textAlign='center'
-    ctx.fillStyle=color
+    ctx.lineWidth=size*.095
+    ctx.lineJoin='round'
+    ctx.strokeStyle='#020731'
+    ctx.strokeText(text,450,y,850)
+    const grad=ctx.createLinearGradient(0,y-size*.8,0,y)
+    grad.addColorStop(0,'white')
+    grad.addColorStop(.52,gold?'#fff700':'#fff')
+    grad.addColorStop(.92,gold?'#ffae00':'#b9eeff')
+    ctx.fillStyle=grad
     ctx.fillText(text,450,y,850)
   }
-  label('BURST GRID',105,86,'#ffde43')
-  label('Final score  '+fmt(state.score),197,58)
+  const gold=ctx.createLinearGradient(0,125,0,200)
+  gold.addColorStop(0,'#fffeda')
+  gold.addColorStop(.55,'#ffe200')
+  gold.addColorStop(1,'#f58200')
+  ctx.fillStyle=gold
+  ctx.shadowBlur=18
+  ctx.shadowColor='#ff9a00'
+  ctx.fill(new Path2D('M402 147L430 164L450 129L470 164L498 147L488 193H412Z M413 198H487V205H413Z'))
+  ctx.shadowBlur=0
+  label('BURST GRID',105,91,true)
+  label('PERSONAL BEST',269,52,true)
+  label(fmt(state.best),389,139,true)
+  label('Think you can beat '+fmt(state.best)+'?',448,43)
+  label('FINAL SCORE  '+fmt(state.score),499,39)
+  ctx.fillStyle='#01062c'
+  ctx.fillRect(141,520,618,618)
   state.board.forEach((color,i)=>{
-    const x=62+i%8*98,y=242+Math.floor(i/8)*98
-    ctx.fillStyle=COLORS[color]||'#080f49'
-    ctx.beginPath()
-    ctx.roundRect(x,y,90,90,15)
-    ctx.fill()
-    if(color){
-      ctx.fillStyle='#ffffff85'
-      ctx.fillRect(x+14,y+7,62,6)
-      ctx.fillStyle='#05084940'
-      ctx.fillRect(x+9,y+74,72,9)
-    }
+    const [x,y,w,h]=sprites[color]
+    ctx.save()
+    if(color===6) ctx.filter='hue-rotate(18deg) brightness(1.22)'
+    ctx.drawImage(tiles,x,y,w,h,147+i%8*76,526+(i>>3)*76,73,73)
+    ctx.restore()
   })
-  label('Personal best  '+fmt(state.best),1100,54,'#ffde43')
-  label('Think you can beat '+fmt(state.best)+'?',1170,38)
   return new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
 }
-
 function restoreCampaign(data){
   const active=data.active
   if(!active || (active.id>1 && !data.passed[active.id-2])) return null
@@ -120,7 +155,7 @@ export function mount(root,platform){
     fx=null
   }
   function connect(){
-    if(hidden || !find('#overlay') || fx) return
+    if(hidden || !root.isConnected || !find('#overlay') || fx) return
     fx=createEffects(find('#overlay'),platform.createAudio())
     fx.setSound(endless.sound)
   }
@@ -129,25 +164,29 @@ export function mount(root,platform){
     silence()
     view=name
     root.className=name
-    root.innerHTML=sky()+html
+    root.innerHTML=sky(name)+html
   }
   function home(){
-    const mode=(id,label)=>btn(id,svg(id)+'<span>'+label+'</span>'+svg('next'),'mode '+id,label)
-    screen('home',`<div class="top">${sound()}</div><section class="launch">${title()}
+    const mode=(id,label)=>btn(id,'<span>'+label+'</span>','mode '+id,label)
+    screen('home',`<section class="launch">${title()}<div class="top">${sound()}</div>
       <nav>${mode('endless','Endless')}${mode('levels','Levels')}</nav></section>`)
   }
   function map(){
     const next=campaign.passed.indexOf(false)
     const selected=level?.status==='playing'?level.id:next===-1?15:next+1
+    const x=i=>50+29*Math.sin(i*1.33)
     const islands=campaign.passed.map((passed,i)=>{
       const locked=i>0&&!campaign.passed[i-1]
-      return `<div class="island" style="--x:${Math.round(28*Math.sin(i*1.3))}%">
-        <div class="crystals"><i></i><i></i><i></i></div>
+      const trail=i===14?'':`<svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path vector-effect="non-scaling-stroke" d="M${x(i)} 100 Q${x(i)} 28 ${x(i+1)} 0"/></svg>`
+      return `<div class="stage">${trail}<div class="island" style="left:${x(i)}%">
         <button aria-label="Level ${i+1}" data-stage="${i+1}" ${locked?'disabled':''}
-          class="${i+1===selected?'selected':''}">${locked?svg('lock'):i+1}${passed?svg('check'):''}</button></div>`
-    }).join('')
-    screen('map',`<header>${round('home','Home')}<h2>Levels</h2>${sound()}</header>
-      <div class="islands">${islands}</div>${level?.status==='playing'?btn('resume','Resume'):''}`)
+          class="${i+1===selected?'selected':''}">${i+1}${locked?svg('lock'):passed?svg('check'):''}</button></div></div>`
+    }).reverse().join('')
+    screen('map',`<header>${round('home','Home')}${title()}${sound()}</header>
+      <nav>${btn('endless','Endless','tab')}${btn('levels','Levels','tab active')}</nav>
+      <div class="islands">${islands}</div>${level?.status==='playing'?btn('resume','Resume'):btn('start','▶  Play Level '+selected,'action','Play Level '+selected)}`)
+    find('[data-action="start"]')?.setAttribute('data-start',selected)
     find('.selected').scrollIntoView({block:'center'})
   }
   function start(id){
@@ -158,10 +197,10 @@ export function mount(root,platform){
     const isLevel=name==='level'
     screen(name,`<section class="play">
       <header>${round('home','Home')}
-      <div class="metric">${isLevel?
-        '<small>Level '+level.id+'</small><strong id="line-progress"></strong>':
-        '<small>'+svg('crown')+' <span id="best"></span></small><strong id="score"></strong>'}</div>
-      ${sound()}${round('restart','Restart')}</header>
+      ${isLevel?'<strong class="level-title">Level '+level.id+'</strong>':
+        '<small>'+svg('crown')+' <span id="best"></span></small><strong id="score"></strong>'}
+      ${sound()}${round('restart','Restart')}
+      ${isLevel?'<div class="progress">Lines <b id="line-progress"></b><div class="meter"></div></div>':''}</header>
       <div class="well"><div id="board"></div><div id="overlay"></div><div class="projection"></div></div>
       <div class="tray"></div></section>`)
     paint()
@@ -171,12 +210,22 @@ export function mount(root,platform){
   }
   function paint(){
     const s=current()
-    if(view==='level') find('#line-progress').textContent=s.lines+' / '+s.target
+    if(view==='level'){
+      find('#line-progress').textContent=s.lines+' / '+s.target
+      find('.meter').innerHTML=Array.from({length:s.target},(_,i)=>'<i class="'+(i<s.lines?'full':'')+'"></i>').join('')
+    }
     else{
       find('#score').textContent=fmt(s.score)
       find('#best').textContent=fmt(s.best)
+      const width=find('#board').offsetWidth
+      for(const [selector,ratio] of [['#score',.34],['small',.22]]){
+        const label=find(selector)
+        label.style.removeProperty('font-size')
+        const max=width*ratio
+        if(label.scrollWidth>max) label.style.fontSize=parseFloat(getComputedStyle(label).fontSize)*max/label.scrollWidth+'px'
+      }
     }
-    find('#board').innerHTML=s.board.map(c=>'<div>'+(c?tile(c):'')+'</div>').join('')
+    find('#board').innerHTML=s.board.map(c=>'<div>'+tile(c)+'</div>').join('')
     find('.tray').innerHTML=s.tray.map((p,i)=>`<div data-slot="${i}">${p?piece(p):''}</div>`).join('')
   }
   function modal(html){
@@ -189,8 +238,14 @@ export function mount(root,platform){
     const win=level?.status==='won'
     const final=win&&level.id===15
     const homeButton=round('home','Home')
-    if(view==='endless') modal(`<h2>Game over</h2><p>Score <b>${fmt(endless.score)}</b></p>
-      <p>Best <b>${fmt(endless.best)}</b></p><div class="actions">${btn('again','Play again')}${btn('share','Share high score','action alt')}</div>${homeButton}`)
+    if(view==='endless'){
+      modal(`<h2><span>Game over</span></h2>
+        <div class="stats"><p>Score <b>${fmt(endless.score)}</b></p>
+        <p>Best ${svg('crown')}<b>${fmt(endless.best)}</b></p></div>
+        <div class="final-grid">${endless.board.map(tile).join('')}</div>
+        <div class="actions">${btn('again',svg('restart')+'Play Again','action','Play again')}${btn('share','Share High Score','action alt','Share high score')}</div>${homeButton}`)
+      find('.shade').classList.add('finish')
+    }
     else modal(`<h2>${final?'★ Campaign complete!':win?'Level passed!':'Level failed'}</h2>
       ${win&&!final?btn('next','Next level'):''}${btn('retry','Retry')}${btn('levels','Map','action alt')}${homeButton}`)
   }
@@ -228,6 +283,7 @@ export function mount(root,platform){
         break
       case 'endless': play('endless'); break
       case 'levels': map(); break
+      case 'start': start(Number(b.dataset.start)); break
       case 'resume': play('level'); break
       case 'next': start(level.id+1); break
       case 'retry': start(level.id); break
@@ -325,6 +381,7 @@ export function mount(root,platform){
   function resize(){
     cancel()
     silence()
+    if(find('#board')) paint()
     connect()
   }
   listen(window,'resize',resize)
@@ -351,4 +408,3 @@ export function mount(root,platform){
     root.replaceChildren()
   }
 }
-
