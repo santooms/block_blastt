@@ -35,9 +35,9 @@ export function serve(port=0,host='127.0.0.1'){
           return
         }
         if(host!=='127.0.0.1' && file==='harness.html') throw Error()
-        if(!/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/[a-z]+\.js|harness\.html|art\/(?:sky|tiles|map|scenery|burst-grid|endless|levels|poster|results)\.png)$/.test(file)) throw Error()
+        if(!/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/[a-z]+\.js|harness\.html|art\/burst-grid\.webp|art\/(?:sky|tiles|map|scenery|burst-grid|endless|levels|poster|results)\.png)$/.test(file)) throw Error()
         const data=await readFile(new URL(file,import.meta.url))
-        res.setHeader('Content-Type',({png:'image/png','html':'text/html','css':'text/css','js':'text/javascript'})[file.split('.').pop()]+'; charset=utf-8')
+        res.setHeader('Content-Type',({webp:'image/webp',png:'image/png','html':'text/html','css':'text/css','js':'text/javascript'})[file.split('.').pop()]+'; charset=utf-8')
         res.end(data)
       }catch{res.writeHead(404).end()}
     }).once('error',reject).listen(port,host,()=>resolve(server))

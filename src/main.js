@@ -43,7 +43,10 @@ function sky(name){
   return '<div class="sky" aria-hidden="true">'+stars+'</div>'
 }
 function title(){
-  return '<h1><span>Burst Grid</span><img class="menu-logo" src="./art/burst-grid.png" alt="" draggable="false"></h1>'
+  return `<h1><span>Burst Grid</span><picture class="menu-logo">
+    <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="./art/burst-grid.webp">
+    <img src="./art/burst-grid.png" alt="" draggable="false">
+  </picture></h1>`
 }
 async function asset(name){
   const image=new Image()
@@ -263,6 +266,8 @@ export function mount(root,platform){
     root.className=name
     root.innerHTML=sky(name)+html
     if(name==='home' || name==='map'){
+      const logo=find('.menu-logo img')
+      logo.onerror=()=>logo.previousElementSibling?.remove()
       const dust=document.createElement('div')
       dust.className='wind'
       dust.setAttribute('aria-hidden','true')

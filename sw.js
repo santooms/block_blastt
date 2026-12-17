@@ -1,7 +1,8 @@
 const scope=self.registration.scope
 const prefix='burst-grid:'+scope+':'
-const cacheName=prefix+'v21'
+const cacheName=prefix+'v22'
 const shell=['art/poster.png','art/sky.png','art/scenery.png','art/burst-grid.png','art/endless.png','art/levels.png','art/map.png','art/results.png','art/tiles.png','index.html','style.css','effects.css',
+  'art/burst-grid.webp',
   ...['audio','browser','catalog','effects','engine','levels','main','platform','save']
     .map(name=>'src/'+name+'.js')]
 

@@ -49,7 +49,9 @@ h1{margin:0;font-size:1rem;pointer-events:none}
 h1 span,.finish h2 span{opacity:0;position:absolute;pointer-events:none}
 .top{position:absolute;right:2.9%;top:2.25%;width:max(36px,8%);z-index:2}
 .top .round{width:100%;min-width:36px;position:absolute;right:0}
-.menu-logo{display:block;width:100%;height:100%;object-fit:contain}
+.menu-logo{position:relative;display:block;width:100%;height:100%}
+/* Allow the spark trails to overflow without extending the logo hit area. */
+.menu-logo img{position:absolute;left:0;top:50%;transform:translateY(-50%);width:100%;height:284%;object-fit:contain;pointer-events:none}
 .map h1{width:70%;aspect-ratio:5}
 .mode-label{position:absolute;left:50%;translate:-50% 0;object-fit:contain;z-index:1}
 .launch .menu-logo,.launch .mode-label{pointer-events:auto}
@@ -61,7 +63,7 @@ h1 span,.finish h2 span{opacity:0;position:absolute;pointer-events:none}
 .mode:focus-visible{outline-offset:-5px}
 @container (min-aspect-ratio: 1/1){
  .launch{background:none;box-shadow:none;width:min(96cqw,192cqh);height:min(91cqh,56cqw)}
- .launch h1{width:55%;height:20%;margin:auto}
+ .launch h1{width:min(55%,90cqh);height:20%;margin:auto}
  .mode-label{width:61%;height:30%;bottom:4%;transform:scale(1.1)}
  .top{width:max(40px,min(7cqh,6cqw));top:3%}
  .top [aria-label="Sound on"]{opacity:1}
@@ -547,7 +549,7 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   .launch .top .round{min-width:0;width:100%;height:100%;font-size:clamp(18px,5cqw,25px)}
   .launch h1{
     position:absolute;z-index:1;left:48%;transform:translateX(-50%);
-    top:max(var(--north),calc(var(--split) - var(--art)*.69));width:min(74%,var(--art)*.83)
+    top:max(var(--north),calc(var(--split) - var(--art)*.69));width:min(74%,var(--art)*.83);aspect-ratio:5
   }
   .launch .mode-label{width:calc(var(--art)*.586);height:auto}
   .endless .mode-label{bottom:calc(var(--art)*-.019)}
