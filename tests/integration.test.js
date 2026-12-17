@@ -176,12 +176,12 @@ test('AC12 phone PNG uses only the latest score, cancellation and fallback prese
   assert.ok(score && challenge && score[1]<challenge[1] && challenge[1]<height,text)
   assert.equal(downloads.length,0)
   assert.ok(!await button(page,'Save image').isVisible())
+  const download=page.waitForEvent('download').catch(()=>null)
   await click(page,'Share Score')
-  await button(page,'Save image').waitFor()
-  assert.equal(downloads.length,0)
-  const download=page.waitForEvent('download')
-  await click(page,'Save image')
-  assert.match((await download).suggestedFilename(),/\.png$/i)
+  assert.equal((await download)?.suggestedFilename(),'burst-grid.png','failed native share must download on the same tap')
+  assert.equal(downloads.length,1)
+  assert.equal(await page.evaluate(()=>calls.length),2)
+  assert.ok(await button(page,'Share Score').isVisible())
   assert.deepEqual(await saved(page),run)
   await click(page,'Play again')
   const fresh=await saved(page)
@@ -189,6 +189,18 @@ test('AC12 phone PNG uses only the latest score, cancellation and fallback prese
   assert.equal(fresh.score,0)
   assert.equal(fresh.over,false)
   assert.ok(fresh.board.every(x=>x===0))
+})
+
+test('AC12 unsupported native sharing downloads on the first phone tap',async t=>{
+  const run={...state(),over:true,tray:[null,{shape:'box',color:3},null],
+    board:Array.from({length:64},(_,i)=>(i+(i>>3))%2)}
+  const page=await launch(t,run,()=>Object.defineProperty(navigator,'share',{value:undefined}))
+  await click(page,'Endless')
+  const download=page.waitForEvent('download').catch(()=>null)
+  await click(page,'Share Score')
+  assert.equal((await download)?.suggestedFilename(),'burst-grid.png')
+  assert.ok(await button(page,'Share Score').isEnabled())
+  assert.deepEqual(await saved(page),run)
 })
 
 test('AC10/18 unavailable browser services keep the run playable in memory',async t=>{

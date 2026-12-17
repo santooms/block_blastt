@@ -51,11 +51,29 @@ test('mouse can pull the island map down without starting a level',async t=>{
 test('only the right T fits and its clear reopens the blocked tray',async t=>{
   const page=await open(t)
   await click(page,'Endless')
-  const blocked=()=>page.locator('[data-slot].blocked').evaluateAll(els=>els.map(e=>e.dataset.slot))
-  assert.deepEqual(await blocked(),['0','1'])
+  await page.clock.runFor(800)
+  const normal=()=>page.locator('[data-slot] .gem').evaluateAll(tiles=>tiles.every(tile=>{
+    for(let el=tile;el && !el.matches('.tray');el=el.parentElement){
+      const style=getComputedStyle(el)
+      if(style.opacity!=='1'||/grayscale|saturate\(0\./.test(style.filter))return false
+    }
+    return true
+  }))
+  const save=()=>page.evaluate(()=>localStorage.getItem('burst-grid.v1'))
+  const before=await save()
+  assert.ok(await normal(),'non-fitting tray pieces must stay fully colored')
+  await page.locator('[data-slot="1"]').hover()
+  await page.mouse.down()
+  assert.ok(await page.locator('.ghost').isVisible(),'can pick up non-fitting piece')
+  await page.locator('#board').hover()
+  await page.mouse.up()
+  assert.equal(await page.locator('.ghost').count(),0)
+  assert.equal(await save(),before)
+  assert.equal(await page.locator('[data-slot="1"] .gem').count(),4)
   await drop(page,2,3.5,5)
   assert.equal(await page.locator('#score').textContent(),'14')
-  assert.deepEqual(await blocked(),[])
+  await page.clock.runFor(800)
+  assert.ok(await normal())
   assert.equal(await page.locator('[role=dialog]').count(),0)
 })
 

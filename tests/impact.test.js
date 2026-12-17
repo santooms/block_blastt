@@ -51,7 +51,9 @@ test('AC9/21 simultaneous clears hit harder and leave a brief debris tail',async
         after800ms:rms(samples,800,1000),
         audibleEndMs:20*(1+envelope.findLastIndex(x=>x>.001)),rmsPer20ms:envelope}
     }
-    return {rate,single:await measure(1),double:await measure(2),
+    const combos=[]
+    for(let streak=2;streak<=6;streak++) combos.push(await measure(1,false,streak))
+    return {rate,combos,mutedCombo:await measure(1,true,6),single:await measure(1),double:await measure(2),
       fiveAtStreakSix:await measure(5,false,6),muted:await measure(2,true)}
   })
   if(process.env.BURST_EVIDENCE){
@@ -61,7 +63,7 @@ test('AC9/21 simultaneous clears hit harder and leave a brief debris tail',async
   }
   const {single,double,fiveAtStreakSix,muted}=report
   assert.equal(muted.peak,0,'mute must silence scheduled and future voices')
-  for(const clear of [single,double,fiveAtStreakSix]){
+  for(const clear of [single,double,fiveAtStreakSix,...report.combos]){
     assert.ok(clear.peak>0 && clear.peak<1,'expected unclipped audio')
     assert.equal(clear.after800ms,0,'clear exceeded burst duration')
   }
@@ -69,5 +71,15 @@ test('AC9/21 simultaneous clears hit harder and leave a brief debris tail',async
   assert.ok(double.attackRms>single.attackRms*1.1,'missing stronger attack')
   assert.ok(double.tailRms>single.tailRms*2,'missing debris energy')
   assert.ok(double.tailDetailRms>single.tailDetailRms*2,'missing higher-frequency debris')
+  assert.equal(report.mutedCombo.peak,0)
+  let last=single
+  for(const [i,combo] of report.combos.entries()){
+    assert.ok(combo.bassRms>last.bassRms,'bass impact should rise at ×'+(i+2))
+    assert.ok(combo.tailDetailRms>single.tailDetailRms*1.5,'missing debris at ×'+(i+2))
+    last=combo
+  }
+  assert.ok(last.bassRms>=double.bassRms*.8 && last.bassRms<double.bassRms,
+    'late combo should approach the double clear while preserving its stronger hit')
+  assert.ok(last.tailRms>report.combos[0].tailRms,'late combos need a fuller tail')
   assert.ok(double.audibleEndMs>=single.audibleEndMs+60,'tail must extend beyond single clear')
 })
