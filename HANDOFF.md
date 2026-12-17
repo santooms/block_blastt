@@ -4,6 +4,8 @@ Start with [workflow selection](AGENTS.md#choose-the-workflow-by-scope). Read th
 
 ## Where to resume
 
+Focused v19 menu update on top of v18. The three transparent images in art/ (burst-grid, endless and levels) are independent of scenery.png. The original menu.png is unused. Quick Chrome layout and map navigation checks only.
+
 The latest verified game is `6c0f5fc2e9c3d6181f5fa7d98656512cdc90c91f`, tagged `S3-verified-1797526238735` on main. A documentation commit follows it. The approved AC25–28 tasks are complete. Next step is physical phone feedback for Human Checkpoint 2. No public deployment.
 
 - Focused v18 update after S3. The original synthesized Grieg loop plays only on Home and the map. Gameplay has no music button or BGM. First single clears earn Good, doubles and ×2–4 earn Great, then Amazing. Lighter overlay and shorter shake. Use simple checks per user request. Music preference persists under burst-grid.music.v1.

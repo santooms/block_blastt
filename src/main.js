@@ -43,7 +43,7 @@ function sky(name){
   return '<div class="sky" aria-hidden="true">'+stars+'</div>'
 }
 function title(){
-  return '<h1><span>Burst Grid</span></h1>'
+  return '<h1><span>Burst Grid</span><img class="menu-logo" src="./art/burst-grid.png" alt="" draggable="false"></h1>'
 }
 async function asset(name){
   const image=new Image()
@@ -276,7 +276,7 @@ export function mount(root,platform){
     syncAudio()
   }
   function home(){
-    const mode=(id,label)=>btn(id,'<span>'+label+'</span>','mode '+id,label)
+    const mode=(id,label)=>btn(id,'<img class="mode-label" src="./art/'+id+'.png" alt="" draggable="false">','mode '+id,label)
     screen('home',`<section class="launch">${title()}<div class="top">${musicButton()}${sound()}</div>
       <nav>${mode('endless','Endless')}${mode('levels','Levels')}</nav></section>`)
   }

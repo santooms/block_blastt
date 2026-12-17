@@ -16,7 +16,7 @@ export function serve(port=0,host='127.0.0.1'){
         if(host!=='127.0.0.1' && !local.check(req.socket.remoteAddress)) throw Error()
         const file=new URL(req.url,'http://localhost').pathname.replace(/^\/(?:game\/)?/,'')||'index.html'
         if(host!=='127.0.0.1' && file==='harness.html') throw Error()
-        if(!/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/[a-z]+\.js|harness\.html|art\/(?:sky|tiles|map|menu|poster|results)\.png)$/.test(file)) throw Error()
+        if(!/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/[a-z]+\.js|harness\.html|art\/(?:sky|tiles|map|scenery|burst-grid|endless|levels|poster|results)\.png)$/.test(file)) throw Error()
         const data=await readFile(new URL(file,import.meta.url))
         res.setHeader('Content-Type',({png:'image/png','html':'text/html','css':'text/css','js':'text/javascript'})[file.split('.').pop()]+'; charset=utf-8')
         res.end(data)

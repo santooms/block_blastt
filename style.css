@@ -40,10 +40,12 @@ svg{width:1.2em;height:1.2em;fill:none;stroke:currentColor;stroke-width:2.5;stro
 .home .sky:before,.home .sky:after,.map .sky:before,.map .sky:after{display:none}
 .launch{position:relative;width:min(100cqw,73cqh);height:100cqh}
 h1{margin:0;font-size:1rem;pointer-events:none}
-h1 span,.mode span,.finish h2 span{opacity:0;position:absolute;pointer-events:none}
+h1 span,.finish h2 span{opacity:0;position:absolute;pointer-events:none}
 .top{position:absolute;right:2.9%;top:2.25%;width:max(36px,8%);z-index:2}
 .top .round{width:100%;min-width:36px;position:absolute;right:0}
-.top [aria-label="Sound on"]{opacity:0}
+.menu-logo{display:block;width:100%;height:100%;object-fit:contain}
+.map h1{width:70%;aspect-ratio:5}
+.mode-label{position:absolute;left:50%;translate:-50% 0;object-fit:contain;pointer-events:none;z-index:1}
 .top [aria-label="Sound on"]:focus-visible,.top [aria-label="Sound on"]:hover{opacity:1}
 .launch nav{position:absolute;inset:9% 0 0;display:grid;grid-template-rows:40% 60%}
 .mode{position:relative;border-radius:16px}
@@ -51,19 +53,14 @@ h1 span,.mode span,.finish h2 span{opacity:0;position:absolute;pointer-events:no
 .mode:focus-visible{outline-offset:-5px}
 @container (min-aspect-ratio: 1/1){
  .launch{background:none;box-shadow:none;width:min(96cqw,192cqh);height:min(91cqh,56cqw)}
- .launch h1,.map h1{background:url(art/menu.png) 50% top/125% auto;mask-image:linear-gradient(transparent,black 14% 82%,transparent);width:55%;height:20%;margin:auto}
- .launch h1{background-size:130% 1020%;mask-image:radial-gradient(ellipse,black 58%,transparent 77%)}
+ .launch h1{width:55%;height:20%;margin:auto}
+ .mode-label{width:61%;height:30%;bottom:4%}
  .top{width:max(40px,min(7cqh,6cqw));top:3%}
  .top [aria-label="Sound on"]{opacity:1}
  .launch nav{inset:22% 0 0;grid-template-columns:1fr 1fr;grid-template-rows:100%;gap:2cqw}
  .mode{overflow:hidden;background:#000733;border-radius:3cqh;box-shadow:0 0 0 2px #467aff,0 0 25px #0046ff88}
- .mode:before{content:'';position:absolute;inset:0;background:url(art/menu.png) center 17.9%/111% 242%;mask-image:linear-gradient(black 53%,transparent 66%)}
+ .mode:before{content:'';position:absolute;inset:0;background:url(art/scenery.png) center 17.9%/111% 242%;mask-image:linear-gradient(black 53%,transparent 66%)}
  .mode.levels:before{background-position:center 94%;background-size:106% 205%}
- .mode span{opacity:1;bottom:8%;font-size:min(5cqw,8cqh);transform:skew(-12deg);text-shadow:0 4px 4px #01052e}
- .mode span:after{content:" ❯";color:#00faff}
- .levels span:after{color:gold}
- .mode span:before{content:'';position:absolute;inset:auto -20% -2% -20%;height:3px;background:linear-gradient(90deg,transparent,#00eeff,white,#00eeff,transparent);filter:drop-shadow(0 0 5px cyan)}
- .levels span:before{filter:hue-rotate(220deg) drop-shadow(0 0 5px orange)}
 }
 .piece{width:calc(var(--unit)*var(--w));height:calc(var(--unit)*var(--h));display:grid;grid-template:repeat(var(--h),1fr)/repeat(var(--w),1fr)}
 .piece span,#board>div,.projection>div{position:relative}
@@ -140,7 +137,6 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 .map{grid-template-rows:auto minmax(0,1fr) auto;gap:1.4cqh}
 
 .map header{width:min(100%,600px)}
-.map h1{background:url(art/menu.png) center top/125% 1030%;width:70%;aspect-ratio:5;mask-image:radial-gradient(ellipse,#000 62%,transparent 78%)}
 
 
 
@@ -167,7 +163,6 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 .map .sky .crystal{left:auto;right:3%;top:48%;width:min(16cqw,210px);transform:scaleX(-1)}
 
 .map header{z-index:1}
-.map h1{background-size:131% 1030%;mix-blend-mode:screen}
 @container (min-aspect-ratio:1/1){
  .map header{width:min(96cqw,70cqh)}
  .map h1{width:66%}
@@ -402,8 +397,6 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 }
 @container (min-aspect-ratio:1/1){
   .mode{box-shadow:0 0 0 2px var(--beam),0 0 18px -3px var(--rim),0 10px 20px #00063d}
-  .mode span{z-index:1}
-  .mode span:after{display:inline-block;white-space:pre}
   .mode:is(:hover,:focus-visible){box-shadow:0 0 0 3px white,0 0 26px var(--rim),0 0 44px var(--rim)}
 }
 .action{position:relative;overflow:hidden}
@@ -420,10 +413,8 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   .mode.levels:after{animation-delay:-1.7s;animation-duration:4.2s}
   .mode:is(:hover,:active,:focus-visible):after{animation:solar-flare 1.4s ease-out infinite}
   @container(min-aspect-ratio:1/1){
-    .mode span:after{animation:beckon 2s ease-in-out infinite}
-    .mode.levels span:after{animation-delay:-1s}
-    .mode span{transition:translate .25s ease-out,scale .25s ease-out}
-    .mode:is(:hover,:focus-visible) span{translate:0 -8%;scale:1.1}
+    .mode-label{transition:transform .25s ease-out}
+    .mode:is(:hover,:focus-visible) .mode-label{transform:translateY(-8%) scale(1.1)}
     .launch h1{animation:lift-logo 4s ease-in-out infinite}
   }
   .map h1{animation:lift-logo 4s ease-in-out infinite}
@@ -528,15 +519,17 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 @keyframes triumph{from{scale:1.6;translate:0 -60%;opacity:0}56%{scale:.86;translate:0 10%}76%{scale:1.12}}
 @keyframes miss{0%{translate:0 -40%;opacity:0}45%{translate:-7% 6%}62%{translate:5%}78%{translate:-2%}}
 
-/* Both destinations use the same illustration, including the title.
+/* Both destinations use the same illustration, with separate title layers.
    A soft extension of the artwork covers space outside its native ratio. */
 @container (aspect-ratio < 1/1){
   .launch{
+    --north:max(14px,env(safe-area-inset-top));--south:max(14px,env(safe-area-inset-bottom));
+    --split:calc(var(--north) + (100% - var(--north) - var(--south)) * .46);
     --art:min(110vw,66.666cqh);
     position:absolute;inset:0;width:auto;height:auto;isolation:isolate
   }
   .launch:before{
-    inset:-20%;background:url(art/menu.png) center/cover no-repeat;
+    inset:-20%;background:url(art/scenery.png) center/cover no-repeat;
     filter:blur(5vmin) brightness(.48);mask-image:linear-gradient(#000b,black 36% 63%,transparent 96%)
   }
   .launch .top{
@@ -544,17 +537,23 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
     width:clamp(38px,10cqw,54px);height:auto;aspect-ratio:1;transform:none
   }
   .launch .top .round{min-width:0;width:100%;height:100%;font-size:clamp(18px,5cqw,25px)}
-  .launch nav{inset:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));grid-template-rows:46% 54%}
+  .launch h1{
+    position:absolute;z-index:1;left:48%;transform:translateX(-50%);
+    top:max(var(--north),calc(var(--split) - var(--art)*.69));width:min(74%,var(--art)*.83)
+  }
+  .launch .mode-label{width:calc(var(--art)*.586);height:auto}
+  .endless .mode-label{bottom:calc(var(--art)*-.019)}
+  .levels .mode-label{top:calc(var(--art)*.628)}
+  .launch nav{inset:var(--north) max(14px,env(safe-area-inset-right)) var(--south) max(14px,env(safe-area-inset-left));grid-template-rows:46% 54%}
   .launch .mode{border-radius:0;overflow:visible}
   .launch .mode.endless:after{top:auto;height:calc(var(--art)*.69);--hub:50% 49%}
   .launch .mode.levels:after{bottom:auto;height:calc(var(--art)*.81)}
   .launch .mode:before{
     content:"";position:absolute;left:50%;translate:-50% 0;bottom:0;
     width:var(--art);height:calc(var(--art)*.69);
-    background:url(art/menu.png) center top / 100% auto no-repeat;
+    background:url(art/scenery.png) center top / 100% auto no-repeat;
     transform-origin:center bottom;
-    mask-image:radial-gradient(circle calc(var(--art)*.055) at 93.4% 10.6%,transparent 78%,black),
-      linear-gradient(transparent,black 8%),
+    mask-image:linear-gradient(transparent,black 8%),
       linear-gradient(90deg,transparent,black 4% 96%,transparent);
     mask-composite:intersect;pointer-events:none
   }
@@ -629,5 +628,8 @@ button.pressed:enabled{filter:brightness(1.32) saturate(1.2)}
 /* The music preference is independent of master mute. */
 .launch .top [data-action=music]{top:calc(100% + 6px);right:0}
 .launch .top{aspect-ratio:1}
+@container (min-aspect-ratio:1/1){
+  .launch .top [data-action=music]{top:0;right:calc(100% + 8px)}
+}
 .round[aria-label="Music off"] svg{color:#ffa7ba}
 .map header h1{min-width:0;flex:1}
