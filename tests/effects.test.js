@@ -146,3 +146,80 @@ test('local synthesis plays a pop, climbs six notes with bass, caps pitch, stagg
   assert.ok(bells.some(a=>bells.some(b=>b.when>a.when&&b.hz>a.hz)),'missing staggered rising chime')
   assert.deepEqual(notes[9],[])
 })
+
+// Sample actual overlay pixels so both DOM tiles and canvas effects are covered.
+async function pixels(page){
+  const clip=await page.locator('#overlay').boundingBox()
+  const png=await page.screenshot({clip,scale:'css'})
+  return page.evaluate(async data=>{
+    const img=new Image()
+    img.src='data:image/png;base64,'+data
+    await img.decode()
+    const ctx=new OffscreenCanvas(320,320).getContext('2d')
+    ctx.drawImage(img,0,0)
+    const rgba=ctx.getImageData(0,0,320,320).data
+    let pink=0,top=0,bottom=0
+    for(let i=0;i<rgba.length;i+=4){
+      const r=rgba[i],g=rgba[i+1],b=rgba[i+2]
+      if(Math.max(r,g,b)-Math.min(r,g,b)>45){
+        if(i<rgba.length/2)top++
+        else bottom++
+      }
+      const x=i/4%320,y=Math.floor(i/1280)
+      if(r>g+45 && b>g+20 && r>b && Math.hypot(x-140,y-180)>23)pink++
+    }
+    return {pink,top,bottom}
+  },png.toString('base64'))
+}
+
+test('AC27 intro fills from below, holds a full board, drains from above and cancels',async t=>{
+  const page=await setup(t)
+  assert.ok(await page.evaluate(()=>typeof fx.intro==='function' && typeof fx.cancelIntro==='function'))
+  await page.evaluate(()=>{fx.setSound(false);fx.intro()})
+  await page.clock.runFor(240)
+  const filling=await pixels(page)
+  assert.ok(filling.bottom>filling.top)
+  await page.clock.runFor(360)
+  const full=await pixels(page)
+  assert.ok(full.top>20000 && full.bottom>20000)
+  await page.clock.runFor(352)
+  const draining=await pixels(page)
+  assert.ok(draining.bottom>draining.top)
+  await page.clock.runFor(448)
+  const empty={pink:0,top:0,bottom:0}
+  assert.deepEqual(await pixels(page),empty)
+  await page.evaluate(()=>{fx.intro()})
+  await page.clock.runFor(272)
+  await page.evaluate(()=>fx.cancelIntro())
+  assert.deepEqual(await pixels(page),empty)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.evaluate(()=>{fx.intro()})
+  await page.clock.runFor(576)
+  assert.deepEqual(await pixels(page),empty)
+})
+
+test('AC28 muted drop splashes tile color beyond its footprint except in reduced motion',async t=>{
+  const page=await setup(t)
+  for(const reduced of [false,true]){
+    await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})
+    await page.evaluate(move=>{fx.setSound(false);fx.play(move)},{...event(0),cells:[35],color:5})
+    await page.clock.runFor(144)
+    const {pink}=await pixels(page)
+    if(reduced)assert.equal(pink,0)
+    else assert.ok(pink>6,'expected pink droplets outside the placed cell')
+    await page.clock.runFor(672)
+    assert.equal((await pixels(page)).pink,0)
+  }
+})
+
+test('AC28 praise follows streak tiers alongside the exact combo and award',async t=>{
+  const page=await setup(t)
+  await page.evaluate(()=>fx.setSound(false))
+  for(const streak of [2,3,4,5,8]){
+    const move=event(streak)
+    const text=await feedback(page,move)
+    assert.match(text,streak===2?/good/i:streak<5?/great/i:/amazing/i)
+    assert.ok(text.includes('COMBO\u00d7'+streak))
+    assert.ok(text.includes('+'+move.points))
+  }
+})

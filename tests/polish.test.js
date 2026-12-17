@@ -82,6 +82,8 @@ test('terminal drop plays three descending notes after placement',async t=>{
   await click(page,'Endless')
   await page.evaluate(()=>notes.length=0)
   await drop(page,0,.5,.5)
+  assert.equal(await page.getByRole('dialog').count(),0)
+  await drop(page,1,4,4)
   await page.clock.runFor(1200)
   assert.ok(await page.getByRole('button',{name:'Play again'}).isVisible())
   const notes=await page.evaluate(()=>window.notes)

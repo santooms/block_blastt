@@ -67,8 +67,8 @@ test('the opening clears one line and gap assistance transitions at 120 and 250'
 })
 
 test('all fixed orientations respect occupied offsets, edges and holes',()=>{
-  assert.equal(Object.keys(SHAPES).length,33)
-  assert.equal(new Set(Object.values(SHAPES).map(c=>JSON.stringify([...c].sort()))).size,33)
+  assert.equal(Object.keys(SHAPES).length,37)
+  assert.equal(new Set(Object.values(SHAPES).map(c=>JSON.stringify([...c].sort()))).size,37)
   for(const [shape,cells] of Object.entries(SHAPES)){
     const board=empty(), p=piece(shape)
     const r=7-Math.max(...cells.map(c=>c[0])), c=7-Math.max(...cells.map(c=>c[1]))
