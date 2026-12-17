@@ -42,3 +42,95 @@
   text-shadow: none;
   filter: drop-shadow(0 .021em #ff7310);
 }
+
+/* Keep the HUD clear of the board and safe area on wide tablets. */
+@container (min-width:491px) and (min-height:551px) {
+  .level .play { gap: 2.7cqh }
+  .play small { left: max(13%, clamp(42px, 8cqmin + 7px, 63px)) }
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  /* Two opposing comet trails run along the outside of the board.
+     The board itself remains fixed for pixel-accurate placement. */
+  .well::before,.well::after {
+    content:""; position:absolute; pointer-events:none;
+    width:17%; height:4px; border-radius:100%;
+    background:linear-gradient(90deg,transparent,#38faff 65%,white 88%,transparent);
+    filter:drop-shadow(0 0 4px cyan);
+    offset-path:inset(-6px round 4%);
+    animation:edge-run 7.2s linear infinite
+  }
+  .well::after {animation-delay:-3.6s}
+  .play small svg {animation:prize-spark 3.6s ease-in-out infinite;transform-origin:50% 75%}
+  .progress {position:relative;overflow:hidden}
+  .progress::after {
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(112deg,transparent 39%,#83edff45 48%,#fff9 49%,#58e6ff39 52%,transparent 65%);
+    animation:gauge-sheen 3.3s ease-in-out infinite
+  }
+  .meter .full {box-shadow:0 0 7px #00caff,inset 0 0 3px white}
+  .meter i:not(.full):first-child,.meter .full + :not(.full) {
+    animation:next-segment 1.65s ease-in-out infinite
+  }
+  .tray [data-slot="0"] {--beat:0ms;--tilt:-13deg}
+  .tray [data-slot="1"] {--beat:70ms;--tilt:6deg}
+  .tray [data-slot="2"] {--beat:140ms;--tilt:13deg}
+  .tray.dealing .piece {animation:deal-in .42s var(--beat) cubic-bezier(.14,.7,.2,1) backwards}
+  .tray .piece {pointer-events:none}
+  @media (hover:hover) {
+    .tray [data-slot]:not(.blocked,.holding):has(.piece) {position:relative}
+    .tray [data-slot]:not(.blocked,.holding):hover .piece {
+      translate:0 -6%;scale:1.1;filter:drop-shadow(0 6px 4px #020b6e) drop-shadow(0 0 8px #4dfaff)
+    }
+    .tray .piece {transition:translate .19s,scale .22s,filter .25s}
+    .tray [data-slot]:not(.blocked,.holding):has(.piece):hover::before {
+      content:"";position:absolute;inset:6% 10%;border-radius:50%;pointer-events:none;
+      background:repeating-conic-gradient(transparent 0 22deg,#afffff 23deg,transparent 26deg);
+      mask-image:radial-gradient(ellipse closest-side,transparent 42%,black 72%,transparent);
+      animation:pickup-rays 1.25s infinite ease-out
+    }
+  }
+  .projection>div:has(.gem)::after {
+    content:"";position:absolute;inset:1%;border-radius:12%;
+    box-shadow:inset 0 0 0 2px white,0 0 9px #00ffff;
+    animation:aim-pulse .85s ease-in-out infinite alternate
+  }
+  .projection .lit {
+    background:#ffc61a77;border-radius:10%;
+    box-shadow:inset 0 0 0 2px #fffb95,0 0 8px orange;
+    animation:charged-line 1.2s calc(var(--step)*75ms) infinite
+  }
+  .no-moves::before,.no-moves::after {
+    content:"";position:absolute;inset:-3px 4% auto;height:5px;
+    background:linear-gradient(90deg,transparent,#ff9200,white,#ff9200,transparent);
+    background-size:36% 100%;background-repeat:no-repeat;
+    animation:warning-beam .88s infinite linear
+  }
+  .no-moves::after {top:auto;bottom:-3px;animation-direction:reverse}
+}
+@keyframes edge-run {to{offset-distance:100%}}
+@keyframes prize-spark {
+  0%,65%,100% {transform:rotate(0);filter:drop-shadow(0 0 1px orange)}
+  75% {transform:rotate(-14deg) scale(1.32);filter:brightness(1.55) drop-shadow(0 0 6px gold)}
+  85% {transform:rotate(10deg) scale(1.1)}
+}
+@keyframes gauge-sheen {
+  0%,42% {transform:translateX(-72%)}
+  90%,100% {transform:translateX(72%)}
+}
+@keyframes next-segment {50%{box-shadow:inset 0 0 7px #00dbff}}
+@keyframes deal-in {
+  from {transform:translateY(30%) rotate(var(--tilt)) scale(.55);filter:brightness(1.7) drop-shadow(0 0 10px cyan)}
+  58% {transform:translateY(-9%) scale(1.13)}
+  80% {transform:translateY(3%) scale(.96)}
+}
+@keyframes pickup-rays {
+  from {transform:scale(.64) rotate(-10deg);opacity:0}
+  25% {opacity:1}
+  to {transform:scale(1.54) rotate(14deg);opacity:0}
+}
+@keyframes aim-pulse {to{box-shadow:inset 0 0 0 3px #afffff, inset 0 0 12px white,0 0 13px #33eaff}}
+@keyframes charged-line {
+  22% {background:#fff6b8c9;box-shadow:0 0 13px gold,inset 0 0 9px white}
+}
+@keyframes warning-beam {from{background-position:-56% 0}to{background-position:156% 0}}

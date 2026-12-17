@@ -346,7 +346,7 @@ export function mount(root,platform){
       ${isLevel?'<div class="progress">Lines <b id="line-progress"></b><div class="meter"></div></div>':''}</header>
       <div class="well"><div id="board"></div><div id="overlay"></div><div class="projection"></div></div>
       <div class="tray"></div></section>`)
-    paint()
+    paint(!current().over)
     connect()
     persist()
     if(current().over){
@@ -354,7 +354,7 @@ export function mount(root,platform){
       if(!isLevel) celebrate()
     }
   }
-  function paint(){
+  function paint(deal=false){
     const s=current()
     if(view==='level'){
       find('#line-progress').textContent=s.lines+' / '+s.target
@@ -372,6 +372,7 @@ export function mount(root,platform){
       }
     }
     find('#board').innerHTML=s.board.map(c=>'<div>'+tile(c)+'</div>').join('')
+    find('.tray').classList.toggle('dealing',deal)
     find('.tray').innerHTML=s.tray.map((p,i)=>{
       const blocked=p && !hasMove(s.board,[p])
       return `<div data-slot="${i}" class="${blocked?'blocked':''}">${p?piece(p):''}</div>`
@@ -381,6 +382,13 @@ export function mount(root,platform){
     cancel()
     find('.play').inert=true
     root.insertAdjacentHTML('beforeend',`<section class="shade"><div role="dialog" aria-modal="true">${html}</div></section>`)
+    const shade=find('.shade')
+    if(!current().over){
+      shade.dataset.outcome='restart'
+      shade.classList.add('presented')
+    }else if(view==='level'){
+      shade.dataset.outcome=level.status==='won' && level.id===15?'complete':level.status
+    }
     find('.shade button').focus({preventScroll:true})
   }
   let tallyFrame,prizeAudio
@@ -478,6 +486,7 @@ export function mount(root,platform){
         <p>Best ${svg('crown')}<b>${fmt(endless.best)}</b></p></div>
         <div class="final-grid">${endless.board.map(tile).join('')}</div>
         <div class="actions">${btn('again',svg('restart')+'Play Again','action','Play again')}${action}</div>${homeButton}`)
+      find('.stats').style.setProperty('--digits',fmt(endless.best).length)
       find('.shade').classList.add('finish')
     }
     else modal(`<h2>${final?'★ Campaign complete!':win?'Level passed!':'Level failed'}</h2>
@@ -640,6 +649,11 @@ export function mount(root,platform){
     ghost.style.left=x+'px'
     ghost.style.top=y+'px'
     ghost.style.setProperty('--unit',unit+'px')
+    // Keep the continuous ghost position, but let the snapped light wave
+    // finish even when the pointer moves around inside the same cell.
+    if(row===drag.row && col===drag.col) return
+    drag.row=row
+    drag.col=col
     const hint=preview(current(),index,row,col)
     drag.drop=hint?[index,row,col]:null
     const projection=find('.projection')
@@ -653,7 +667,10 @@ export function mount(root,platform){
       if(line||occupied){
         const cell=document.createElement('div')
         cell.style.gridArea=(r+1)+'/'+(c+1)
-        if(line) cell.className='lit'
+        if(line){
+          cell.className='lit'
+          cell.style.setProperty('--step',hint.rows.includes(r)?c:r)
+        }
         if(occupied) cell.innerHTML=tile(color)
         projection.append(cell)
       }
@@ -700,7 +717,7 @@ export function mount(root,platform){
       if(record) endless.newRecord=true
     }
     persist()
-    paint()
+    paint(!current().over && current().tray.every(Boolean))
     if(!challenge) countUp(prior,endless.score)
     fx?.play(result.event)
     platform.haptic?.(result.event.cleared.length?'clear':'placement')
@@ -732,10 +749,12 @@ export function mount(root,platform){
         {opacity:0,pointerEvents:'none'},
         {opacity:1,pointerEvents:'none'}
       ],{delay,duration:calm?1:115,fill:'backwards'})
-      if(!challenge){
-        const show=reveal
-        show.finished.then(()=>{if(reveal===show) celebrate()},()=>{})
-      }
+      const show=reveal
+      show.finished.then(()=>{
+        if(reveal!==show) return
+        if(challenge) shade.classList.add('presented')
+        else celebrate()
+      },()=>{})
     }
   })
   // CSS grid handles layout. Recreate transient layers on density changes.
