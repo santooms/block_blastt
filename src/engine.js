@@ -1,2 +1,102 @@
-export const fresh=(rng,best=0,sound=true)=>({version:1,board:Array(64).fill(0),tray:['dot','bar','box'].map((shape,i)=>({shape,color:i+1})),score:0,best,streak:0,over:false,sound})
-export const fits=()=>false,hasMove=()=>false,preview=()=>null,place=()=>null,startLevel=()=>null,playLevel=()=>null
+import {SHAPES, COLORS} from './catalog.js'
+import {LEVELS} from './levels.js'
+
+const shapes = Object.keys(SHAPES)
+const axis = Array.from({length:8}, (_,i)=>i)
+const pick = (items,rng)=>items[Math.floor(rng()*items.length)]
+const coordinate = n=>Number.isInteger(n) && n>=0 && n<8
+
+export function fits(board,piece,row,col){
+  if(!coordinate(row) || !coordinate(col) || !piece || !Object.hasOwn(SHAPES,piece.shape)) return false
+  return SHAPES[piece.shape].every(([y,x])=>
+    row+y<8 && col+x<8 && board[(row+y)*8+col+x]===0)
+}
+
+export function hasMove(board,tray){
+  return tray.some(piece=>piece && axis.some(r=>axis.some(c=>fits(board,piece,r,c))))
+}
+
+function deal(board,rng){
+  const tray=Array.from({length:3},()=>({
+    shape:pick(shapes,rng), color:1+Math.floor(rng()*(COLORS.length-1))
+  }))
+  if(!hasMove(board,tray)){
+    const available=shapes.filter(shape=>hasMove(board,[{shape}]))
+    if(available.length) pick(tray,rng).shape=pick(available,rng)
+  }
+  return tray
+}
+
+function initial(board,tray,best,sound){
+  return {version:1,board,tray,score:0,best,streak:0,over:false,sound}
+}
+
+export function fresh(rng,best=0,sound=true){
+  const board=Array(64).fill(0)
+  return initial(board,deal(board,rng),best,sound)
+}
+
+function project(state,slot,row,col){
+  if(state.over || !Number.isInteger(slot) || slot<0 || slot>=3) return null
+  const piece=state.tray[slot]
+  if(!fits(state.board,piece,row,col)) return null
+  const board=state.board.slice()
+  const cells=SHAPES[piece.shape].map(([y,x])=>(row+y)*8+col+x)
+  for(const i of cells) board[i]=piece.color
+  const rows=axis.filter(r=>axis.every(c=>board[r*8+c]))
+  const cols=axis.filter(c=>axis.every(r=>board[r*8+c]))
+  return {board,footprint:{cells,rows,cols}}
+}
+
+export function preview(state,slot,row,col){
+  return project(state,slot,row,col)?.footprint ?? null
+}
+
+function commit(state,slot,row,col,refill){
+  const move=project(state,slot,row,col)
+  if(!move) return null
+  const {board,footprint}=move
+  const {cells,rows,cols}=footprint
+  const cleared=[]
+  for(let index=0;index<board.length;index++){
+    if(rows.includes(Math.floor(index/8)) || cols.includes(index%8)){
+      cleared.push({index,color:board[index]})
+      board[index]=0
+    }
+  }
+  const lines=rows.length+cols.length
+  const streak=lines ? state.streak+1 : 0
+  const points=cells.length+10*lines**2*streak
+  const score=state.score+points
+  let tray=state.tray.slice()
+  tray[slot]=null
+  if(!tray.some(Boolean)) tray=refill(board)
+  return {
+    state:{...state,board,tray,score,best:Math.max(state.best,score),streak,over:!hasMove(board,tray)},
+    event:{...footprint,cleared,points,streak}
+  }
+}
+
+export function place(state,slot,row,col,rng){
+  return commit(state,slot,row,col,board=>deal(board,rng))
+}
+
+const fixedTray=(level,index)=>level.trays[index%level.trays.length].map(piece=>({...piece}))
+
+export function startLevel(id){
+  const level=LEVELS[id-1]
+  if(!level || level.id!==id) return null
+  return {...initial(level.board.slice(),fixedTray(level,0),0,true),
+    id,moves:[],lines:0,target:level.target,status:'playing'}
+}
+
+export function playLevel(run,slot,row,col){
+  if(run.status!=='playing') return null
+  const result=commit(run,slot,row,col,()=>fixedTray(LEVELS[run.id-1],Math.floor((run.moves.length+1)/3)))
+  if(!result) return null
+  const {state,event}=result
+  const moves=[...run.moves,[slot,row,col]]
+  const lines=run.lines+event.rows.length+event.cols.length
+  const status=lines>=run.target ? 'won' : state.over ? 'lost' : 'playing'
+  return {run:{...state,moves,lines,status,over:status!=='playing'},event}
+}
