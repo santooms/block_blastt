@@ -209,8 +209,6 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 .stage{max-width:600px;margin-inline:auto}
 .island button:disabled{pointer-events:none}
 .islands.grabbing,.islands.grabbing *{cursor:grabbing}
-[data-slot].blocked{opacity:.36;filter:saturate(.35);cursor:default}
-[data-slot].blocked.holding{opacity:.16}
 .wind{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3;display:none}
 @media(prefers-reduced-motion:no-preference){
   .wind{display:block}
@@ -234,7 +232,7 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   .map .sky{animation:breeze 17s ease-in-out infinite alternate}
   .map .selected .face:before{animation:orbit 5s ease-in-out infinite alternate}
   #board .gem:not(.c0),.tray .gem{overflow:hidden}
-  #board .gem:not(.c0):after,.tray :not(.blocked)[data-slot] .gem:after{
+  #board .gem:not(.c0):after,.tray [data-slot] .gem:after{
     content:'';position:absolute;inset:0;pointer-events:none;
     background:linear-gradient(115deg,transparent 23%,#fff4 39%,#fffd 48%,#fff6 54%,transparent 70%);
     animation:polish 8s ease-in-out var(--phase,-2s) infinite
@@ -530,36 +528,42 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 @keyframes triumph{from{scale:1.6;translate:0 -60%;opacity:0}56%{scale:.86;translate:0 10%}76%{scale:1.12}}
 @keyframes miss{0%{translate:0 -40%;opacity:0}45%{translate:-7% 6%}62%{translate:5%}78%{translate:-2%}}
 
-/* One continuous illustration at its native 2:3 ratio. The sky fills
-   spare height. Crop only the outer stars on narrow phones. */
+/* Both destinations use the same illustration, including the title.
+   A soft extension of the artwork covers space outside its native ratio. */
 @container (aspect-ratio < 1/1){
   .launch{
-    --art:min(111vw,66.66cqh);
-    width:100cqw;height:calc(var(--art)*1.5);isolation:isolate
+    --art:min(110vw,66.666cqh);
+    position:absolute;inset:0;width:auto;height:auto;isolation:isolate
   }
   .launch:before{
-    inset:0 auto;left:50%;translate:-50% 0;width:var(--art);
-    background:url(art/menu.png) center / 100% auto no-repeat;
-    mask-image:radial-gradient(ellipse 6% 4.1% at 93.4% 4.9%,transparent 78%,black),
-      linear-gradient(transparent,black 2% 10.3%,transparent 10.4%),
-      linear-gradient(90deg,transparent,black 4% 96%,transparent);
-    mask-composite:intersect
+    inset:-20%;background:url(art/menu.png) center/cover no-repeat;
+    filter:blur(5vmin) brightness(.48);mask-image:linear-gradient(#000b,black 36% 63%,transparent 96%)
   }
   .launch .top{
-    inset:1% 0 auto auto;width:clamp(38px,10cqw,54px);height:auto;
-    aspect-ratio:1;transform:none
+    inset:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) auto auto;
+    width:clamp(38px,10cqw,54px);height:auto;aspect-ratio:1;transform:none
   }
   .launch .top .round{min-width:0;width:100%;height:100%;font-size:clamp(18px,5cqw,25px)}
-  .launch nav{inset:10% 0 0;grid-template-rows:40% 60%}
-  .launch .mode{overflow:visible;mask-image:none;clip-path:inset(0 -10vw)}
+  .launch nav{inset:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));grid-template-rows:46% 54%}
+  .launch .mode{border-radius:0;overflow:visible}
+  .launch .mode.endless:after{top:auto;height:calc(var(--art)*.69);--hub:50% 49%}
+  .launch .mode.levels:after{bottom:auto;height:calc(var(--art)*.81)}
   .launch .mode:before{
-    content:"";position:absolute;inset:0 auto;left:50%;translate:-50% 0;
-    width:var(--art);background:url(art/menu.png) center calc(var(--art)*-.15) / 100% auto no-repeat;
-    mask-image:var(--fade,linear-gradient(black,black)),
+    content:"";position:absolute;left:50%;translate:-50% 0;bottom:0;
+    width:var(--art);height:calc(var(--art)*.69);
+    background:url(art/menu.png) center top / 100% auto no-repeat;
+    transform-origin:center bottom;
+    mask-image:radial-gradient(circle calc(var(--art)*.055) at 93.4% 10.6%,transparent 78%,black),
+      linear-gradient(transparent,black 8%),
       linear-gradient(90deg,transparent,black 4% 96%,transparent);
     mask-composite:intersect;pointer-events:none
   }
-  .launch .mode.levels:before{background-position:center calc(var(--art)*-.69);--fade:linear-gradient(black 94%,transparent)}
+  .launch .mode.levels:before{
+    top:0;height:calc(var(--art)*.81);background-position:center bottom;
+    transform-origin:center top;
+    mask-image:linear-gradient(black 92%,transparent),
+      linear-gradient(90deg,transparent,black 4% 96%,transparent)
+  }
   .launch .mode:focus-visible{outline-offset:-5px}
   .map .sky{background-size:cover}
 }

@@ -78,12 +78,12 @@
   .tray.dealing .piece {animation:deal-in .42s var(--beat) cubic-bezier(.14,.7,.2,1) backwards}
   .tray .piece {pointer-events:none}
   @media (hover:hover) {
-    .tray [data-slot]:not(.blocked,.holding):has(.piece) {position:relative}
-    .tray [data-slot]:not(.blocked,.holding):hover .piece {
+    .tray [data-slot]:not(.holding):has(.piece) {position:relative}
+    .tray [data-slot]:not(.holding):hover .piece {
       translate:0 -6%;scale:1.1;filter:drop-shadow(0 6px 4px #020b6e) drop-shadow(0 0 8px #4dfaff)
     }
     .tray .piece {transition:translate .19s,scale .22s,filter .25s}
-    .tray [data-slot]:not(.blocked,.holding):has(.piece):hover::before {
+    .tray [data-slot]:not(.holding):has(.piece):hover::before {
       content:"";position:absolute;inset:6% 10%;border-radius:50%;pointer-events:none;
       background:repeating-conic-gradient(transparent 0 22deg,#afffff 23deg,transparent 26deg);
       mask-image:radial-gradient(ellipse closest-side,transparent 42%,black 72%,transparent);
