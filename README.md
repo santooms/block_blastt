@@ -4,22 +4,23 @@ An ad-free, untimed browser puzzle with two modes. In **Endless**, place three f
 
 For private-network preview, run `npm start -- YOUR_PRIVATE_IPV4` and open the displayed address on the same subnet. The HTTP preview can fall back to Save image and does not provide the HTTPS offline experience.
 
-The previous accepted game is [specified in SPEC.md](SPEC.md) and tagged `checkpoint-2-87b26e9`. It passed 64 tests and independent review. Browser checks used Chrome with desktop and emulated mobile layouts.
+**Current build** — [phone preview](SPEC.md) at `44a1f98`, tagged `S3-verified-1797518129430`. All 71 tests passed and a fresh reviewer approved the build. Physical-phone acceptance is pending. For the next session, start with [HANDOFF.md](HANDOFF.md).
 
 ## Run locally
 
-Use Node.js and npm. The accepted build was verified with Node 20.18. Start the local server with `npm start` and open [Burst Grid](http://127.0.0.1:4173/). The game uses bundled assets and browser ES modules. It needs no build step. A service worker caches the game after installation on localhost or HTTPS, including when hosted under a subdirectory.
+Use Node.js and npm. The phone build was verified with Node 20.18. Start the local server with `npm start` and open [Burst Grid](http://127.0.0.1:4173/). The game uses bundled assets and browser ES modules. It needs no build step. A service worker caches the game after installation on localhost or HTTPS, including when hosted under a subdirectory.
 
 For development, run `npm ci` and use installed Chrome or install Chromium with `npx playwright install chromium`. Run `npm run lint` for syntax checks and `npm test` for the suite. See [engineering rules](AGENTS.md) and the [acceptance checklist](.agents/acceptance.md) for candidate verification and promotion.
 
 ## Play and resume
 
 - Drag with a mouse or finger. The touch preview floats above your finger. Lit lines show what will clear. Dim pieces have no current fit.
+- Endless opens with a 3+2+3 line. Early refills use simpler shapes below 120 points and give you a single-cell piece below 250 points.
 - A placement earns one point per cell plus `10 × lines² × streak`. A valid move without a clear resets the streak. A run ends when none of the remaining pieces fits.
 - Home preserves unfinished games. Leaving finished Endless results through Home prepares a fresh run with your best intact. Reloading first keeps the results available through Endless.
 - Endless results offer **Share Score** for direct download on wide, fine-pointer screens. Narrow screens or a coarse primary pointer get **Share Score** via native file sharing with a **Save image** fallback. [AC12](SPEC.md#continuity-and-offline-use) defines the common latest-score image.
-- Levels have line targets and unlimited retries. Drag, swipe or use the mouse wheel to browse the map. Resume continues the one active challenge. Choosing a different unlocked level replaces it.
-- Sound starts enabled and needs a browser interaction. The system reduced-motion preference limits animation.
+- The first five levels open with interlocking pieces. Levels have line targets and unlimited retries. Drag, swipe or use the mouse wheel to browse the map. Resume continues the one active challenge. Choosing a different unlocked level replaces it.
+- Sound starts enabled and needs a browser interaction. The system reduced-motion preference limits animation. Touch controls give immediate press feedback and a brief burst on activation.
 
 ## UI contract
 

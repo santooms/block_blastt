@@ -1,6 +1,6 @@
 # Burst Grid acceptance checklist
 
-[The product specification](../SPEC.md) incorporates the approved decisions through Human Checkpoint 2 at `87b26e91b253255918ce32ea38d8f1c080ffcc6c`. Use the criteria below when reviewing changes. Record new approved decisions before assigning future work. Preserve unrelated behavior.
+[The product specification](../SPEC.md) describes the phone release verified at `44a1f98`. See the [handoff](../HANDOFF.md) for checkpoint status. Use the criteria below when reviewing changes. Record new approved decisions before assigning future work. Preserve unrelated behavior.
 
 ## Product checks
 
@@ -19,17 +19,16 @@ Follow [AGENTS.md](../AGENTS.md). With the configured placeholder model commands
 
 1. At S1, define shared contracts and non-overlapping assignments. At S2, audit the independent tests and run `node scripts/verify.mjs red` for feature work. Confirm failures arise from missing behavior. Commit S2 and freeze protected paths.
 2. Verify each isolated builder with `node scripts/verify.mjs task --base FULL_S2_SHA --allow "FILE_LIST" --test-cmd "SCOPED_COMMAND"`. Use its comma-separated allowed files and assigned test command. Merge the verified work into a clean candidate.
-3. Run `node scripts/orchestrate.mjs --local FULL_S2_SHA` there. Check `verification.json` and the evidence directory. The configured minimum is `download.png`, `hover.png` and `audio.json`. Inspect the large-number export, desktop and touch captures, landscape layouts and active preview too. If a screenshot caught a transition, check the settled screen separately. Compare real audio peaks, low-end energy, debris tails and muted output.
+3. Run `node scripts/orchestrate.mjs --local FULL_S2_SHA` there. Check `verification.json` and the evidence directory. The [pipeline configuration](../pipeline.config.json) requires `download.png`, `hover.png`, `audio.json`, `mix.json`, `phone-poster.png`, `menu-360.png`, `score345-360.png`, `pressed-endless.png` and `pressed-levels.png`. Inspect the large-number export, desktop and touch captures, landscape layouts and active preview too. If a screenshot caught a transition, check the settled screen separately. Compare real audio peaks, low-end energy, debris tails and muted output.
 4. A fresh reviewer inspects the exact commit, diff, spec, verification report and rendered evidence. Save the review JSON outside the checkout. Cite concrete defects and affected criteria. On retry, verify the revised commit and review the fixes and any new regressions.
 5. From the clean S2 checkout run `node scripts/orchestrate.mjs --promote EVIDENCE_DIRECTORY REVIEW_JSON_PATH` only after independent approval of the verified SHA. Confirm the S3 tag and present the build for Human Checkpoint 2.
 
-The accepted browser cycle finished with 64 passing tests. Future runs must report their actual totals. The accepted count is historical.
-
 ## Phone release cycle
 
-These user-approved changes supersede the December checkpoint where they differ. Keep the original game and previously saved runs playable.
+The current baseline passed 71 tests. Record actual counts for each future candidate.
 
-- AC5 and AC13–15. Endless opens with a 3+2+3 line in either orientation. Use simpler pieces below 120 points and a dot plus fitting alternatives when possible below 250, then ordinary catalog deals. Levels 1–5 use interlocking openings. Preserve pre-update saves via the original layouts for unmarked active runs. New early runs carry active.layout=2. Keep all 15 solvable. Keep Out of moves in both modes and scale the kick from the first clear through streak six. Maintain precise input.
-- AC7, AC16 and AC20. Fit the visible viewport including safe insets from compact 320×568 through 360×646, 390×844, 430×932, 412×915, tablet and landscape. Preserve illustration proportions, round buttons and square tiles. No duplicated labels, cropped controls, merged or crossed score outlines, or horizontal overflow. Preserve animated rainbow and roll. Touch press should visibly compress or light the chosen mode and give a brief arrival effect on activation, including fast taps. Keep keyboard, mouse and reduced motion working.
-- AC12. Both phone and desktop use Share Score and the same 1024×1536 latest-score poster with the exact challenge, live board and continuous art. Desktop downloads directly. On narrow or coarse-pointer devices use native file sharing where available, cancel silently or offer Save image if unsupported or failed. A LAN HTTP origin may lack native sharing. Never post automatically.
-- AC9 and AC21. Increase music and effect loudness, even out soft cues against loud ones and prevent clipping. Preserve mute, existing cues, stronger multi-clears and pitch progression. Use measured offline renders of music, individual cues and overlapping bursts. Include touch screenshots, a 345 score, actual phone PNG and audio mix measurements in review.
+- Compare the 320×568, 360×646, 390×844, 412×915, 430×932, 768×1024 and landscape captures. Check the speaker, 2:3 menu art, pressed labels, square grid and unobstructed digits in 345. Check long scores and rotation.
+- Exercise fast taps and held presses on both modes, sound, Home, stage selection, tray pickup, restart, cancel, replay and sharing. Look for one activation, immediate feedback and no stale overlay. Scrolling must not start a level. Repeat with reduced motion.
+- Verify the 3+2+3 opening, refill thresholds at 120 and 250, early interlocking layouts and old unmarked saves. Check the kick from the first clear to the sixth, then a non-clear. Both modes retain Out of moves.
+- Compare identical game states through desktop download, mobile sharing and Save image. Verify the same latest-only 1024×1536 poster. Check both a supported file-sharing path and the private HTTP fallback.
+- Inspect the offline audio renders. The current mix test requires menu RMS above 0.105, strongest 20 ms RMS of at least 0.05 per cue, at most 4× variation across cues, peaks below 1 including transitions and silent mute. Preserve the impact test for multi-line bass and debris. Device speakers still need a listening check.
