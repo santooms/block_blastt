@@ -5,6 +5,8 @@ import {createEffects} from './effects.js'
 
 const fmt = n=>n.toLocaleString('en-US')
 const icons={
+  music:'M9 17V6L20 3V14 M9 17a3 3 0 1 1-6 0a3 3 0 1 1 6 0 M20 14a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
+  quiet:'M9 17V6L20 3V14 M9 17a3 3 0 1 1-6 0a3 3 0 1 1 6 0 M3 3L21 21',
   home:'M3 11 12 3 21 11 V21H15V14H9V21H3Z',
   speaker:'M3 9H7L12 5V19L7 15H3Z M16 9Q19 12 16 15 M19 5Q25 12 19 19',
   mute:'M3 9H7L12 5V19L7 15H3Z M16 10L21 15M21 10L16 15',
@@ -142,6 +144,10 @@ function usable(state){
 
 export function mount(root,platform){
   const {storage}=platform
+  const musicKey='burst-grid.music.v1'
+  let bgm=true
+  try { bgm=storage.getItem(musicKey)!=='off' } catch {}
+  const musicButton=()=>round('music',bgm?'Music on':'Music off',bgm?'music':'quiet')
   const saved=load(storage)
   let endless=usable(saved)?saved:fresh(Math.random)
   const campaign=loadLevels(storage)??{version:1,passed:Array(15).fill(false),active:null}
@@ -152,7 +158,7 @@ export function mount(root,platform){
   function syncAudio(){
     const enabled=unlocked && !hidden && endless.sound
     uiAudio.setSound(enabled)
-    uiAudio.menu?.(enabled,view==='endless'||view==='level')
+    uiAudio.menu?.(enabled && bgm,view==='endless'||view==='level')
   }
   function unlock(){
     if(hidden || unlocked) return
@@ -243,7 +249,7 @@ export function mount(root,platform){
   }
   function home(){
     const mode=(id,label)=>btn(id,'<span>'+label+'</span>','mode '+id,label)
-    screen('home',`<section class="launch">${title()}<div class="top">${sound()}</div>
+    screen('home',`<section class="launch">${title()}<div class="top">${musicButton()}${sound()}</div>
       <nav>${mode('endless','Endless')}${mode('levels','Levels')}</nav></section>`)
   }
   function map(){
@@ -261,7 +267,7 @@ export function mount(root,platform){
         <button aria-label="Level ${i+1}" data-stage="${i+1}" ${locked?'disabled':''}
           class="${i+1===selected?'selected':''}"><span class="face">${i+1}${locked?svg('lock'):passed?svg('check'):''}</span></button><i aria-hidden="true" class="thruster"></i>${sparks}</div></div>`
     }).reverse().join('')
-    screen('map',`<header>${round('home','Home')}${title()}${sound()}</header>
+    screen('map',`<header>${round('home','Home')}${musicButton()}${title()}${sound()}</header>
       <div class="islands">${islands}</div>${level?.status==='playing'?btn('resume','Resume'):btn('start','▶  Play Level '+selected,'action','Play Level '+selected)}`)
     find('[data-action="start"]')?.setAttribute('data-start',selected)
     find('.selected').scrollIntoView({block:'center'})
@@ -273,7 +279,7 @@ export function mount(root,platform){
   function play(name){
     const isLevel=name==='level'
     screen(name,`<section class="play">
-      <header>${round('home','Home')}
+      <header>${round('home','Home')}${musicButton()}
       ${isLevel?'<strong class="level-title">Level '+level.id+'</strong>':
         '<small>'+svg('crown')+' <span id="best"></span></small><strong id="score"></strong>'}
       ${sound()}${round('restart','Restart')}
@@ -460,6 +466,13 @@ export function mount(root,platform){
           persist()
         }
         home()
+        break
+      case 'music':
+        bgm=!bgm
+        try { storage.setItem(musicKey,bgm?'on':'off') } catch {}
+        syncAudio()
+        b.setAttribute('aria-label',bgm?'Music on':'Music off')
+        b.innerHTML=svg(bgm?'music':'quiet')
         break
       case 'sound':
         endless={...endless,sound:!endless.sound}

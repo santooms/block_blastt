@@ -82,7 +82,7 @@ export function createAudio(){
       return
     }
     // Keep a single loop running across views, including during decoding.
-    musicLevel=gameplay ? .27 : .94
+    musicLevel=gameplay ? .16 : .79
     if(music){
       music.gain.setTargetAtTime(musicLevel,context.currentTime,.065)
       return
