@@ -1,11 +1,26 @@
-# Approved follow-up decisions
+# Burst Grid acceptance checklist
 
-These decisions supersede conflicting kickoff requirements. Retain prior behavior outside the changed surface. Add follow-ups here before assigning work.
+[The product specification](../SPEC.md) incorporates the approved decisions through Human Checkpoint 2 at `87b26e91b253255918ce32ea38d8f1c080ffcc6c`. Use the criteria below when reviewing changes. Record new approved decisions before assigning future work. Preserve unrelated behavior.
 
-- Home after a finished run starts fresh on the next Endless visit. Preserve best, preferences and unfinished runs. Keep the animated tally, record crown and out-of-moves announcement.
-- Desktop downloads directly. Use the latest score only, the Burst Grid logo, FINAL SCORE and “Think you can beat {formatted latest score}?” above the real final board. Use one continuous background. No best or second score. Keep the Download Picture button and game-over stats. Preserve the phone share design, AC12 wording and cancel/fallback behavior.
-- Keep the map free of tabs, with inertial scrolling. Unlocked island hover and keyboard focus must move the island and produce a visible burst. Locked stages stay still. Keep targets stable and respect reduced motion.
-- Multi-line clears must add impact, depth and a brief debris tail beyond single clears. Retain scoring, staggered chimes, mute and cleanup.
-- For each candidate inspect actual generated evidence. Check score versus best with different values, small and large numbers, seams, overflow, board fidelity and mobile sharing. Compare idle and active interactions. Compare real audio envelopes and peaks. Check the modified offline shell. Report specific defects only, with the affected acceptance criterion. Review retries cover fixes and new regressions.
-- Whole-game motion pass on desktop and touch. Keep rolling score and island feedback. Add active scene lighting to both mode choices, animated button feedback, travelling map path lights, and distinct animated restart, win, loss and campaign panels. Give endless results ongoing celebratory background motion. Keep keyboard and pointer targets stable.
-- Energize play with moving board edge light, lively tray arrivals on fresh deals, desktop pickup response, animated valid footprints and line previews, animated progress and best crown, and out-of-moves emphasis. Preserve stable aiming, legibility, reduced motion, lifecycle cleanup, existing rules, share, sound and offline use. Check landscape and portrait layouts as well as desktop. Include actual screen captures in review.
+## Product checks
+
+| Criteria | What to exercise |
+| --- | --- |
+| AC1–AC6 | Empty start, partial and fresh trays, blocked pieces, one remaining legal fit, off-board and interrupted drags, crossing clears, exact awards, no moves and restart cancellation. Verify the last reachable row with touch. |
+| AC7–AC9, AC21–AC24 | Compare idle and active menu, buttons, map, tray, board edge, previews and results. Check a single clear, simultaneous clears, consecutive clears through ×6, reset and rapid input. Watch the rolling score, out-of-moves banner, tally, slam and record crown. Check ties, mute, reduced motion and cleanup. |
+| AC10–AC11, AC19–AC20 | Reload an unfinished game and a finished loss. Dismiss the latter via Home and re-enter Endless. Check best and sound retention, malformed saves, unavailable storage, hide and resume, and an offline reload from a subpath with the current shell. |
+| AC12 | Keep both stats on screen. With final 57 and best 266 the desktop poster must challenge 57 only and the phone image must challenge 266 and label final 57. Inspect the actual PNGs for seams, clipping, large numbers and final board fidelity. Exercise native sharing, cancellation, unsupported sharing and Save image without sending anything externally. |
+| AC13–AC15 | Test solutions and replay for every stage, target precedence, retained passes and independent saves. Verify no map tabs, touch scrolling, mouse inertia, stable unlocked hover and focus bursts, still locked islands, level victory, failure and final campaign celebration. |
+| AC16–AC18 | Check 360×640, 390×844, 844×390 and 1366×768, including 1× and 3× density, safe areas, rotation during drag, keyboard access, deterministic Node replay and unavailable device services. Distinguish emulation from physical-device testing. |
+
+## Pipeline evidence
+
+Follow [AGENTS.md](../AGENTS.md). With the configured placeholder model commands, use the local workflow.
+
+1. At S1, define shared contracts and non-overlapping assignments. At S2, audit the independent tests and run `node scripts/verify.mjs red` for feature work. Confirm failures arise from missing behavior. Commit S2 and freeze protected paths.
+2. Verify each isolated builder with `node scripts/verify.mjs task --base FULL_S2_SHA --allow "FILE_LIST" --test-cmd "SCOPED_COMMAND"`. Use its comma-separated allowed files and assigned test command. Merge the verified work into a clean candidate.
+3. Run `node scripts/orchestrate.mjs --local FULL_S2_SHA` there. Check `verification.json` and the evidence directory. The configured minimum is `download.png`, `hover.png` and `audio.json`. Inspect the large-number export, desktop and touch captures, landscape layouts and active preview too. If a screenshot caught a transition, check the settled screen separately. Compare real audio peaks, low-end energy, debris tails and muted output.
+4. A fresh reviewer inspects the exact commit, diff, spec, verification report and rendered evidence. Save the review JSON outside the checkout. Cite concrete defects and affected criteria. On retry, verify the revised commit and review the fixes and any new regressions.
+5. From the clean S2 checkout run `node scripts/orchestrate.mjs --promote EVIDENCE_DIRECTORY REVIEW_JSON_PATH` only after independent approval of the verified SHA. Confirm the S3 tag and present the build for Human Checkpoint 2.
+
+The accepted browser cycle finished with 64 passing tests. Future runs must report their actual totals. The accepted count is historical.

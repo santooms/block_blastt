@@ -1,6 +1,32 @@
 # Burst Grid
 
-Run `npm start` and open http://127.0.0.1:4173/ . Static deployment works on HTTPS including a subdirectory. For tests run `npm ci` then `npm test` with Chrome or Playwright Chromium installed.
+An ad-free, untimed browser puzzle with two modes. In **Endless**, place three fixed pieces per deal and clear rows and columns to build a score. In **Levels**, solve 15 fixed challenges on a scrollable crystal-island map. Runs and sound preferences are stored locally.
+
+The accepted game is [specified in SPEC.md](SPEC.md) and tagged `checkpoint-2-87b26e9`. It passed 64 tests and independent review. Browser checks used Chrome with desktop and emulated mobile layouts.
+
+## Run locally
+
+Use Node.js and npm. The accepted build was verified with Node 20.18. Start the local server with `npm start` and open [Burst Grid](http://127.0.0.1:4173/). The game uses bundled assets and browser ES modules. It needs no build step. A service worker caches the game after installation on localhost or HTTPS, including when hosted under a subdirectory.
+
+For development, run `npm ci` and use installed Chrome or install Chromium with `npx playwright install chromium`. Run `npm run lint` for syntax checks and `npm test` for the suite. See [engineering rules](AGENTS.md) and the [acceptance checklist](.agents/acceptance.md) for candidate verification and promotion.
+
+## Play and resume
+
+- Drag with a mouse or finger. The touch preview floats above your finger. Lit lines show what will clear. Dim pieces have no current fit.
+- A placement earns one point per cell plus `10 × lines² × streak`. A valid move without a clear resets the streak. A run ends when none of the remaining pieces fits.
+- Home preserves unfinished games. Leaving finished Endless results through Home prepares a fresh run with your best intact. Reloading first keeps the results available through Endless.
+- Endless results offer **Download Picture** on wide, fine-pointer screens. Narrow screens or a coarse primary pointer get **Share High Score** with a **Save image** fallback. [AC12](SPEC.md#continuity-and-offline-use) defines the two images.
+- Levels have line targets and unlimited retries. Drag, swipe or use the mouse wheel to browse the map. Resume continues the one active challenge. Choosing a different unlocked level replaces it.
+- Sound starts enabled and needs a browser interaction. The system reduced-motion preference limits animation.
 
 ## UI contract
-Mount into #app. Use buttons with accessible names Endless, Levels, Home, Sound on/off, Restart, Play again, Share high score, Save image, Level 1 through Level 15, Resume, Retry, Map, Next level. #board is the exact 8×8 hit surface. Tray slots have data-slot="0" through "2". Mouse centers the piece. #overlay covers #board. Render #score or #line-progress and #best in Endless. Effects use #overlay and target the active metric. Level IDs are one-based and LEVELS is a zero-based array. loadLevels returns null for absent data.
+
+| Surface | Hooks and actions |
+| --- | --- |
+| Entry | `#app`, Endless, Levels, Sound on/off |
+| Map | `.islands`, Level 1 through Level 15, Play Level N or Resume, Home |
+| Play | `#board` is the 8×8 hit surface. `#overlay` and `.projection` share its bounds. Tray slots use `data-slot` values 0–2. Home, sound and Restart remain available. |
+| Metrics | Endless uses `#score` and `#best`. Levels uses `#line-progress` and a segmented meter. Effects target the active metric. |
+| Results | Endless offers Play Again and the image action. Levels offers Retry and Map, plus Next level after wins below level 15. Both provide Home. |
+
+Level IDs are one-based. The `LEVELS` array and board coordinates are zero-based. Storage keys are `burst-grid.v1` and `burst-grid.levels.v1`. See [interfaces](SPEC.md#architecture-and-interfaces) for state shapes and adapter contracts.
