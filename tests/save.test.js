@@ -9,7 +9,7 @@ const state={
   tray:[null,{shape:'hook7',color:1},{shape:'dot',color:6}],
   score:93,best:154,streak:2,over:false,sound:false
 }
-const data={version:1,passed:[true,...Array(14).fill(false)],active:{id:2,moves:[[0,7,3]]}}
+const data={version:1,passed:[true,...Array(49).fill(false)],active:{id:2,moves:[[0,7,3]]}}
 
 test('each storage key preserves its own committed state',()=>{
   const storage=memory()
@@ -52,7 +52,7 @@ test('reject malformed and incompatible state then recover',()=>{
 
 test('malformed active history does not discard valid passes',()=>{
   const storage=memory()
-  for(const active of [{id:16,moves:[]},{id:0,moves:[]},{id:1,moves:'x'},{id:1,moves:[[0,0]]}]){
+  for(const active of [{id:51,moves:[]},{id:0,moves:[]},{id:1,moves:'x'},{id:1,moves:[[0,0]]}]){
     storage.setItem(campaign,JSON.stringify({...data,active}))
     assert.deepEqual(loadLevels(storage),{...data,active:null})
   }
@@ -68,4 +68,26 @@ test('storage exceptions do not break play',()=>{
   Object.assign(storage,memory())
   assert.equal(save(storage,state),true)
   assert.deepEqual(load(storage),state)
+})
+
+test('legacy passes expand without dropping layouts or pending losses',()=>{
+  const storage=memory()
+  const passed=Array(15).fill(true)
+  const expanded=[...passed,...Array(35).fill(false)]
+  for(const active of [null,{id:15,moves:[]},... [1,2,3].map(layout=>({id:2,moves:[[0,6,0]],layout,pending:true}))]){
+    storage.setItem(campaign,JSON.stringify({version:1,passed,active}))
+    const migrated=loadLevels(storage)
+    assert.deepEqual(migrated,{version:1,passed:expanded,active})
+    assert.ok(saveLevels(storage,migrated))
+    assert.deepEqual(JSON.parse(storage.getItem(campaign)),migrated)
+  }
+  storage.setItem(campaign,JSON.stringify({version:1,passed,active:{id:16,moves:[]}}))
+  assert.deepEqual(loadLevels(storage),{version:1,passed:expanded,active:null})
+  for(const length of [14,16,49,51]){
+    storage.setItem(campaign,JSON.stringify({...data,passed:Array(length).fill(true)}))
+    assert.equal(loadLevels(storage),null)
+  }
+  const final={version:1,passed:Array(50).fill(true),active:{id:50,moves:[]}}
+  assert.ok(saveLevels(storage,final))
+  assert.deepEqual(loadLevels(storage),final)
 })

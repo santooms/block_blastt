@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {browserTest} from '../fixtures.js'
+import {browserTest,skipIntro} from '../fixtures.js'
 
 test('AC9 phone mix raises soft cues and music without clipping transitions',async t=>{
   const {page,url}=await browserTest(t)
@@ -18,6 +18,7 @@ test('AC9 phone mix raises soft cues and music without clipping transitions',asy
       const s=createAudio(),extras=[]
       for(const name of names){
         if(name==='menu') s.menu(true)
+        else if(name==='half') s.menu(true,.5)
         else if(name==='gameplay') s.menu(false)
         else if(name==='complete') s.levelWin(true)
         else if(name==='place') s.play({rows:[],cols:[],streak:0})
@@ -51,7 +52,12 @@ test('AC9 phone mix raises soft cues and music without clipping transitions',asy
       'place','clear','combo','tally','impact','victory']) cues[name]=await render([name])
     const transitions=[await render(['menu','click']),await render(['impact','victory']),
       await render(['combo','deal']),await render(['gameplay','combo'])]
-    return {rate,cues,transitions,gameplay:await render(['gameplay']),muted:await render(['menu','click'],true)}
+    const audio=createAudio()
+    const hasHover=typeof audio.hover==='function'
+    audio.dispose()
+    return {rate,cues,transitions,gameplay:await render(['gameplay']),muted:await render(['menu','click'],true),
+      half:await render(['half']),hover:hasHover?await render(['hover']):null,
+      mutedHover:hasHover?await render(['hover'],true):null}
   })
   if(process.env.BURST_EVIDENCE) await writeFile(join(process.env.BURST_EVIDENCE,'mix.json'),JSON.stringify(report,null,2))
   const cues=Object.values(report.cues)
@@ -63,6 +69,10 @@ test('AC9 phone mix raises soft cues and music without clipping transitions',asy
   assert.ok([...cues,...report.transitions].every(c=>c.peak>0&&c.peak<1),summary)
   assert.ok(report.cues.menu.rms>.105,summary)
   assert.ok(Math.min(...levels)>=.05 && Math.max(...levels)<=4*Math.min(...levels),summary)
+  const ratio=report.half.rms/report.cues.menu.rms
+  assert.ok(ratio>=.48 && ratio<.6,'half gain through soft limiter: '+ratio)
+  assert.ok(report.hover?.active>0 && report.hover.peak<1)
+  assert.equal(report.mutedHover.peak,0)
 })
 
 test('menu theme stops on entry and single clears earn praise in both modes',async t=>{
@@ -84,10 +94,16 @@ test('menu theme stops on entry and single clears earn praise in both modes',asy
   assert.equal(await page.locator('[data-action=music]').count(),0)
   await tap('Home')
   await tap('Music on')
+  assert.equal(await page.locator('[data-action=music]').getAttribute('aria-label'),'Music half')
+  assert.equal(await page.evaluate(()=>loops),1)
+  await page.reload()
+  await skipIntro(page)
+  await tap('Music half')
   await page.reload()
   await tap('Play intro')
   await tap('Skip intro')
   await tap('Music off')
+  assert.equal(await page.locator('[data-action=music]').getAttribute('aria-label'),'Music on')
   await tap('Endless')
   assert.equal(await page.evaluate(()=>loops),0)
   assert.equal(await page.locator('[data-action=music]').count(),0)
@@ -110,4 +126,35 @@ test('menu theme stops on entry and single clears earn praise in both modes',asy
     assert.match(label,/Good!/)
     assert.doesNotMatch(label,/COMBO/)
   }
+})
+
+test('island hover voices play once per entry on unlocked stages and respect mute',async t=>{
+  const {page,url}=await browserTest(t,{viewport:{width:1280,height:900}})
+  await page.addInitScript(()=>{
+    window.voices=0
+    for(const type of [OscillatorNode,AudioBufferSourceNode]){
+      const start=type.prototype.start
+      type.prototype.start=function(...args){window.voices++;return start.apply(this,args)}
+    }
+  })
+  await page.goto(url)
+  await skipIntro(page)
+  await page.getByRole('button',{name:'Levels',exact:true}).click()
+  const open=page.locator('.island:has([data-stage="1"])'),locked=page.locator('.island:has([data-stage="2"])')
+  const count=()=>page.evaluate(()=>window.voices)
+  const before=await count()
+  await locked.hover()
+  assert.equal(await count(),before)
+  await open.hover()
+  const after=await count()
+  assert.ok(after>before)
+  await page.mouse.move(...await open.evaluate(el=>{
+    const b=el.getBoundingClientRect()
+    return [b.x+b.width*.55,b.y+b.height*.5]
+  }))
+  assert.equal(await count(),after)
+  await page.getByRole('button',{name:'Sound on'}).click()
+  const muted=await count()
+  await open.hover()
+  assert.equal(await count(),muted)
 })

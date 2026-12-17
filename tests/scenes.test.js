@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
-import {browserTest} from '../fixtures.js'
+import {browserTest,skipIntro} from '../fixtures.js'
 
 const evidence=process.env.BURST_EVIDENCE
 const animated=(page,selector)=>page.locator(selector).evaluateAll(nodes=>nodes.length>0 && nodes.every(
@@ -18,6 +18,7 @@ for(const [device,width,height] of [['desktop',1366,768],['touch',390,844],['lan
       if(evidence) await page.screenshot({path:join(evidence,device+'-'+name+'.png')})
     }
     await page.goto(url)
+    await skipIntro(page)
     const modes=await animated(page,'.mode')
     await capture('menu')
     await page.emulateMedia({reducedMotion:'reduce'})
@@ -51,6 +52,7 @@ test('level win has its own animated reveal and reachable next stage',async t=>{
     version:1,passed:Array(15).fill(false),active:{id:1,moves:[[0,7,0],[1,6,0],[2,6,3]]}
   })))
   await page.goto(url)
+  await skipIntro(page)
   await page.getByRole('button',{name:'Levels',exact:true}).click()
   await page.getByRole('button',{name:'Resume'}).click()
   await page.locator('[data-slot="0"]').hover()

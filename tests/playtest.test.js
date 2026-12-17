@@ -86,6 +86,7 @@ test('UI layout follows the screen and isolates element overrides',async t=>{
   const tap=name=>page.getByRole('button',{name,exact:true}).tap()
   const targets=()=>picker.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value))
   assert.deepEqual(await targets(),['logo','endless','levels','menuSound','menuMusic'])
+  assert.equal(await slider('Y offset').inputValue(),'-21')
   await slider('Scale').press('Home')
   const logo=page.locator('.menu-logo')
   assert.equal(await logo.evaluate(el=>getComputedStyle(el).scale),'0.4')
@@ -119,5 +120,53 @@ test('UI layout follows the screen and isolates element overrides',async t=>{
   const map=page.locator('.islands')
   assert.equal(await map.evaluate(el=>getComputedStyle(el).translate),'0px 1px')
   await tap('Reset all')
-  assert.equal(await map.evaluate(el=>getComputedStyle(el).translate),'none')
+  assert.equal(await slider('Y offset').inputValue(),'0')
+  assert.equal(await map.evaluate(el=>getComputedStyle(el).opacity),'0.84')
+  assert.equal(await slider('Scale').inputValue(),'99')
+  await picker.selectOption('islands')
+  assert.equal(await slider('Scale').inputValue(),'90')
+  await picker.selectOption('mapLogo')
+  assert.equal(await slider('Scale').inputValue(),'99')
+})
+
+test('Motion and Particles previews render real bursts without consuming game state',async t=>{
+  const {page,url}=await browserTest(t,{viewport:{width:1366,height:768}})
+  await page.clock.install({time:new Date('2026-01-01T00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:01Z'))
+  await page.goto(url+'?debug')
+  await page.locator('#intro').click()
+  await page.locator('#intro').click()
+  const panel=page.locator('#playtest')
+  const group=panel.getByLabel('Parameter group')
+  const preview=name=>panel.getByRole('button',{name:'Preview '+name,exact:true})
+  await group.selectOption('Motion')
+  assert.match(await panel.locator('section').innerText(),/board|gameplay|game|play screen/i)
+  await panel.getByText('Hide').click()
+  await page.locator('.mode.endless').click()
+  await page.clock.runFor(1400)
+  await panel.getByText('Tune').click()
+  await page.evaluate(()=>{
+    window.saveWrites=0
+    const write=Storage.prototype.setItem
+    Storage.prototype.setItem=function(...args){window.saveWrites++;return write.apply(this,args)}
+  })
+  const state=()=>page.evaluate(()=>({
+    writes:window.saveWrites,saves:{...localStorage},score:document.querySelector('#score').textContent,
+    board:document.querySelector('#board').innerHTML,tray:document.querySelector('.tray').innerHTML
+  }))
+  const initial=await state()
+  for(const category of ['Motion','Particles']){
+    await group.selectOption(category)
+    for(const name of ['placement','clear','combo']){
+      assert.equal(await preview(name).count(),1)
+      await preview(name).click()
+      await page.clock.runFor(110)
+      assert.ok(await page.locator('#overlay canvas').count()>0)
+      if(name==='combo')assert.match(await page.locator('#overlay').textContent(),/COMBO/)
+    }
+    await panel.getByText('Hide').click()
+    assert.equal(await page.locator('#overlay canvas').count(),0)
+    assert.deepEqual(await state(),initial)
+    await panel.getByText('Tune').click()
+  }
 })

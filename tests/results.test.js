@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {browserTest} from '../fixtures.js'
+import {browserTest,skipIntro} from '../fixtures.js'
 
 const button=(page,name)=>page.getByRole('button',{name,exact:true})
 const saved=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('burst-grid.v1')))
@@ -24,6 +24,7 @@ async function launch(t,mode='Endless',over=true){
     Object.defineProperty(navigator,'share',{value:async()=>window.shares++})
   },over)
   await page.goto(url)
+  await skipIntro(page)
   await button(page,mode).click()
   return page
 }
@@ -62,7 +63,7 @@ test('desktop downloads a real PNG in one click even with Web Share available',a
   const page=await launch(t)
   assert.ok(await button(page,'Share Score').isVisible())
   assert.equal(await button(page,'Share high score').count(),0)
-  const [download]=await Promise.all([page.waitForEvent('download'),button(page,'Share Score').click()])
+  const [download]=await Promise.all([page.waitForEvent('download',{timeout:15000}),button(page,'Share Score').click()])
   assert.match(download.suggestedFilename(),/\.png$/i)
   const file=await readFile(await download.path())
   assert.deepEqual([...file.subarray(0,8)],[137,80,78,71,13,10,26,10])

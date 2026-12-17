@@ -1,6 +1,10 @@
+import {LEVELS} from '../src/levels.js'
+import {SHAPES} from '../src/catalog.js'
+import {startLevel,playLevel} from '../src/engine.js'
+import {solution} from './solutions.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {browserTest} from '../fixtures.js'
+import {browserTest,skipIntro} from '../fixtures.js'
 
 const endless='burst-grid.v1', levels='burst-grid.levels.v1'
 const button=(page,name)=>page.getByRole('button',{name,exact:true})
@@ -18,6 +22,7 @@ async function launch(t,run,init){
     if(!localStorage.getItem(key)) localStorage.setItem(key,JSON.stringify(run))
   },{key:endless,run})
   await page.goto(url)
+  await skipIntro(page)
   assert.ok(await button(page,'Endless').isVisible(),'browser entry launches menu')
   return page
 }
@@ -69,17 +74,18 @@ test('AC2/4/10/16/19/20 interrupted drags and reload retain only committed moves
   await drag(page,1,7,7)
   run.board.fill(0)
   run.board[63]=2
-  run.score=12
+  run.score=60
   run.tray[0]=run.tray[1]=null
   assert.deepEqual(await saved(page),run)
   await page.clock.runFor(900)
-  assert.equal(await page.locator('#score').innerText(),'12')
+  assert.equal(await page.locator('#score').innerText(),'60')
   await click(page,'Sound on')
   run.sound=false
   await page.reload()
+  await skipIntro(page)
   await click(page,'Endless')
   assert.ok(await button(page,'Sound off').isVisible())
-  assert.equal(await page.locator('#score').innerText(),'12')
+  assert.equal(await page.locator('#score').innerText(),'60')
   assert.deepEqual(await saved(page),run)
 })
 
@@ -104,6 +110,7 @@ test('AC13–15/19/20 map, replay validation, mode isolation, resume and unlock'
   await click(page,'Home')
   await page.evaluate(()=>{sessionStorage.reset='yes'})
   await page.reload()
+  await skipIntro(page)
   await click(page,'Levels')
   assert.ok(await button(page,'Level 2').isDisabled())
   await click(page,'Level 1')
@@ -119,6 +126,7 @@ test('AC13–15/19/20 map, replay validation, mode isolation, resume and unlock'
   assert.ok(await button(page,'Sound off').isVisible())
   assert.equal(await page.locator('#score').innerText(),'71')
   await page.reload()
+  await skipIntro(page)
   await click(page,'Levels')
   await click(page,'Resume')
   await drag(page,1,6.5,2.5)
@@ -176,7 +184,7 @@ test('AC12 phone PNG uses only the latest score, cancellation and fallback prese
   assert.ok(score && challenge && score[1]<challenge[1] && challenge[1]<height,text)
   assert.equal(downloads.length,0)
   assert.ok(!await button(page,'Save image').isVisible())
-  const download=page.waitForEvent('download').catch(()=>null)
+  const download=page.waitForEvent('download',{timeout:15000}).catch(()=>null)
   await click(page,'Share Score')
   assert.equal((await download)?.suggestedFilename(),'burst-grid.png','failed native share must download on the same tap')
   assert.equal(downloads.length,1)
@@ -196,7 +204,7 @@ test('AC12 unsupported native sharing downloads on the first phone tap',async t=
     board:Array.from({length:64},(_,i)=>(i+(i>>3))%2)}
   const page=await launch(t,run,()=>Object.defineProperty(navigator,'share',{value:undefined}))
   await click(page,'Endless')
-  const download=page.waitForEvent('download').catch(()=>null)
+  const download=page.waitForEvent('download',{timeout:15000}).catch(()=>null)
   await click(page,'Share Score')
   assert.equal((await download)?.suggestedFilename(),'burst-grid.png')
   assert.ok(await button(page,'Share Score').isEnabled())
@@ -218,4 +226,44 @@ test('AC10/18 unavailable browser services keep the run playable in memory',asyn
   await click(page,'Home')
   await click(page,'Endless')
   assert.equal(Number(await page.locator('#score').innerText()),score)
+})
+
+for(const id of [15,50])test('AC14/15 resume and finish campaign stage '+id,async t=>{
+  assert.equal(LEVELS.length,50)
+  let run=startLevel(id)
+  let last
+  for(const move of solution(LEVELS[id-1])){
+    const next=playLevel(run,...move)
+    assert.ok(next)
+    if(next.run.status==='won'){
+      last=move
+      break
+    }
+    run=next.run
+  }
+  assert.ok(last)
+  const passed=Array.from({length:id},(_,i)=>i<id-1)
+  const {page,url}=await browserTest(t,{serviceWorkers:'block',reducedMotion:'reduce'})
+  await page.addInitScript(data=>localStorage.setItem('burst-grid.levels.v1',JSON.stringify(data)),
+    {version:1,passed,active:{id,moves:run.moves}})
+  await page.goto(url)
+  await skipIntro(page)
+  await click(page,'Levels')
+  assert.equal(await page.locator('[data-stage]').count(),50)
+  assert.ok(await button(page,'Resume').isVisible())
+  await click(page,'Resume')
+  assert.equal(await page.locator('.level-title').textContent(),'Level '+id)
+  const [slot,row,col]=last
+  const cells=SHAPES[run.tray[slot].shape]
+  const center=axis=>Math.max(...cells.map(c=>c[axis]))/2
+  await drag(page,slot,row+center(0),col+center(1))
+  const progress=await saved(page,levels)
+  assert.equal(progress.active,null)
+  assert.deepEqual(progress.passed,Array.from({length:50},(_,i)=>i<id))
+  assert.equal(await page.locator('.shade h2').textContent(),id===50?'Campaign complete!':'Level passed!')
+  assert.equal(await button(page,'Next level').count(),id===50?0:1)
+  if(id===15){
+    await click(page,'Next level')
+    assert.equal(await page.locator('.level-title').textContent(),'Level 16')
+  }
 })

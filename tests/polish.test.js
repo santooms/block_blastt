@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {browserTest} from '../fixtures.js'
+import {browserTest,skipIntro} from '../fixtures.js'
 
 const puzzle=['10001001','11111011','01100011','11011011','00000000','11101111','11111110','10001110']
 const click=(page,name)=>page.getByRole('button',{name,exact:true}).click()
@@ -20,6 +20,7 @@ async function open(t,rows=puzzle,shapes=['tee3','box','tee']){
     tray:shapes.map((shape,i)=>shape?{shape,color:i+1}:null),
     score:0,best:0,streak:0,sound:true,over:false})
   await page.goto(url)
+  await skipIntro(page)
   return page
 }
 
@@ -71,7 +72,7 @@ test('only the right T fits and its clear reopens the blocked tray',async t=>{
   assert.equal(await save(),before)
   assert.equal(await page.locator('[data-slot="1"] .gem').count(),4)
   await drop(page,2,3.5,5)
-  assert.equal(await page.locator('#score').textContent(),'14')
+  assert.equal(await page.locator('#score').textContent(),'70')
   await page.clock.runFor(800)
   assert.ok(await normal())
   assert.equal(await page.locator('[role=dialog]').count(),0)

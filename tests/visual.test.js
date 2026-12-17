@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {browserTest} from '../fixtures.js'
+import {browserTest,skipIntro} from '../fixtures.js'
 
 const evidence=process.env.BURST_EVIDENCE
 const button=(page,name)=>page.getByRole('button',{name,exact:true})
@@ -30,6 +30,7 @@ for(const [score,best,name] of [[57,266,'download.png'],[1234567890123456,234567
       }
     },{version:1,score,best,board,tray:[null,{shape:'box',color:1},null],sound:true,over:true,streak:0})
     await page.goto(url)
+    await skipIntro(page)
     await button(page,'Endless').click()
     const [download]=await Promise.all([page.waitForEvent('download'),button(page,'Share Score').click()])
     const bytes=await readFile(await download.path())
@@ -98,6 +99,7 @@ for(const input of ['hover','keyboard','reduced']){
   test('island feedback on '+input+' respects locks and motion preferences',async t=>{
     const {page,url}=await desktop(t,input==='reduced'?'reduce':'no-preference')
     await page.goto(url)
+    await skipIntro(page)
     await button(page,'Levels').click()
     const locked=page.locator('.island:has([data-stage="2"])')
     const open=page.locator('.island:has([data-stage="1"])')
@@ -120,3 +122,35 @@ for(const input of ['hover','keyboard','reduced']){
     if(input==='hover' && evidence) await page.screenshot({path:join(evidence,'hover.png')})
   })
 }
+
+test('one stationary menu scene with independently highlighted destinations',async t=>{
+  const {page,url}=await desktop(t)
+  await page.goto(url)
+  await skipIntro(page)
+  const scene=page.locator('.menu-scene')
+  assert.equal(await scene.count(),1)
+  const frame=()=>scene.evaluate(node=>{
+    const css=getComputedStyle(node)
+    return [node.getBoundingClientRect().toJSON(),css.transform,css.backgroundPosition,css.backgroundSize]
+  })
+  const initial=await frame()
+  const widths=()=>page.locator('.mode-label').evaluateAll(labels=>{
+    for(const a of document.getAnimations())if(a instanceof CSSTransition)a.finish()
+    return labels.map(label=>label.getBoundingClientRect().width)
+  })
+  const idle=await widths()
+  for(const [index,mode] of ['endless','levels'].entries()){
+    const button=page.locator('.mode.'+mode)
+    const outline=button.locator('.mode-outline')
+    assert.equal(await outline.count(),1)
+    await button.hover()
+    await page.clock.runFor(500)
+    const active=await widths()
+    assert.deepEqual(await frame(),initial)
+    assert.ok(active[index]>idle[index]*1.05 && active[index]<idle[index]*1.16)
+    assert.ok(Math.abs(active[1-index]-idle[1-index])<1)
+    assert.ok(await outline.evaluate(el=>el.checkVisibility({opacityProperty:true,visibilityProperty:true})
+      && el.getAnimations({subtree:true}).some(a=>a.playState==='running')))
+    if(evidence)await page.screenshot({path:join(evidence,'menu-hover-'+mode+'.png')})
+  }
+})

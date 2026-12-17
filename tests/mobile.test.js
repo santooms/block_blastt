@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {browserTest} from '../fixtures.js'
+import {browserTest,skipIntro} from '../fixtures.js'
 
 const evidence=process.env.BURST_EVIDENCE
 const capture=async(page,name)=>{
@@ -31,12 +31,13 @@ test('AC7/16 portrait art keeps its ratio and 345 stays legible across phone siz
   for(const [width,height] of [[320,568],[360,646],[390,844],[430,932],[412,915],[768,1024],[844,390]]){
     await page.setViewportSize({width,height})
     await page.goto(url)
+    await skipIntro(page)
     if(width<height){
       // A full-art background stretched independently along both axes deforms
       // the circular speaker and blocks. Auto/cover/contain preserve proportions.
       const ratios=await page.evaluate(()=>{
         const values=[]
-        for(const el of document.querySelectorAll('.launch,.mode')){
+        for(const el of document.querySelectorAll('.launch,.mode,.menu-scene')){
           for(const pseudo of [null,'::before','::after']){
             const css=getComputedStyle(el,pseudo)
             if(!css.backgroundImage.includes('scenery.png'))continue
@@ -77,6 +78,7 @@ test('AC20 touch lights the pressed mode and fast taps leave visible arrival fee
   const issues=[]
   for(const mode of ['endless','levels']){
     await page.goto(url)
+    await skipIntro(page)
     const choice=page.locator('.mode.'+mode)
     const box=await choice.boundingBox()
     const feedback=()=>choice.evaluate(el=>[null,'::before','::after'].map(p=>{
@@ -91,6 +93,7 @@ test('AC20 touch lights the pressed mode and fast taps leave visible arrival fee
     await capture(page,'pressed-'+mode)
     await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
     await page.goto(url)
+    await skipIntro(page)
     await choice.tap()
     await page.clock.runFor(40)
     const arrival=await page.evaluate(()=>document.getAnimations().some(a=>{
@@ -117,6 +120,7 @@ test('AC12 native phone file uses latest score poster',async t=>{
     Object.defineProperty(navigator,'share',{value:async({files})=>{window.sharedFile=files[0]}})
   })
   await page.goto(url)
+  await skipIntro(page)
   await page.locator('.mode.endless').tap()
   await page.clock.runFor(2400)
   const action=page.getByRole('button',{name:'Share Score',exact:true})

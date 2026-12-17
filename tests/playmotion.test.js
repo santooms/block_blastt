@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
-import {browserTest} from '../fixtures.js'
+import {browserTest,skipIntro} from '../fixtures.js'
 
 const evidence=process.env.BURST_EVIDENCE
 const moving=(page,selector)=>page.locator(selector).evaluateAll(nodes=>nodes.some(el=>
@@ -12,6 +12,7 @@ async function start(t,options={}){
   await page.clock.install({time:new Date('2026-01-01T00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-01T00:01Z'))
   await page.goto(url)
+  await skipIntro(page)
   return page
 }
 
@@ -68,6 +69,7 @@ test('touch feedback commits during hit stop, cancels shake and respects motion 
   const touch=(type,x,y)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:x==null?[]:[{x,y}]})
   const play=async()=>{
     await page.reload()
+    await skipIntro(page)
     await page.locator('.mode.endless').tap()
     await page.clock.runFor(850)
   }
@@ -86,7 +88,7 @@ test('touch feedback commits during hit stop, cancels shake and respects motion 
   await page.clock.runFor(16)
   assert.ok(frozen===await pixels(),'first clear holds its effect for a beat')
   await drop(1,1)
-  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('burst-grid.v1')).score),32)
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('burst-grid.v1')).score),160)
   assert.equal(await page.locator('.burst-combo').textContent(),'COMBO ×2')
   await page.clock.runFor(190)
   if(evidence)await page.screenshot({path:join(evidence,'combo.png')})
@@ -104,5 +106,5 @@ test('touch feedback commits during hit stop, cancels shake and respects motion 
   await play()
   await drop(0,0)
   assert.deepEqual(await page.evaluate(()=>pulses),[])
-  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('burst-grid.v1')).score),11)
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('burst-grid.v1')).score),55)
 })

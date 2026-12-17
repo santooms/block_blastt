@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {browserTest} from '../fixtures.js'
+import {browserTest,skipIntro} from '../fixtures.js'
 
 test('AC20 portrait menu illustration reaches every edge without flat strips',async t=>{
   const {page,url}=await browserTest(t,{reducedMotion:'reduce',serviceWorkers:'block'})
   for(const [width,height] of [[360,646],[390,844],[768,1024]]){
     await page.setViewportSize({width,height})
     await page.goto(url)
+    await skipIntro(page)
     await page.locator('.mode.levels').waitFor()
     const edges=await page.evaluate(async png=>{
       const image=new Image()

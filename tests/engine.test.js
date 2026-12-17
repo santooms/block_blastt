@@ -1,3 +1,4 @@
+import {solution} from './solutions.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {SHAPES} from '../src/catalog.js'
@@ -17,7 +18,7 @@ function random(seed){
 
 test('opening, reset, replacement sampling and deterministic streams',()=>{
   const rng=random(32), again=random(32)
-  const advanced={...boardState('dot'),score:249,best:249}
+  const advanced={...boardState('dot'),score:1245,best:1245}
   const counts = new Map(Object.keys(SHAPES).filter(k=>k!=="dot"&&!k.startsWith("diagonal")).map(k=>[k,0]))
   const orientations=new Set()
   for(let i=0;i<4000;i++){
@@ -46,23 +47,23 @@ test('opening, reset, replacement sampling and deterministic streams',()=>{
   assert.equal(new Set(place(advanced,0,0,0,()=>0).state.tray.map(p=>p.shape)).size,1)
 })
 
-test('the opening clears one line and gap assistance transitions at 120 and 250',()=>{
+test('the opening clears one line and gap assistance transitions at 600 and 1,250',()=>{
   for(const draw of [0,.99]){
     const rng=()=>draw
     let state=fresh(rng)
     for(const [slot,pos] of [0,3,5].entries())
       state=place(state,slot,draw?pos:0,draw?0:pos,rng).state
     assert.deepEqual(state.board,empty())
-    assert.equal(state.score,18)
+    assert.equal(state.score,90)
     assert.ok(state.tray.every(p=>p.shape!=='dot'))
   }
   const simple=/^(pair1?|bar1?|four1?|box|corner[123]?)$/
-  for(const score of [119,120,249,250]){
+  for(const score of [599,600,1249,1250]){
     const rng=random(125)
-    const source={...boardState('dot'),score:score-1,best:score-1}
+    const source={...boardState('dot'),score:score-5,best:score-5}
     const deals=Array.from({length:100},()=>place(source,0,0,0,rng).state.tray)
     assert.ok(deals.flat().every(p=>p.shape!=='dot'&&!p.shape.startsWith('diagonal')))
-    assert.equal(deals.flat().every(p=>simple.test(p.shape)),score<120)
+    assert.equal(deals.flat().every(p=>simple.test(p.shape)),score<600)
   }
 })
 
@@ -94,7 +95,7 @@ test('crossing lines preview, unique colored burst, immediate best and reset',()
   s.board[62]=4
   const first=place(s,0,7,2,noDraw)
   assert.ok(first)
-  assert.equal(first.event.points,11)
+  assert.equal(first.event.points,55)
   const before=first.state
   const snapshot=structuredClone(before)
   for(const move of [[0,0,0],[1,3,1],[1,0,6],[1,-1,0],[4,0,0],[1,1.5,0]]){
@@ -107,12 +108,12 @@ test('crossing lines preview, unique colored burst, immediate best and reset',()
   assert.deepEqual(before,snapshot)
   const cleared=snapshot.board.flatMap((color,index)=>index%8===3||Math.floor(index/8)===3?[{index,color:color||3}]:[])
   assert.deepEqual({...event,cleared:[...event.cleared].sort((a,b)=>a.index-b.index)},
-    {...footprint,cleared,points:83,streak:2})
-  assert.deepEqual(state,{...boardState(null,null,'dot'),board:empty().fill(4,62,63),score:94,best:94,streak:2})
+    {...footprint,cleared,points:415,streak:2})
+  assert.deepEqual(state,{...boardState(null,null,'dot'),board:empty().fill(4,62,63),score:470,best:470,streak:2})
   const latest=place(state,2,0,0,random(18))
   assert.equal(latest.state.streak,0)
-  assert.equal(latest.event.points,1)
-  assert.equal(latest.state.score,95)
+  assert.equal(latest.event.points,5)
+  assert.equal(latest.state.score,475)
   assert.ok(latest.state.tray.every(Boolean))
   assert.deepEqual(latest,place(state,2,0,0,random(18)))
 })
@@ -135,7 +136,7 @@ test('last legal position, exhausted partial tray and frozen results',()=>{
 
 test('blocked new batches rescue one slot, with all three slots reachable',()=>{
   const s=boardState(null,null,'dot')
-  s.score=s.best=249
+  s.score=s.best=1245
   // One isolated hole per row and column remains after placing the dot.
   const holes=[2,5,0,3,6,1,4,7]
   s.board=empty().map((_,i)=>i%8===holes[i>>3]?0:1)
@@ -200,42 +201,6 @@ test('fixed trays wrap and never reroll even on a blocked refill',()=>{
   assert.equal(next.status,'lost')
 })
 
-// Coordinates for the successive strips in the campaign. Leave partial
-// strips above the reusable bottom three rows.
-function solution(level){
-  const pieces=level.trays.flat()
-  const openings=[
-    [[6,0],[6,2],[7,4]],
-    [[6,0],[6,4],[7,6]],
-    [[6,0],[6,3],[6,6]],
-    [[5,1],[6,2],[6,6]],
-    [[6,0],[6,3],[7,6]]
-  ]
-  const opening=level!==originalLevels[level.id-1] && openings[level.id-1]
-  const moves=opening?opening.map(([r,c],slot)=>[slot,r,c]):[[0,7,level.board.slice(56).indexOf(0)]]
-  let spare=level.id===9?4:0, lines=opening?2:1
-  while(lines<level.target){
-    const shape=pieces[moves.length].shape
-    let coords
-    switch(shape){
-      case 'rect': coords=[[6,0],[6,3],[6,6]]; break
-      case 'big': coords=[[5,0],[5,3],[5,6],[7,6]]; lines++; break
-      case 'four': coords=[[6,0],[7,0],[6,4],[6,6]]; break
-      case 'five': coords=[[spare,0],[spare,5],[spare,0],[spare,3],[spare,5]]; spare--; break
-      case 'corner': coords=[[6,0],[6,1],[6,3],[6,6]]; break
-      case 'hook1': coords=[[6,0],[6,1],[6,4],[6,6]]; break
-      case 'tee':
-        coords=[[2,0],[2,2],[2,4],[4,0],[2,6]]
-
-        lines--
-        break
-      default: assert.fail('missing solution strip '+shape)
-    }
-    for(const [r,c] of coords) moves.push([moves.length%3,r,c])
-    lines+=2
-  }
-  return moves
-}
 test('unmarked early saves retain the original layout and tray sequence',()=>{
   for(const level of originalLevels.slice(0,5)){
     let run=startLevel(level.id,true)
@@ -250,12 +215,13 @@ test('unmarked early saves retain the original layout and tray sequence',()=>{
     assert.equal(run.status,'won')
   }
 })
-for(let id=1;id<=15;id++) test('verified solution and replay for stage '+id,()=>{
+for(let id=1;id<=50;id++) test('verified solution and replay for stage '+id,()=>{
   const level=LEVELS[id-1]
   const initial=startLevel(id)
   assert.ok(initial)
   assert.deepEqual(initial.board,level.board)
   assert.equal(initial.target,level.target)
+  assert.equal(initial.target,id+1)
   assert.equal(initial.id,id)
   assert.equal(initial.lines,0)
   assert.deepEqual(initial.moves,[])
@@ -279,4 +245,97 @@ for(let id=1;id<=15;id++) test('verified solution and replay for stage '+id,()=>
   assert.equal(run.status,'won')
   assert.deepEqual(startLevel(id),initial)
   assert.deepEqual(history.reduce((s,m)=>playLevel(s,...m).run,startLevel(id)),run)
+})
+
+test('a refill guarantees a highest-ranked legal ordinary shape even alongside a diagonal',()=>{
+  const state=boardState('dot')
+  state.score=state.best=1500
+  // Two nearly filled rows have a shared 2x2 opening. The third has
+  // just one hole so a diagonal can qualify without beating a box.
+  state.board.fill(3,48,54)
+  state.board.fill(3,56,62)
+  state.board.fill(1,16,23)
+  state.board[46]=1 // exclude the three-row rectangle
+  const rng=random(42)
+  let diagonal=false
+  for(let i=0;i<100;i++){
+    const {board,tray}=place(state,0,0,0,rng).state
+    const slot=tray.findIndex(p=>p.shape==='box')
+    assert.ok(slot>=0)
+    assert.deepEqual(preview({board,tray},slot,6,6).rows,[6,7])
+    const count=tray.filter(p=>p.shape.startsWith('diagonal')).length
+    assert.ok(count<=1)
+    if(count)diagonal=true
+  }
+  assert.ok(diagonal)
+})
+
+test('clear ranking rewards near-finished lines first, then points, and uses random ties',()=>{
+  const s=boardState('dot')
+  // A line needing two cells beats a high-value five-cell horizontal gap.
+  s.score=s.best=1300
+  s.board.fill(3,0,6)
+  s.board.fill(3,56,59)
+  s.board[22]=1 // leave tied four-cell candidates
+  const winners=new Set()
+  let rank=-1
+  for(const shape of Object.keys(SHAPES)){
+    if(shape==='dot'||shape.startsWith('diagonal'))continue
+    for(let i=0;i<64;i++){
+      const p=preview({...s,board:s.board.with(27,3),tray:[piece(shape)]},0,i>>3,i%8)
+      if(!p?.rows.length)continue
+      const value=Number(p.rows.includes(0))*10+p.cells.length
+      if(value>rank){winners.clear();rank=value}
+      if(value===rank)winners.add(shape)
+    }
+  }
+  assert.ok(winners.size>1)
+  const rng=random(37),seen=new Set(),slots=new Set()
+  for(let i=0;i<120;i++){
+    const {tray}=place(s,0,3,3,rng).state
+    const chosen=tray.filter(p=>winners.has(p.shape))
+    assert.ok(chosen.length)
+    if(chosen.length===1){
+      seen.add(chosen[0].shape)
+      slots.add(tray.indexOf(chosen[0]))
+    }
+  }
+  assert.ok(seen.size>1)
+  assert.equal(slots.size,3)
+})
+
+test('an early refill can prepare a line with one hole when a clear is impossible',()=>{
+  const s=boardState('dot')
+  s.board.fill(1,0,3)
+  const rng=random(18)
+  for(let i=0;i<30;i++)assert.ok(place(s,0,7,7,rng).state.tray.some(p=>p.shape==='four'))
+})
+
+test('fit assistance changes at the committed 1250 boundary',()=>{
+  const s=boardState('dot')
+  s.board=checker()
+  s.board[61]=1
+  s.board[62]=0
+  const rng=random(33)
+  for(const score of [1249,1250]){
+    s.score=s.best=score-5
+    let blocked=false
+    for(let i=0;i<60;i++){
+      const {state}=place(s,0,0,0,rng)
+      assert.equal(state.score,score)
+      assert.ok(hasMove(state.board,state.tray))
+      if(state.tray.some(p=>!hasMove(state.board,[p])))blocked=true
+    }
+    assert.equal(blocked,score===1250)
+  }
+})
+
+test('50 distinct challenges with no new single cells',()=>{
+  assert.equal(LEVELS.length,50)
+  assert.equal(new Set(LEVELS.map(l=>JSON.stringify([l.board,l.trays]))).size,50)
+  for(const level of LEVELS){
+    assert.equal(level.board.length,64)
+    assert.ok(level.trays.every(t=>t.length===3&&t.every(p=>p.shape!=='dot'&&SHAPES[p.shape])))
+  }
+  assert.equal(startLevel(51),null)
 })

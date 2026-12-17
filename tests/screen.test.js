@@ -30,6 +30,7 @@ for(const density of [1,3]) test('AC7/16/20 menu and Endless controls fit safe v
     await page.setViewportSize({width,height})
     await page.goto(url)
     await page.evaluate(async()=>{
+      document.querySelector('#intro')?.remove()
       const {mount}=await import('./src/main.js')
       window.stopGame=mount(document.querySelector('#app'),{
         storage:{getItem:()=>null,setItem(){}},
