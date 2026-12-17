@@ -20,9 +20,25 @@
   text-shadow: 0 .11em 0 #220764, 0 .03em .36em #ff9217;
 }
 .burst-combo {
-  font-size: clamp(20px, 9.5cqw, 58px);
-  color: #ffdf38;
-  font-style: italic;
-  rotate: -6deg;
-  text-shadow: 0 .13em 0 #a33727, 0 .2em 0 #270b56, 0 0 .48em #ec45eb;
+  font: 1000 11cqw/1 "Arial Black", system-ui, sans-serif;
+  letter-spacing: -.055em;
+  word-spacing: -.08em;
+  transform: rotate(-5deg) skewX(-15deg) translate(-50%, -50%);
+  padding: .08em .16em;
+  color: #07115a;
+  -webkit-text-stroke: .2em #020836;
+  text-shadow: 0 .04em #153cfd, 0 .09em #09258f, 0 .13em #010735, 0 .18em .1em #04001b;
+  filter: drop-shadow(0 -.012em .009em #6f98ff) drop-shadow(0 0 .16em #ff9b347a);
+}
+.burst-combo::after {
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  content: attr(data-face);
+  background: linear-gradient(#fff 16%,#fff793 26%,#ffe700 44%,#ffbd00 58%,#fff834 76%,#fff 83%);
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: .008em #fff899;
+  text-shadow: none;
+  filter: drop-shadow(0 .021em #ff7310);
 }

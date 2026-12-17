@@ -50,11 +50,14 @@ export function createEffects(overlay,audio){
       el.style.left=x+'px'
       el.style.top=y+'px'
       el.textContent=text
+      el.dataset.face=text
       layer.append(el)
       return el
     }
     const award=(!levels || lines) && label('+'+(levels?lines:points),unit*.82,'burst-award')
-    const combo=streak>1 && label('COMBO ×'+streak,size*.44,'burst-combo')
+    const comboY=rows.length ? (rows[0]<3?rows[0]+1.72:rows[0]-.68)*unit : size*.44
+    const combo=streak>1 && label('COMBO ×'+streak,comboY,'burst-combo')
+    if(combo && combo.offsetWidth>size*.85) combo.style.fontSize=(size*.11*size*.85/combo.offsetWidth)+'px'
     if(!calm){
       if(lines>1) animate(board,[{translate:'0 0'},{translate:'2px 3px'},{translate:'-2px -2px'},{translate:'0 0'}],175,105)
       if(award){
@@ -108,33 +111,156 @@ export function createEffects(overlay,audio){
       ctx.fill()
       ctx.restore()
     }
+    // Build a single reusable strip in cell coordinates for both axes.
+    function goldStrip(){
+      const strip=doc.createElement('canvas')
+      const scale=Math.ceil(unit*ratio)
+      strip.width=scale*10
+      strip.height=scale*4
+      const g=strip.getContext('2d')
+      g.scale(scale,scale)
+      g.translate(1,2)
+      const gradient=g.createLinearGradient(0,-.46,0,.46)
+      gradient.addColorStop(0,'#fffecf')
+      gradient.addColorStop(.15,'#ffed27')
+      gradient.addColorStop(.58,'#ffb000')
+      gradient.addColorStop(1,'#ff7700')
+      const halo=g.createLinearGradient(0,-1,0,1)
+      for(const [p,color] of [[0,'#ff760000'],[.5,'#ff8000'],[1,'#ff760000']]) halo.addColorStop(p,color)
+      g.fillStyle=halo
+      g.fillRect(0,-1,8,2)
+      for(let i=0;i<8;i++){
+        g.fillStyle=gradient
+        g.beginPath()
+        g.roundRect(i+.032,-.46,.936,.92,.11)
+        g.fill()
+        g.strokeStyle='#fff77d'
+        g.lineWidth=.024
+        g.stroke()
+        g.beginPath()
+        g.roundRect(i+.097,-.393,.806,.775,.07)
+        g.strokeStyle='#fffda7'
+        g.lineWidth=.016
+        g.stroke()
+        g.fillStyle='#fff'
+        g.beginPath()
+        g.ellipse(i+.165,-.37,.087,.034,-.45,0,Math.PI*2)
+        g.fill()
+      }
+      g.globalCompositeOperation='lighter'
+      function flare(x,r,spokes){
+        const light=g.createRadialGradient(x,0,0,x,0,r)
+        light.addColorStop(0,'#ffffff')
+        light.addColorStop(.27,'#ffcd38ae')
+        light.addColorStop(1,'#ff660000')
+        g.fillStyle=light
+        g.fillRect(x-r,-r,2*r,2*r)
+        for(let i=0;i<spokes;i++){
+          g.save()
+          g.translate(x,0)
+          g.rotate(i*Math.PI*2/spokes + Math.sin(i)*.14)
+          g.fillStyle=i%3?'#fff6b6ce':'#ffffff'
+          g.beginPath()
+          g.moveTo(0,-.045)
+          g.lineTo(r*(.7+.59*(i%4)/3),0)
+          g.lineTo(0,.045)
+          g.fill()
+          g.restore()
+        }
+      }
+      for(let i=1;i<=7;i++) flare(i,i===4?1.06:.64,i===4?18:7)
+      for(const [w,color] of [[.28,'#ffb40f48'],[.134,'#ffff3890'],[.05,'#fff']]){
+        g.fillStyle=color
+        g.fillRect(0,-w/2,8,w)
+      }
+      return strip
+    }
+    const strip=lines && !calm && goldStrip()
     function sweep(index,vertical,t){
-      if(t<=0 || t>=1) return
+      if(t<0 || t>=1) return
       ctx.save()
       if(vertical) ctx.transform(0,1,1,0,0,0)
-      const y=(index+.5)*unit
-      ctx.globalAlpha=pulse(t)
-      const end=size*clamp(t*2)
-      for(const [w,color] of [[.62,'#308fff66'],[.23,'#77faff'],[.072,'white']]){
-        ctx.fillStyle=color
-        ctx.fillRect(0,y-unit*w/2,end,unit*w)
+      ctx.translate(0,(index+.5)*unit)
+      ctx.scale(unit,unit)
+      const fade=clamp((1-t)*3)
+      // Stagger the traveling cores but keep the full tile silhouettes visible on impact.
+      ctx.globalAlpha=fade*(.36+.64*clamp(t*5))
+      ctx.globalCompositeOperation='source-over'
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(-1,-2,10*clamp(.08+t*3.8),4)
+      ctx.clip()
+      ctx.drawImage(strip,-1,-2,10,4)
+      ctx.restore()
+      ctx.globalCompositeOperation='lighter'
+      ctx.globalAlpha=fade*pulse(t**.72)
+      for(const side of [-1,1]){
+        ctx.save()
+        ctx.translate(4,0)
+        ctx.scale(side,1)
+        // Curved edge streaks and two swarms of tapered rays.
+        ctx.strokeStyle='#ffdc65'
+        ctx.lineWidth=.017
+        ctx.beginPath()
+        ctx.arc(2.25,-.35,1.05,3.45+t,5.9+t)
+        ctx.stroke()
+        for(let i=0;i<15;i++){
+          const x=1.05+i%5*.62+t*.45
+          const y=(i%2?1:-1)*(.2+(i*7%9)*.13)*(.5+t)
+          ctx.fillStyle=i%3?'#ffbe32':'#fff'
+          ctx.beginPath()
+          ctx.moveTo(x-.65,y*.42)
+          ctx.lineTo(x,y-.025)
+          ctx.lineTo(x+.22,y*1.22)
+          ctx.lineTo(x,y+.025)
+          ctx.fill()
+        }
+        ctx.restore()
+      }
+      ctx.restore()
+    }
+
+    function crystal(x,y,r,angle){
+      ctx.save()
+      ctx.translate(x,y)
+      ctx.rotate(angle)
+      ctx.scale(r,r)
+      ctx.globalCompositeOperation='source-over'
+      const facets=[[1,0],[-.48,.44],[-1,-.04],[-.64,-.39]]
+      const faces=['#ff9e00','#ffda0b','#fff381','#ffd400']
+      for(const [i,point] of facets.entries()){
+        ctx.beginPath()
+        ctx.moveTo(-.36,0)
+        ctx.lineTo(...point)
+        ctx.lineTo(...facets[(i+1)%4])
+        ctx.closePath()
+        ctx.fillStyle=faces[i]
+        ctx.fill()
+        ctx.strokeStyle='#fffcc6'
+        ctx.lineWidth=.032
+        ctx.stroke()
       }
       ctx.restore()
     }
     function blast(ms){
-      rows.forEach((r,i)=>sweep(r,false,(ms-i*36)/214))
-      cols.forEach((c,i)=>sweep(c,true,(ms-(rows.length+i)*36)/214))
-      const t=clamp((ms-90)/385)
+      rows.forEach((r,i)=>sweep(r,false,(ms-i*36)/406))
+      cols.forEach((c,i)=>sweep(c,true,(ms-(rows.length+i)*36)/406))
+      const t=clamp((ms-81)/490)
       if(t<=0 || t>=1) return
       for(const [i,{index,color}] of cleared.entries()){
         const [x,y]=center(index)
-        ctx.globalAlpha=(1-t)**2
+        ctx.globalAlpha=(1-t)**2*.66
         ring(x,y,(.18+t*.78)*unit,COLORS[color],unit*.07)
-        const count=Math.min(streak>=3?7:4,Math.floor(104/cleared.length))
+        const count=Math.min(streak>=3?9:6,Math.floor(116/cleared.length))
         ctx.globalAlpha=pulse(t**.65)
         for(let j=0;j<count;j++){
           const a=i*2.4+j*6.283/count
-          const d=unit*(1-(1-t)**3)*(.65+(i+j*7)%11*.12)
+          const d=unit*(1-(1-t)**3)*(.95+(i+j*7)%11*.162)
+          if(j%3!==2){
+            const radius=unit*(j===0?.37:j%3?.142:.074)*(1-.58*t)
+            crystal(x+Math.cos(a)*d,y+Math.sin(a)*d+t*t*unit,radius,a+.44*t)
+            continue
+          }
           shard(x+Math.cos(a)*d,y+Math.sin(a)*d+t*t*unit,unit*(.075+j%3*.045),a+5*t,
             j===0?'white':COLORS[color])
         }
@@ -161,6 +287,7 @@ export function createEffects(overlay,audio){
           const y=sy+(ty-sy)*p-pulse(p)*unit*.55
           ctx.globalAlpha=(1-i/21)*Math.min(1,.54+.1*streak)
           ring(x,y,unit*.07,neon,unit*.12)
+          if(i%4===0) crystal(x+unit*.23*Math.sin(i),y+unit*.14*Math.cos(i),unit*.14,p*4)
           shard(x+Math.sin(i*5)*i,y+Math.cos(i*3)*i,unit*.15,p*7,'white')
         }
       }
