@@ -113,7 +113,8 @@ export function createEffects(overlay,audio){
       return el
     }
     const award=(!levels || lines) && label('+'+(levels?lines:points),unit*.82,'burst-award')
-    const comboY=rows.length ? (rows[0]<3?rows[0]+2.08:rows[0]-.68)*unit : size*.44
+    const comboY=unit*4.5
+    const praise=streak>1 && label(streak===2?'Good!':streak<5?'Great!':'Amazing!',unit*3,'burst-praise')
     const combo=streak>1 && label('COMBO ×'+streak,comboY,'burst-combo')
     if(combo && combo.offsetWidth>size*.85) combo.style.fontSize=(size*.11*size*.85/combo.offsetWidth)+'px'
     if(!calm){
@@ -141,6 +142,10 @@ export function createEffects(overlay,audio){
         animate(award,[{scale:'.7',opacity:0},{scale:'1.13',opacity:1,offset:.17},
           {scale:'1',opacity:1,offset:.72},{translate:'0 -10px',opacity:0}],lines?465:430,lines?300:0)
       }
+      if(praise) animate(praise,[{scale:'.25',opacity:0,rotate:'-13deg'},
+        {scale:'1.21',opacity:1,rotate:'4deg',offset:.19},
+        {scale:'.96',offset:.33},{scale:'1',opacity:1,rotate:'0deg',offset:.74},
+        {translate:'0 -12px',opacity:0}],560,90)
       if(combo) animate(combo,[{scale:'.4',opacity:0},{scale:'1.12',opacity:1,offset:.22},
         {scale:'1',opacity:1,offset:.78},{scale:'1.04',opacity:0}],535,150)
     }
@@ -325,6 +330,60 @@ export function createEffects(overlay,audio){
       const [a,b]=center(cell.index)
       return [x+a/cleared.length,y+b/cleared.length]
     },[0,0])
+    // Launch from exposed edges only, keeping the center of a large piece legible.
+    const droplets=[]
+    if(!calm){
+      const perCell=Math.max(7,Math.ceil(24/cells.length))
+      for(const i of cells){
+        const [x,y]=center(i)
+        for(let j=0;j<perCell;j++){
+          const angle=(j/perCell+i*.382)*2*Math.PI
+          const dx=Math.cos(angle), dy=Math.sin(angle)
+          const neighbor=Math.abs(dx)>Math.abs(dy)?Math.sign(dx):8*Math.sign(dy)
+          if(cells.includes(i+neighbor) && (Math.abs(neighbor)===8 || i>>3===(i+neighbor)>>3)) continue
+          const seed=i*13+j*7
+          const speed=1.9+(seed%11)*.2
+          droplets.push({x:x+dx*unit*.39,y:y+dy*unit*.39,
+            vx:dx*speed,vy:dy*speed*.74-1.35,r:unit*(.052+.013*(seed%6)),
+            duration:280+seed%9*20,trail:j%3===0})
+        }
+      }
+    }
+    function splash(ms){
+      ctx.save()
+      ctx.globalCompositeOperation='source-over'
+      const tint=COLORS[event.color]??COLORS[1]
+      for(const p of droplets){
+        const t=ms/p.duration
+        if(t>=1) continue
+        const x=p.x+unit*p.vx*t
+        const y=p.y+unit*t*(p.vy+3.3*t)
+        const r=p.r*(1-t*t)
+        ctx.globalAlpha=clamp((1-t)*2.4)
+        if(p.trail){
+          const tail=Math.min(t,.17*(1-t))
+          ctx.beginPath()
+          ctx.moveTo(x-unit*p.vx*tail,y-unit*tail*(p.vy+6.6*t))
+          ctx.lineTo(x,y)
+          ctx.lineWidth=r*1.4
+          ctx.strokeStyle=tint
+          ctx.stroke()
+          ctx.lineWidth=r*.52
+          ctx.strokeStyle='white'
+          ctx.stroke()
+        }else{
+          ctx.fillStyle=tint
+          ctx.beginPath()
+          ctx.arc(x,y,r,0,2*Math.PI)
+          ctx.fill()
+          ctx.fillStyle='#ffffffdc'
+          ctx.beginPath()
+          ctx.arc(x-r*.27,y-r*.3,r*.36,0,2*Math.PI)
+          ctx.fill()
+        }
+      }
+      ctx.restore()
+    }
     function blast(ms){
       rows.forEach((r,i)=>sweep(r,false,(ms-i*36)/406))
       cols.forEach((c,i)=>sweep(c,true,(ms-(rows.length+i)*36)/406))
@@ -416,9 +475,7 @@ export function createEffects(overlay,audio){
         comet(ms)
         if(streak>=5) crown(time)
       }
-      if(!lines && pop===1){
-        canvas.remove()
-      }
+      if(!calm && time<460) splash(time)
       frame=requestAnimationFrame(draw)
     }
     draw()
