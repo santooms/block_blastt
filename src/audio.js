@@ -61,6 +61,9 @@ export function createAudio(){
 
   return {
     play,
+    menu(active){},
+    click(){},
+    fail(delaySeconds){},
     setSound(value){ enabled=value; if(!enabled) stop() },
     dispose(){
       disposed=true
