@@ -203,6 +203,11 @@ export function createAudio(){
       const hit=now+.09
       const note=bells[Math.min(5,streak-1)]
       if(lines>1 || streak>=2) blast(hit,lines,streak)
+      else {
+        // Short, bright ceramic crack on the very first line.
+        tone(1540,hit+.009,.078,.16,380,'triangle')
+        tone(730,hit+.039,.095,.12,195,'triangle')
+      }
       tone(164,hit,.34,.25,49)
       tone(note,hit,.53,.125)
       tone(note*2.01,hit,.205,.034)

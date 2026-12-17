@@ -104,7 +104,7 @@ box-shadow:0 0 0 4px #010326,0 0 0 6px #10327f,0 -1px 0 8px #0037c6,0 -2px 0 8px
 [data-slot]{width:33.33%;height:15cqh;display:grid;place-items:center;cursor:grab}
 [data-slot] .piece{--unit:min(calc(var(--size)*.31/var(--w)),calc(14cqh/var(--h)),calc(var(--size)*.09));filter:drop-shadow(0 7px 5px #000225)}
 .holding{opacity:.2}
-.ghost{position:fixed;opacity:.8;z-index:4;filter:drop-shadow(0 6px 8px #03094666)}
+.ghost{position:fixed;left:0;top:0;opacity:.8;z-index:4;filter:drop-shadow(0 6px 8px #03094666)}
 @container(min-aspect-ratio:1/1) and (max-height:550px){
  .play{--size:min(92cqh,53cqw);width:auto;grid-template-columns:var(--size) min(38cqw,96cqh);grid-template-rows:25cqh 60cqh;gap:4cqh 5cqw}
  .well{grid-area:1/1/3/2}

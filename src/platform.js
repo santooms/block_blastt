@@ -50,6 +50,12 @@ async function registerOffline(){
   }
 }
 
+function haptic(kind){
+  const duration={placement:8,clear:18,combo:28}[kind]
+  if(!duration || document.hidden) return
+  try { navigator.vibrate?.(duration) } catch {}
+}
+
 export function createPlatform(){
-  return {storage,createAudio,sharePng,savePng,haptic(){},onVisibility,registerOffline}
+  return {storage,createAudio,sharePng,savePng,haptic,onVisibility,registerOffline}
 }

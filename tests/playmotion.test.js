@@ -53,3 +53,56 @@ test('snapped line preview and progress have independent motion without committi
   assert.equal(await page.locator('#line-progress').textContent(),'0 / 2')
   assert.deepEqual({meter,sweep},{meter:true,sweep:true})
 })
+
+test('touch feedback commits during hit stop, cancels shake and respects motion and sound',async t=>{
+  const page=await start(t,{viewport:{width:360,height:646},hasTouch:true,isMobile:true,deviceScaleFactor:3})
+  await page.addInitScript(()=>{
+    window.pulses=[]
+    navigator.vibrate=ms=>pulses.push(ms)
+    localStorage.setItem('burst-grid.v1',JSON.stringify({
+      version:1,board:Array.from({length:64},(_,i)=>i<16 && i%8<7?2:0),
+      score:0,best:0,streak:0,sound:true,over:false,tray:[1,2,3].map(color=>({color,shape:'dot'}))
+    }))
+  })
+  const session=await page.context().newCDPSession(page)
+  const touch=(type,x,y)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:x==null?[]:[{x,y}]})
+  const play=async()=>{
+    await page.reload()
+    await page.locator('.mode.endless').tap()
+    await page.clock.runFor(850)
+  }
+  async function drop(slot,row){
+    const s=await page.locator('[data-slot="'+slot+'"]').boundingBox()
+    await touch('touchStart',s.x+s.width/2,s.y+s.height/2)
+    const b=await page.locator('#board').boundingBox()
+    await touch('touchMove',b.x+b.width*7.5/8,b.y+(row+1)*b.width/8+22)
+    await touch('touchEnd')
+  }
+  await play()
+  await drop(0,0)
+  await page.clock.runFor(96)
+  const pixels=()=>page.locator('.burst-layer canvas').evaluate(c=>c.toDataURL())
+  const frozen=await pixels()
+  await page.clock.runFor(16)
+  assert.ok(frozen===await pixels(),'first clear holds its effect for a beat')
+  await drop(1,1)
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('burst-grid.v1')).score),32)
+  assert.equal(await page.locator('.burst-combo').textContent(),'COMBO ×2')
+  await page.clock.runFor(190)
+  if(evidence)await page.screenshot({path:join(evidence,'combo.png')})
+  await drop(2,3)
+  assert.deepEqual(await page.evaluate(()=>pulses),[18,28,8])
+  assert.equal(await page.locator('.well').evaluate(el=>el.getAnimations().some(a=>a.id==='clear-kick')),false)
+  assert.ok(await page.locator('#board .gem').evaluateAll(tiles=>tiles.some(el=>el.getAnimations().some(a=>a.effect.getTiming().duration===155))))
+  await page.clock.runFor(500)
+  assert.equal(await page.locator('.burst-layer > *').count(),0)
+  await play()
+  await page.getByRole('button',{name:'Sound on'}).tap()
+  await drop(0,0)
+  assert.deepEqual(await page.evaluate(()=>pulses),[])
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await play()
+  await drop(0,0)
+  assert.deepEqual(await page.evaluate(()=>pulses),[])
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('burst-grid.v1')).score),11)
+})

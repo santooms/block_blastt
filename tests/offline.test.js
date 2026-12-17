@@ -103,7 +103,7 @@ test('native share passes the PNG once and distinguishes cancellation from failu
   assert.deepEqual(result.calls,Array(3).fill([1,true,'image/png',true]))
 })
 
-test('denied storage, missing sharing and worker support degrade safely and haptics stay silent',async t=>{
+test('denied storage, missing sharing and worker support degrade safely and vibration errors are harmless',async t=>{
   const {page,url}=await browserTest(t)
   await page.goto(url+'harness.html')
   const status=await page.evaluate(async ()=>{

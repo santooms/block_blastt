@@ -10,7 +10,7 @@ export function createEffects(overlay,audio){
   const target=doc.querySelector('#score,#line-progress')
   const levels=target.id==='line-progress'
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-  let frame,disposed=false
+  let frame,stripCache,disposed=false
   const animations=[]
   const layer=doc.createElement('div')
   layer.className='burst-layer'
@@ -43,6 +43,9 @@ export function createEffects(overlay,audio){
     const calm=reduced.matches
     const lifetime=calm?445:lines?780:460
     const impact=lines?530:50
+    const power=Math.min(6,streak)+Math.min(2,lines-1)
+    // Hold only the painted burst. Input, saves and score stay live.
+    const hold=lines && !calm ? Math.min(56,32+4*(power-1)) : 0
 
     function label(text,y,kind,x=size/2){
       const el=doc.createElement('b')
@@ -55,27 +58,36 @@ export function createEffects(overlay,audio){
       return el
     }
     const award=(!levels || lines) && label('+'+(levels?lines:points),unit*.82,'burst-award')
-    const comboY=rows.length ? (rows[0]<3?rows[0]+1.72:rows[0]-.68)*unit : size*.44
+    const comboY=rows.length ? (rows[0]<3?rows[0]+2.08:rows[0]-.68)*unit : size*.44
     const combo=streak>1 && label('COMBO ×'+streak,comboY,'burst-combo')
     if(combo && combo.offsetWidth>size*.85) combo.style.fontSize=(size*.11*size*.85/combo.offsetWidth)+'px'
     if(!calm){
       if(lines){
-        const power=Math.min(6,streak)+Math.min(2,lines-1)
-        const kick=Math.min(unit*.21,1.6+power*1.45)
+        const kick=Math.min(unit*.18,9,2+power*1.2)
         const frames=[[0,0],[.65,1],[-1,-.62],[.72,.32],[-.4,.16],[.17,-.21],[0,0]]
           .map(([x,y])=>({translate:`${x*kick}px ${y*kick}px`}))
-        const surface=board?.closest('.play')??board
+        const surface=board?.closest('.well')??board
         if(surface) animations.push(surface.animate(frames,{
-          id:'clear-kick',duration:145+power*23,delay:105,easing:'linear'
+          id:'clear-kick',duration:124+power*18,delay:90+hold,easing:'linear'
         }))
       }
+      // Animate the tile face only. Cell geometry remains the snap target.
+      for(const i of cells){
+        if(cleared.some(c=>c.index===i)) continue
+        const tile=board?.children[i]?.firstElementChild
+        if(tile) animations.push(tile.animate([
+          {scale:'1.09 .90',easing:'cubic-bezier(.18,.8,.28,1)'},
+          {scale:'.96 1.05',offset:.47,easing:'ease-out'},
+          {scale:'1'}
+        ],{duration:155}))
+      }
       if(award){
-        animate(target,[{scale:'1'},{scale:'1.19'},{scale:'1'}],205,impact)
+        animate(target,[{scale:'1'},{scale:lines?'1.16':'1.07'},{scale:'1'}],205,impact)
         animate(award,[{scale:'.7',opacity:0},{scale:'1.13',opacity:1,offset:.17},
-          {scale:'1',opacity:1,offset:.72},{translate:'0 -10px',opacity:0}],lines?500:430,lines?262:0)
+          {scale:'1',opacity:1,offset:.72},{translate:'0 -10px',opacity:0}],lines?465:430,lines?300:0)
       }
       if(combo) animate(combo,[{scale:'.4',opacity:0},{scale:'1.12',opacity:1,offset:.22},
-        {scale:'1',opacity:1,offset:.78},{scale:'1.04',opacity:0}],590,130)
+        {scale:'1',opacity:1,offset:.78},{scale:'1.04',opacity:0}],535,150)
     }
 
     // Extend the drawing area to the metric, including side-mounted scores.
@@ -83,7 +95,7 @@ export function createEffects(overlay,audio){
     const left=Math.min(-pad,tx-pad), top=Math.min(-pad,ty-pad)
     const width=Math.max(size+pad,tx+pad)-left, height=Math.max(size+pad,ty+pad)-top
     const canvas=doc.createElement('canvas')
-    const ratio=window.devicePixelRatio||1
+    const ratio=Math.min(window.devicePixelRatio||1,2,Math.sqrt(1600000/(width*height)))
     canvas.width=Math.ceil(width*ratio)
     canvas.height=Math.ceil(height*ratio)
     Object.assign(canvas.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'})
@@ -122,8 +134,10 @@ export function createEffects(overlay,audio){
     }
     // Build a single reusable strip in cell coordinates for both axes.
     function goldStrip(){
-      const strip=doc.createElement('canvas')
       const scale=Math.ceil(unit*ratio)
+      if(stripCache?.width===scale*10) return stripCache
+      const strip=doc.createElement('canvas')
+      stripCache=strip
       strip.width=scale*10
       strip.height=scale*4
       const g=strip.getContext('2d')
@@ -251,6 +265,11 @@ export function createEffects(overlay,audio){
       }
       ctx.restore()
     }
+    const particleCount=Math.min(streak>=3?9:6,Math.floor(96/Math.max(1,cleared.length)))
+    const origin=cleared.reduce(([x,y],cell)=>{
+      const [a,b]=center(cell.index)
+      return [x+a/cleared.length,y+b/cleared.length]
+    },[0,0])
     function blast(ms){
       rows.forEach((r,i)=>sweep(r,false,(ms-i*36)/406))
       cols.forEach((c,i)=>sweep(c,true,(ms-(rows.length+i)*36)/406))
@@ -260,8 +279,8 @@ export function createEffects(overlay,audio){
         const [x,y]=center(index)
         ctx.globalAlpha=(1-t)**2*.66
         ring(x,y,(.18+t*.78)*unit,COLORS[color],unit*.07)
-        const count=Math.min(streak>=3?9:6,Math.floor(116/cleared.length))
-        ctx.globalAlpha=pulse(t**.65)
+        const count=particleCount
+        ctx.globalAlpha=pulse(t**.65)*(lines>2?.72:.92)
         for(let j=0;j<count;j++){
           const a=i*2.4+j*6.283/count
           const d=unit*(1-(1-t)**3)*(.95+(i+j*7)%11*.162)
@@ -280,10 +299,7 @@ export function createEffects(overlay,audio){
       }
     }
     function comet(ms){
-      const [sx,sy]=cleared.reduce(([x,y],cell)=>{
-        const [a,b]=center(cell.index)
-        return [x+a/cleared.length,y+b/cleared.length]
-      },[0,0])
+      const [sx,sy]=origin
       const t=(ms-185)/345
       if(t<0 || t>1.47) return
       const trails=streak>=2?2:1
@@ -318,25 +334,35 @@ export function createEffects(overlay,audio){
         shard(x,y+t*t*unit*(2+i%5),unit*.12,t*6+i,gold)
       }
     }
+    const tintCells=calm && lines?cleared.map(c=>c.index):cells
     const start=performance.now()
+    let held=false
     function draw(){
       const ms=performance.now()-start
       if(ms>=lifetime){ clear(); return }
+      // Skip identical held frames, then catch up before the score comet.
+      const frozen=ms>=90 && ms<90+hold
+      if((frozen && held) || !canvas.parentNode){ frame=requestAnimationFrame(draw); return }
+      held=frozen
+      const time=ms<90?ms:frozen?90:ms-hold*clamp((406-ms)/(316-hold))
       ctx.clearRect(left,top,width,height)
-      const pop=clamp(ms/(calm?lifetime:184))
+      const pop=clamp(time/(calm?lifetime:184))
       ctx.globalAlpha=(1-pop)*.75
       ctx.fillStyle='#9deeff'
       const edge=unit*(calm?.9:.83+.26*pulse(pop))
-      for(const index of calm && lines?cleared.map(c=>c.index):cells){
+      for(const index of tintCells){
         const [x,y]=center(index)
         ctx.beginPath()
         ctx.roundRect(x-edge/2,y-edge/2,edge,edge,unit*.16)
         ctx.fill()
       }
       if(lines && !calm){
-        blast(ms)
+        blast(time)
         comet(ms)
-        if(streak>=5) crown(ms)
+        if(streak>=5) crown(time)
+      }
+      if(!lines && pop===1){
+        canvas.remove()
       }
       frame=requestAnimationFrame(draw)
     }

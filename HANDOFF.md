@@ -4,7 +4,7 @@ Start with [workflow selection](AGENTS.md#choose-the-workflow-by-scope). Read th
 
 ## Where to resume
 
-The phone build is on `main`. Its game commit is `d3e506a4f1a633160283f5cfb5544c08398b7e35`, tagged `S3-verified-1797520347789`. A documentation commit follows it. The previous human approval, `checkpoint-2-87b26e9`, belongs to the earlier browser cycle.
+The phone preview on `main` includes focused changes after S3. The last full S3 game commit is `d3e506a4f1a633160283f5cfb5544c08398b7e35`, tagged `S3-verified-1797520347789`. A documentation commit follows it. The previous human approval, `checkpoint-2-87b26e9`, belongs to the earlier browser cycle.
 
 **Next step** — collect physical-phone feedback on the updated build for Human Checkpoint 2. The user tested the previous phone preview and supplied screenshots. The fixes have passed desktop Chrome, mobile emulation and LAN checks. Human acceptance of these fixes is still open. No public deployment has been made.
 
@@ -20,6 +20,10 @@ On HTTP LAN, **Share Score** downloads immediately when native sharing is unavai
 - Keep the strong arcade feedback on touch and mouse. Check the new press and release effects, readable score 345, unstretched artwork and safe controls with browser bars visible. Listen for music balance, pickup, refill, failure and win cues on the phone.
 - Show Out of moves before both loss panels. On Endless results show score and best, but export only the latest score with “Think you can beat {score}?” and the true final board.
 - Use focused checks for routine feedback, including batches of small fixes. Keep the full pipeline for new gameplay, major releases and other high-risk work per AGENTS.md. Previous assignments are complete. Record focused changes separately from the last verified S3 release.
+
+## Current focused feedback update
+
+Cache v13 includes first-line impact, visual hit stop, board-only shake, landing animation, optional touch vibration and rendering improvements. See [feedback tuning](FEEDBACK.md) for values and mobile checks. 22 focused tests passed. No new S3 tag.
 
 ## Focused audio update after S3
 

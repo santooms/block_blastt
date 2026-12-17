@@ -530,14 +530,14 @@ export function mount(root,platform){
   // Touch uses native momentum scrolling. Capture a mouse only once it
   // has travelled far enough to distinguish a grab from a stage click.
   let glide,velocity=0
-  const calmMap=matchMedia('(prefers-reduced-motion: reduce)')
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
   function stopGlide(){
     cancelAnimationFrame(glide)
     velocity=0
   }
   function coast(map,speed){
     stopGlide()
-    if(calmMap.matches) return
+    if(reducedMotion.matches) return
     velocity=Math.max(-3.8,Math.min(3.8,speed))
     let stamp=performance.now(),position=map.scrollTop
     function step(){
@@ -558,7 +558,7 @@ export function mount(root,platform){
   }
   listen(root,'wheel',e=>{
     const map=e.target.closest('.islands')
-    if(!map || !e.deltaY || e.ctrlKey || calmMap.matches || !e.cancelable) return
+    if(!map || !e.deltaY || e.ctrlKey || reducedMotion.matches || !e.cancelable) return
     e.preventDefault()
     const factor=e.deltaMode===1?18:e.deltaMode===2?map.clientHeight:1
     const speed=e.deltaY*factor/190
@@ -611,17 +611,14 @@ export function mount(root,platform){
   }
   function move(e){
     if(!drag || e.pointerId!==drag.id) return
-    const {ghost,w,h,index}=drag
-    const rect=find('#board').getBoundingClientRect()
+    const {ghost,w,h,index,rect}=drag
     const unit=rect.width/8
     const x=e.clientX-w*unit/2
     // Keep the last row reachable without dragging into the system gesture area.
     const gap=Math.min(22, Math.max(0,innerHeight-rect.bottom-26))
     const y=e.clientY-h*unit/2-(e.pointerType==='touch'?h*unit/2+gap:0)
     const row=Math.round((y-rect.top)/unit), col=Math.round((x-rect.left)/unit)
-    ghost.style.left=x+'px'
-    ghost.style.top=y+'px'
-    ghost.style.setProperty('--unit',unit+'px')
+    ghost.style.translate=x+'px '+y+'px'
     // Keep the continuous ghost position, but let the snapped light wave
     // finish even when the pointer moves around inside the same cell.
     if(row===drag.row && col===drag.col) return
@@ -657,14 +654,16 @@ export function mount(root,platform){
     if(!p) return
     e.preventDefault()
     // Stop the impact kick before measuring the next drop.
-    for(const a of find('.play').getAnimations()) if(a.id==='clear-kick') a.cancel()
+    for(const a of find('.well').getAnimations()) if(a.id==='clear-kick') a.cancel()
     const [w,h]=dimensions(p.shape)
+    const rect=find('#board').getBoundingClientRect()
     const ghost=slot.firstElementChild.cloneNode(true)
+    ghost.style.setProperty('--unit',rect.width/8+'px')
     ghost.classList.add('ghost')
     slot.classList.add('holding')
     slot.setPointerCapture(e.pointerId)
     root.append(ghost)
-    drag={slot,index,w,h,ghost,id:e.pointerId}
+    drag={slot,index,w,h,ghost,rect,id:e.pointerId}
     if(e.pointerType==='touch') ripple(e.clientX,e.clientY)
     uiAudio.pickup?.()
     move(e)
@@ -698,7 +697,11 @@ export function mount(root,platform){
     if(!challenge) countUp(prior,endless.score)
     fx?.play(result.event)
     if(!current().over && current().tray.every(Boolean)) uiAudio.deal?.()
-    platform.haptic?.(result.event.cleared.length?'clear':'placement')
+    if(e.pointerType==='touch' && endless.sound && !reducedMotion.matches){
+      const {rows,cols,streak}=result.event
+      const kind=rows.length+cols.length>1 || streak>1?'combo':streak?'clear':'placement'
+      try { platform.haptic?.(kind) } catch {} // Device feedback cannot block results.
+    }
     if(current().over){
       // The terminal state is already saved and inert. Keep the final award
       // in view, then reveal the dialog. Restored results skip this transition.
