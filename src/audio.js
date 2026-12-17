@@ -26,8 +26,8 @@ function renderTheme(context){
     }
     if(pitch==null) continue
     note(pitch,i,3,.15)
-    note(pitch+12,i,2.5,i<theme.length ? .048 : .098)
-    note(pitch+19,i,.75,.026)
+    note(pitch+12,i,2.5,i<theme.length ? .085 : .12)
+    note(pitch+19,i,.75,.05)
     note(pitch+12,i+1.5,3,.019)
     note(pitch,i+3,4,.013)
   }
@@ -37,8 +37,32 @@ function renderTheme(context){
 // Major arpeggio over a short, pitched-drum attack.
 const bells=[523.25,659.26,783.99,1046.5,1318.51,1567.98]
 
+// UI, gameplay and results can overlap. Give them one output stage while
+// each adapter keeps control of its own voices and mute/dispose lifecycle.
+let mixer
+function acquireMixer(){
+  if(!mixer){
+    const context=new (window.AudioContext || window.webkitAudioContext)()
+    try{
+      const input=context.createGain()
+      const limiter=context.createWaveShaper()
+      // Leave room for summing voices before the curve. Its slope at zero
+      // gives quiet detail +2.6 dB and its soft ceiling leaves peak headroom.
+      input.gain.value=.5
+      limiter.curve=Float32Array.from({length:4097},(_,i)=>.93*Math.tanh(2.9*(i/2048-1)))
+      input.connect(limiter).connect(context.destination)
+      mixer={context,input,users:0}
+    } catch(error) {
+      context.close?.().catch(()=>{})
+      throw error
+    }
+  }
+  mixer.users++
+  return mixer
+}
+
 export function createAudio(){
-  let context, enabled=true, disposed=false
+  let context, output, enabled=true, disposed=false
   let score, music, debris
   const voices=new Set()
 
@@ -59,7 +83,7 @@ export function createAudio(){
     envelope.gain.setValueAtTime(0,at)
     envelope.gain.linearRampToValueAtTime(volume,at+.006)
     envelope.gain.exponentialRampToValueAtTime(.0001,at+length)
-    voice.connect(envelope).connect(context.destination)
+    voice.connect(envelope).connect(output)
     voices.add(voice)
     voice.onended=()=>{
       voices.delete(voice)
@@ -73,7 +97,7 @@ export function createAudio(){
   function withAudio(schedule){
     if(!enabled || disposed) return
     try {
-      context ??= new (window.AudioContext || window.webkitAudioContext)()
+      if(!context) ({context,input:output}=acquireMixer())
       if(context.state==='suspended') context.resume().catch(()=>{})
       schedule(context.currentTime)
     } catch { stop() }
@@ -96,11 +120,11 @@ export function createAudio(){
       const envelope=context.createGain()
       source.buffer=score
       source.loop=true
-      source.connect(envelope).connect(context.destination)
+      source.connect(envelope).connect(output)
       const gain=envelope.gain
       const start=context.currentTime
       gain.setValueAtTime(0,start)
-      gain.setTargetAtTime(.8,start,.15)
+      gain.setTargetAtTime(.94,start,.15)
       voices.add(source)
       source.onended=()=>{
         voices.delete(source)
@@ -146,7 +170,7 @@ export function createAudio(){
     source.playbackRate.value=1-.17*power
     const gain=context.createGain()
     gain.gain.value=.82+.32*power
-    source.connect(gain).connect(context.destination)
+    source.connect(gain).connect(output)
     voices.add(source)
     source.onended=()=>{
       voices.delete(source)
@@ -159,8 +183,8 @@ export function createAudio(){
   function play({rows,cols,streak}){
     withAudio(now=>{
       stop()
-      tone(410,now,.095,.17,126)
-      tone(820,now,.054,.044,296,'triangle')
+      tone(410,now,.095,.235,126)
+      tone(820,now,.054,.083,296,'triangle')
       const lines=rows.length+cols.length
       if(!lines) return
       const hit=now+.09
@@ -184,13 +208,13 @@ export function createAudio(){
     play,
     menu,
     pickup(){
-      withAudio(now=>tone(320,now,.11,.06,740))
+      withAudio(now=>tone(320,now,.11,.21,740))
     },
     returnPiece(){
-      withAudio(now=>tone(265,now,.16,.085,104,'triangle'))
+      withAudio(now=>tone(265,now,.16,.24,104,'triangle'))
     },
     deal(){
-      withAudio(now=>[523,659,784].forEach((hz,i)=>tone(hz,now+.15+i*.07,.17,.048)))
+      withAudio(now=>[523,659,784].forEach((hz,i)=>tone(hz,now+.15+i*.07,.17,.178)))
     },
     almost(){
       // A hopeful lift that droops into a low, unresolved sigh.
@@ -207,7 +231,7 @@ export function createAudio(){
         const notes=final?[392,494,587,784,988,1175,1568]:[523,659,784,1047]
         notes.forEach((hz,i)=>{
           const at=now+i*.095
-          tone(hz,at,.62,.115)
+          tone(hz,at,.62,.145)
           tone(hz/2,at,.49,.08,hz/2,'triangle')
         })
       })
@@ -215,9 +239,9 @@ export function createAudio(){
     tally(progress=0){
       withAudio(now=>{
         const hz=810+1050*progress
-        tone(hz,now,.046,.098,hz*.76,'triangle')
-        tone(hz*2.63,now,.034,.036)
-        tone(455,now+.013,.027,.062,198)
+        tone(hz,now,.046,.29,hz*.76,'triangle')
+        tone(hz*2.63,now,.034,.068)
+        tone(455,now+.013,.027,.11,198)
       })
     },
     impact(){
@@ -245,9 +269,9 @@ export function createAudio(){
     },
     click(){
       withAudio(now=>{
-        tone(610,now,.062,.13,175,'triangle')
-        tone(880,now,.14,.074)
-        tone(1320,now+.024,.21,.046)
+        tone(610,now,.062,.24,175,'triangle')
+        tone(880,now,.14,.14)
+        tone(1320,now+.024,.21,.08)
       })
     },
     // Descending A–G–F♯ fragment from the same theme.
@@ -265,7 +289,11 @@ export function createAudio(){
       score=null
       disposed=true
       stop()
-      try { context?.close().catch(()=>{}) } catch {}
+      if(context && --mixer.users===0){
+        mixer=null
+        try {context.close?.().catch(()=>{})} catch {}
+      }
+      context=output=null
     }
   }
 }
