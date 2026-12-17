@@ -1,6 +1,6 @@
 # Burst Grid session handoff
 
-Start with [SPEC.md](SPEC.md), [AGENTS.md](AGENTS.md) and the [acceptance checklist](.agents/acceptance.md). [README.md](README.md) covers setup and the UI.
+Start with [workflow selection](AGENTS.md#choose-the-workflow-by-scope). Read the relevant parts of [SPEC.md](SPEC.md) and the [acceptance checklist](.agents/acceptance.md). [README.md](README.md) covers setup and the UI.
 
 ## Where to resume
 
@@ -19,7 +19,7 @@ On HTTP LAN, **Share Score** downloads immediately when native sharing is unavai
 - Keep the game ad-free and untimed. Preserve both modes, 15 levels, the early difficulty ramp, legacy saves, animated island selection, rolling rainbow score and escalating clears.
 - Keep the strong arcade feedback on touch and mouse. Check the new press and release effects, readable score 345, unstretched artwork and safe controls with browser bars visible. Listen for music balance, pickup, refill, failure and win cues on the phone.
 - Show Out of moves before both loss panels. On Endless results show score and best, but export only the latest score with “Think you can beat {score}?” and the true final board.
-- Follow the full pipeline for feature changes. The earlier request to skip testing was withdrawn. Do not rerun completed assignments as a new backlog. Use fresh scoped tasks, independently written behavioral tests, isolated builders, the local verification gate and a fresh reviewer before promotion. Keep future review JSON outside the checkout.
+- Use focused checks for routine feedback, including batches of small fixes. Keep the full pipeline for new gameplay, major releases and other high-risk work per AGENTS.md. Previous assignments are complete. Record focused changes separately from the last verified S3 release.
 
 ## Verification record
 

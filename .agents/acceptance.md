@@ -2,6 +2,10 @@
 
 [The product specification](../SPEC.md) describes the phone release verified at `d3e506a`. See the [handoff](../HANDOFF.md) for checkpoint status. Use the criteria below when reviewing changes. Record new approved decisions before assigning future work. Preserve unrelated behavior.
 
+## Focused checks
+
+Use [workflow selection](../AGENTS.md#choose-the-workflow-by-scope) first. For routine feedback, select only the affected checks below. For example, use tests/impact.test.js and tests/mix.test.js for a clear sound adjustment. The full evidence list and phone release checklist apply only to full pipeline work.
+
 ## Product checks
 
 | Criteria | What to exercise |
@@ -13,7 +17,7 @@
 | AC13–AC15 | Test solutions and replay for every stage, target precedence, retained passes and independent saves. Verify no map tabs, touch scrolling, mouse inertia, stable unlocked hover and focus bursts, still locked islands, level victory, failure and final campaign celebration. |
 | AC16–AC18 | Check 360×640, 390×844, 844×390 and 1366×768, including 1× and 3× density, safe areas, rotation during drag, keyboard access, deterministic Node replay and unavailable device services. Distinguish emulation from physical-device testing. |
 
-## Pipeline evidence
+## Full pipeline evidence
 
 Follow [AGENTS.md](../AGENTS.md). With the configured placeholder model commands, use the local workflow.
 

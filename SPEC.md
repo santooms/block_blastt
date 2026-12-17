@@ -106,4 +106,4 @@ Use static HTML, CSS and browser ES modules with Node tooling. The pure engine o
 
 The first browser cycle completed Human Checkpoint 2 at `checkpoint-2-87b26e9` with 64 tests. Keep this tag for historical comparison. The newer S3 tag identifies the phone build.
 
-See [AGENTS.md](AGENTS.md) for engineering rules and the [acceptance checklist](.agents/acceptance.md) for review. The [kickoff plan](.agents/kickoff-tasks.json) describes completed scopes. The phone feedback assignments are complete. Define fresh scopes for future changes.
+See [AGENTS.md](AGENTS.md) for engineering rules and the [acceptance checklist](.agents/acceptance.md) for review. The [kickoff plan](.agents/kickoff-tasks.json) describes completed scopes. The phone feedback assignments are complete. Use [workflow selection](AGENTS.md#choose-the-workflow-by-scope) for future changes. Define fresh assignments only for full pipeline work.
