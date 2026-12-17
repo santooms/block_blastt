@@ -122,6 +122,14 @@ async function downloadPoster(state){
     ctx.drawImage(tiles,x,y,w,h,left+2,top+2,92,92)
     ctx.restore()
   })
+  // Avoid waiting for an idle frame to encode during the results animation.
+  if(typeof OffscreenCanvas!=='undefined' && OffscreenCanvas.prototype.convertToBlob){
+    try {
+      const copy=new OffscreenCanvas(canvas.width,canvas.height)
+      copy.getContext('2d').drawImage(canvas,0,0)
+      return await copy.convertToBlob({type:'image/png'})
+    } catch { /* Fall back to the original canvas if offscreen encoding fails. */ }
+  }
   return new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
 }
 
