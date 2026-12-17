@@ -1,1 +1,28 @@
-/* S1 */
+#overlay, .burst-layer, .burst-layer * {
+  pointer-events: none;
+}
+.burst-layer {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+}
+.burst-layer canvas, .burst-label {
+  position: absolute;
+}
+.burst-label {
+  transform: translate(-50%, -50%);
+  transform-origin: 0 0;
+  white-space: nowrap;
+  font: 1000 clamp(18px, 7cqw, 42px)/1 system-ui, sans-serif;
+  color: #fffacd;
+  paint-order: stroke fill;
+  -webkit-text-stroke: .16em #17104b;
+  text-shadow: 0 .11em 0 #220764, 0 .03em .36em #ff9217;
+}
+.burst-combo {
+  font-size: clamp(20px, 9.5cqw, 58px);
+  color: #ffdf38;
+  font-style: italic;
+  rotate: -6deg;
+  text-shadow: 0 .13em 0 #a33727, 0 .2em 0 #270b56, 0 0 .48em #ec45eb;
+}
