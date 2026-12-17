@@ -1,0 +1,210 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {browserTest} from '../fixtures.js'
+
+const endless='burst-grid.v1', levels='burst-grid.levels.v1'
+const button=(page,name)=>page.getByRole('button',{name,exact:true})
+const click=(page,name)=>button(page,name).click()
+const saved=(page,key=endless)=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
+const state=()=>({version:1,board:Array(64).fill(0),tray:[1,2,3].map(color=>({shape:'dot',color})),
+  score:0,best:18650,streak:0,over:false,sound:true})
+
+async function launch(t,run,init){
+  const {page,url}=await browserTest(t,{viewport:{width:390,height:844},serviceWorkers:'block'})
+  page.setDefaultTimeout(2500)
+  await page.clock.install({time:new Date('2025-01-01T12:00Z')})
+  if(init) await page.addInitScript(init)
+  if(run) await page.addInitScript(({key,run})=>{
+    if(!localStorage.getItem(key)) localStorage.setItem(key,JSON.stringify(run))
+  },{key:endless,run})
+  await page.goto(url)
+  assert.ok(await button(page,'Endless').isVisible(),'browser entry launches menu')
+  return page
+}
+
+async function drag(page,slot,row,col,release=true){
+  const box=await page.locator('[data-slot="'+slot+'"]').boundingBox()
+  const board=await page.locator('#board').boundingBox()
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2)
+  await page.mouse.down()
+  await page.mouse.move(board.x+(col+.5)*board.width/8,board.y+(row+.5)*board.height/8,{steps:4})
+  if(release) await page.mouse.up()
+}
+
+async function background(page){
+  await page.evaluate(()=>{
+    for(const event of ['pagehide','pagehide','pageshow','pageshow'])
+      window.dispatchEvent(new PageTransitionEvent(event))
+  })
+}
+
+test('AC2/4/10/16/19/20 interrupted drags and reload retain only committed moves',async t=>{
+  const run=state()
+  run.board.fill(4,0,7)
+  const page=await launch(t,run)
+  await click(page,'Endless')
+  assert.ok(!await button(page,'Share high score').isVisible())
+  await drag(page,0,0,0)
+  await drag(page,0,-1,0)
+  await page.evaluate(()=>document.addEventListener('gotpointercapture',event=>{
+    window.capture={target:event.target,id:event.pointerId}
+  },true))
+  for(const reason of ['pointercancel','lostpointercapture','hide','home','rotate']){
+    await drag(page,0,0,7,false)
+    if(reason==='hide') await background(page)
+    else if(reason==='home') await button(page,'Home').press('Enter')
+    else if(reason==='rotate') {
+      await page.setViewportSize({width:844,height:390})
+      await page.clock.runFor(64)
+    } else await page.evaluate(type=>{
+      const {target,id}=window.capture
+      if(type==='lostpointercapture') target.releasePointerCapture(id)
+      else target.dispatchEvent(new PointerEvent(type,{pointerId:id,bubbles:true,isPrimary:true,pointerType:'mouse'}))
+    },reason)
+    await page.mouse.up()
+    if(reason==='home') await click(page,'Endless')
+    assert.deepEqual(await saved(page),run,reason)
+  }
+  await drag(page,0,0,7)
+  await drag(page,1,7,7)
+  run.board.fill(0)
+  run.board[63]=2
+  run.score=12
+  run.tray[0]=run.tray[1]=null
+  assert.deepEqual(await saved(page),run)
+  await page.clock.runFor(900)
+  assert.equal(await page.locator('#score').innerText(),'12')
+  await click(page,'Sound on')
+  run.sound=false
+  await page.reload()
+  await click(page,'Endless')
+  assert.ok(await button(page,'Sound off').isVisible())
+  assert.equal(await page.locator('#score').innerText(),'12')
+  assert.deepEqual(await saved(page),run)
+})
+
+test('AC13–15/19/20 map, replay validation, mode isolation, resume and unlock',async t=>{
+  const run=state()
+  run.score=71
+  const page=await launch(t,run,()=>{
+    if(!sessionStorage.initialized){
+      localStorage.setItem('burst-grid.levels.v1',JSON.stringify({
+        version:1,passed:[true,...Array(14).fill(false)],active:{id:2,moves:[[0,7,7]]}
+      }))
+      sessionStorage.initialized='yes'
+    } else if(sessionStorage.reset){
+      localStorage.removeItem('burst-grid.levels.v1')
+      sessionStorage.removeItem('reset')
+    }
+  })
+  await click(page,'Levels')
+  assert.ok(!await button(page,'Resume').isVisible())
+  assert.ok(await button(page,'Level 2').isEnabled())
+  assert.ok(await button(page,'Level 15').isDisabled())
+  await click(page,'Home')
+  await page.evaluate(()=>{sessionStorage.reset='yes'})
+  await page.reload()
+  await click(page,'Levels')
+  assert.ok(await button(page,'Level 2').isDisabled())
+  await click(page,'Level 1')
+  assert.ok(await page.locator('#line-progress').isVisible())
+  await drag(page,0,7,.5)
+  await drag(page,1,6.5,1,false)
+  await background(page)
+  await page.mouse.up()
+  assert.deepEqual((await saved(page,levels)).active,{id:1,moves:[[0,7,0]]})
+  await click(page,'Sound on')
+  await click(page,'Home')
+  await click(page,'Endless')
+  assert.ok(await button(page,'Sound off').isVisible())
+  assert.equal(await page.locator('#score').innerText(),'71')
+  await page.reload()
+  await click(page,'Levels')
+  await click(page,'Resume')
+  await drag(page,1,6.5,1)
+  await drag(page,2,6.5,4)
+  await drag(page,0,6.5,6.5)
+  assert.ok(await button(page,'Next level').isVisible())
+  assert.ok(await button(page,'Retry').isVisible())
+  assert.ok(!await button(page,'Share high score').isVisible())
+  assert.equal((await saved(page,levels)).passed[0],true)
+  await click(page,'Map')
+  assert.ok(await button(page,'Level 2').isEnabled())
+  assert.deepEqual(await saved(page),{...run,sound:false})
+})
+
+test('AC12 real PNG uses formatted best below personal best, cancellation and fallback preserve results',async t=>{
+  const run=state()
+  run.score=123
+  run.board=run.board.map((_,i)=>(i+Math.floor(i/8))%2)
+  run.tray=[null,null,{shape:'box',color:3}]
+  run.over=true
+  const page=await launch(t,run,()=>{
+    window.calls=[]
+    window.labels=[]
+    const proto=CanvasRenderingContext2D.prototype
+    const original=proto.fillText
+    proto.fillText=function(text,x,y,...args){
+      labels.push([String(text),this.getTransform().transformPoint({x,y}).y])
+      return original.call(this,text,x,y,...args)
+    }
+    Object.defineProperty(navigator,'canShare',{value:()=>true})
+    Object.defineProperty(navigator,'share',{value:async data=>{
+      calls.push(data.files[0])
+      throw new DOMException('Unavailable',calls.length===1?'AbortError':'NotAllowedError')
+    }})
+  })
+  const downloads=[]
+  page.on('download',d=>downloads.push(d))
+  await click(page,'Endless')
+  assert.equal(await page.evaluate(()=>calls.length),0)
+  assert.doesNotMatch(await page.locator('#app').innerText(),/think you can beat/i)
+  await click(page,'Share high score')
+  await page.waitForFunction(()=>calls.length===1)
+  const {type,width,height,labels}=await page.evaluate(async()=>{
+    const image=await createImageBitmap(calls[0])
+    return {type:calls[0].type,width:image.width,height:image.height,labels:window.labels}
+  })
+  assert.equal(type,'image/png')
+  assert.ok(width>0 && height>0)
+  const text=labels.map(([s])=>s).join(' ')
+  assert.match(text,/burst\s*grid/i)
+  assert.match(text,/score/i)
+  assert.match(text,/best/i)
+  assert.match(text,/123/)
+  const best=labels.find(([s])=>s.includes('18,650') && !s.includes('?'))
+  const challenge=labels.find(([s])=>s==='Think you can beat 18,650?')
+  assert.ok(best && challenge && best[1]<challenge[1] && challenge[1]<height,text)
+  assert.equal(downloads.length,0)
+  assert.ok(!await button(page,'Save image').isVisible())
+  await click(page,'Share high score')
+  await button(page,'Save image').waitFor()
+  assert.equal(downloads.length,0)
+  const download=page.waitForEvent('download')
+  await click(page,'Save image')
+  assert.match((await download).suggestedFilename(),/\.png$/i)
+  assert.deepEqual(await saved(page),run)
+  await click(page,'Play again')
+  const fresh=await saved(page)
+  assert.equal(fresh.best,18650)
+  assert.equal(fresh.score,0)
+  assert.equal(fresh.over,false)
+  assert.ok(fresh.board.every(x=>x===0))
+})
+
+test('AC10/18 unavailable browser services keep the run playable in memory',async t=>{
+  const page=await launch(t,null,()=>{
+    Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Denied','SecurityError')}})
+    for(const name of ['AudioContext','webkitAudioContext']) Object.defineProperty(window,name,{value:undefined})
+    Object.defineProperty(navigator,'share',{value:undefined})
+    Object.defineProperty(navigator,'serviceWorker',{value:undefined})
+    Math.random=()=>0
+  })
+  await click(page,'Endless')
+  await drag(page,0,3,3)
+  const score=Number(await page.locator('#score').innerText())
+  assert.ok(score>0)
+  await click(page,'Home')
+  await click(page,'Endless')
+  assert.equal(Number(await page.locator('#score').innerText()),score)
+})
