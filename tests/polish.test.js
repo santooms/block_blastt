@@ -1,0 +1,97 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {browserTest} from '../fixtures.js'
+
+const puzzle=['10001001','11111011','01100011','11011011','00000000','11101111','11111110','10001110']
+const click=(page,name)=>page.getByRole('button',{name,exact:true}).click()
+
+async function open(t,rows=puzzle,shapes=['tee3','box','tee']){
+  const {page,url}=await browserTest(t,{serviceWorkers:'block'})
+  await page.clock.install({time:new Date('2026-01-01T00:00Z')})
+  await page.addInitScript(run=>{
+    localStorage.setItem('burst-grid.v1',JSON.stringify(run))
+    window.notes=[]
+    const schedule=AudioParam.prototype.setValueAtTime
+    AudioParam.prototype.setValueAtTime=function(hz,time){
+      if(hz>1) notes.push({hz,time})
+      return schedule.call(this,hz,time)
+    }
+  },{version:1,board:[...rows.join('')].map(Number),
+    tray:shapes.map((shape,i)=>shape?{shape,color:i+1}:null),
+    score:0,best:0,streak:0,sound:true,over:false})
+  await page.goto(url)
+  return page
+}
+
+async function drop(page,slot,x,y){
+  await page.locator('[data-slot="'+slot+'"]').hover()
+  await page.mouse.down()
+  const b=await page.locator('#board').boundingBox()
+  await page.mouse.move(b.x+x*b.width/8,b.y+y*b.height/8,{steps:4})
+  await page.mouse.up()
+}
+
+test('mouse can pull the island map down without starting a level',async t=>{
+  const page=await open(t)
+  await click(page,'Levels')
+  const map=page.locator('.islands')
+  const top=()=>map.evaluate(el=>el.scrollTop)
+  const before=await top()
+  const b=await map.boundingBox()
+  await page.mouse.move(b.x+15,b.y+90)
+  await page.mouse.down()
+  await page.mouse.move(b.x+15,b.y+230,{steps:8})
+  await page.mouse.up()
+  assert.equal(await page.locator('#board').count(),0)
+  assert.ok(await top()<before-80,'drag must scroll toward later stages')
+  await click(page,'Level 1')
+  assert.ok(await page.locator('#board').isVisible())
+})
+
+test('only the right T fits and its clear reopens the blocked tray',async t=>{
+  const page=await open(t)
+  await click(page,'Endless')
+  const blocked=()=>page.locator('[data-slot].blocked').evaluateAll(els=>els.map(e=>e.dataset.slot))
+  assert.deepEqual(await blocked(),['0','1'])
+  await drop(page,2,3.5,5)
+  assert.equal(await page.locator('#score').textContent(),'14')
+  assert.deepEqual(await blocked(),[])
+  assert.equal(await page.locator('[role=dialog]').count(),0)
+})
+
+test('terminal drop plays three descending notes after placement',async t=>{
+  const page=await open(t,Array(4).fill(['01010101','10101010']).flat(),['dot','box',null])
+  await click(page,'Endless')
+  await page.evaluate(()=>notes.length=0)
+  await drop(page,0,.5,.5)
+  await page.clock.runFor(1200)
+  assert.ok(await page.getByRole('button',{name:'Play again'}).isVisible())
+  const notes=await page.evaluate(()=>window.notes)
+  const [a,b,c]=notes.slice(-3)
+  assert.ok(notes.length>=4 && notes[0].time<a.time && a.time<b.time && b.time<c.time &&
+    a.hz>b.hz && b.hz>c.hz,JSON.stringify(notes))
+})
+
+test('tile highlights and rainbow score animate only with motion enabled',async t=>{
+  const page=await open(t)
+  await click(page,'Endless')
+  const moving=()=>page.evaluate(()=>[
+    [...document.querySelectorAll('#board .gem')].some(gem=>
+      ['::before','::after'].some(p=>getComputedStyle(gem,p).animationName!=='none')),
+    document.querySelector('#score').getAnimations().some(a=>a.effect.getTiming().iterations===Infinity)
+  ])
+  assert.deepEqual(await moving(),[true,true])
+  await page.emulateMedia({reducedMotion:'reduce'})
+  assert.deepEqual(await moving(),[false,false])
+})
+
+test('entering play gives audible click feedback unless muted',async t=>{
+  const page=await open(t)
+  await click(page,'Endless')
+  assert.ok(await page.evaluate(()=>notes.length>0))
+  await click(page,'Home')
+  await click(page,'Sound on')
+  await page.evaluate(()=>notes.length=0)
+  await click(page,'Endless')
+  assert.equal(await page.evaluate(()=>notes.length),0)
+})
