@@ -213,6 +213,21 @@ export function createAudio(){
   return {
     play,
     menu,
+    intro(){
+      withAudio(now=>{
+        stop()
+        for(let i=0;i<16;i++){
+          const hz=285*2**(i/9)
+          tone(hz,now+i*.03,.091,.18,hz*1.75)
+          tone(hz*2.3,now+i*.03,.036,.07,hz,'triangle')
+          tone(hz*1.3,now+1.11-i*.03,.074,.15,hz*.64)
+        }
+        tone(1320,now+.51,.22,.08)
+        tone(260,now+1.09,.11,.2,65)
+        tone(660,now+1.09,.105,.12,1320)
+      })
+    },
+    cancelIntro:stop,
     pickup(){
       withAudio(now=>tone(320,now,.11,.21,740))
     },

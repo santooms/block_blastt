@@ -6,6 +6,19 @@
   inset: 0;
   container-type: inline-size;
 }
+.burst-opening {
+  position:absolute;
+  inset:0;
+  display:grid;
+  grid-template:repeat(8,1fr) / repeat(8,1fr);
+}
+.burst-opening > div {position:relative; background:#00031e}
+.burst-opening .c0 {inset:4%}
+.burst-opening span {
+  position:absolute;
+  inset:0;
+  border-radius:12%;
+}
 .burst-layer canvas, .burst-label {
   position: absolute;
 }
@@ -18,6 +31,14 @@
   paint-order: stroke fill;
   -webkit-text-stroke: .16em #17104b;
   text-shadow: 0 .11em 0 #220764, 0 .03em .36em #ff9217;
+}
+.burst-praise {
+  font:1000 13cqw/1 "Arial Black", system-ui, sans-serif;
+  letter-spacing:-.055em;
+  transform:rotate(-5deg) skewX(-12deg) translate(-50%,-50%);
+  color:#fff;
+  -webkit-text-stroke:.16em #3b086f;
+  text-shadow:0 .08em #ff42a8,0 .15em #50028a,0 .04em .35em #ff3fbf;
 }
 .burst-combo {
   font: 1000 11cqw/1 "Arial Black", system-ui, sans-serif;
