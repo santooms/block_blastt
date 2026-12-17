@@ -8,9 +8,12 @@ const color=n=>count(n) && n<COLORS.length
 const list=(items,size,valid)=>Array.isArray(items) && items.length===size && Array.from(items).every(valid)
 const piece=p=>p===null || (typeof p?.shape==='string' && Object.hasOwn(SHAPES,p.shape) && color(p.color) && p.color>0)
 
+const validPending=s=>s.pending===undefined || typeof s.pending==='boolean'
+
 function snapshot(s){
   if(s?.version!==1 || !list(s.board,64,color) || !list(s.tray,3,piece) || !s.tray.some(Boolean)
     || !count(s.score) || !count(s.best) || s.best<s.score || !count(s.streak)
+    || !validPending(s) || (s.pending && s.over)
     || typeof s.over!=='boolean' || typeof s.sound!=='boolean') return null
   return s
 }
@@ -19,7 +22,7 @@ function progress(data){
   if(data?.version!==1 || !list(data.passed,LEVELS.length,v=>typeof v==='boolean')) return null
   const {active,passed}=data
   const valid=count(active?.id) && active.id>=1 && active.id<=LEVELS.length &&
-    Array.isArray(active.moves) && active.moves.every(move=>
+    validPending(active) && Array.isArray(active.moves) && active.moves.every(move=>
       list(move,3,(n,i)=>count(n) && n<(i===0?3:8)))
   return {version:1,passed,active:valid?active:null}
 }

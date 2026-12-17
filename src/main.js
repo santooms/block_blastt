@@ -125,6 +125,15 @@ async function downloadPoster(state){
   return new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
 }
 
+// The engine reports exhaustion immediately. Keep the tray interactive
+// until the player tries a remaining piece on the blocked board.
+function deferLoss(state){
+  if(!state.over || state.status==='won') return state
+  const waiting={...state,over:false,pending:true}
+  if(state.status==='lost') waiting.status='playing'
+  return waiting
+}
+
 function restoreCampaign(data){
   const active=data.active
   if(!active || (active.id>1 && !data.passed[active.id-2])) return null
@@ -133,11 +142,12 @@ function restoreCampaign(data){
     run=playLevel(run,...move)?.run
     if(!run) return null
   }
+  if(active.pending) return run.status==='lost'?deferLoss(run):null
   return run.status==='playing'?run:null
 }
 
 function usable(state){
-  if(!state || state.over===hasMove(state.board,state.tray)) return false
+  if(!state || (state.over || !!state.pending)===hasMove(state.board,state.tray)) return false
   const line=Array.from({length:8},(_,i)=>i)
   return !line.some(i=>line.every(j=>state.board[i*8+j])||line.every(j=>state.board[j*8+i]))
 }
@@ -149,7 +159,14 @@ export function mount(root,platform){
   try { bgm=storage.getItem(musicKey)!=='off' } catch {}
   const musicButton=()=>round('music',bgm?'Music on':'Music off',bgm?'music':'quiet')
   const saved=load(storage)
-  let endless=usable(saved)?saved:fresh(Math.random)
+  const restoring=usable(saved)
+  let endless=restoring?saved:fresh(Math.random)
+  // Other modes can save the starter tray before Endless is ever opened.
+  const openedKey='burst-grid.endless-opened.v1'
+  let firstEndless=!endless.score && !endless.board.some(Boolean)
+  if(restoring && firstEndless){
+    try { firstEndless=storage.getItem(openedKey)!=='yes' } catch {}
+  }
   const campaign=loadLevels(storage)??{version:1,passed:Array(15).fill(false),active:null}
   let level=restoreCampaign(campaign)
   let view,drag,fx,reveal,hidden=false,disposed=false
@@ -171,8 +188,11 @@ export function mount(root,platform){
   const current=()=>view==='level'?level:endless
   const sound=()=>round('sound',endless.sound?'Sound on':'Sound off',endless.sound?'speaker':'mute')
   function persist(){
-    save(storage,endless)
+    if(save(storage,endless) && !endless.score){
+      try { storage.setItem(openedKey,firstEndless?'no':'yes') } catch {}
+    }
     const active=level?.status==='playing'?{id:level.id,moves:level.moves}:null
+    if(active && level.pending) active.pending=true
     if(active && level.id<=5 && !level.legacy) active.layout=2
     saveLevels(storage,{...campaign,active})
   }
@@ -274,9 +294,9 @@ export function mount(root,platform){
   }
   function start(id){
     level=startLevel(id)
-    play('level')
+    play('level',true)
   }
-  function play(name){
+  function play(name,intro=false){
     const isLevel=name==='level'
     screen(name,`<section class="play">
       <header>${round('home','Home')}${musicButton()}
@@ -288,6 +308,8 @@ export function mount(root,platform){
       <div class="tray"></div></section>`)
     paint(!current().over)
     connect()
+    if(!isLevel) firstEndless=false
+    if(intro && !current().over && !reducedMotion.matches) fx?.intro?.(tile)
     persist()
     if(current().over){
       results()
@@ -462,6 +484,7 @@ export function mount(root,platform){
     switch(b.dataset.action){
       case 'home':
         if(view==='endless' && endless.over){
+          firstEndless=true
           endless=fresh(Math.random,endless.best,endless.sound)
           persist()
         }
@@ -482,7 +505,7 @@ export function mount(root,platform){
         b.outerHTML=sound()
         persist()
         break
-      case 'endless': play('endless'); break
+      case 'endless': play('endless',firstEndless); break
       case 'levels': map(); break
       case 'start': start(Number(b.dataset.start)); break
       case 'resume': play('level'); break
@@ -492,7 +515,7 @@ export function mount(root,platform){
         modal('<h2>Restart?</h2>'+btn(view==='level'?'retry':'again','Restart')+btn('cancel','Cancel','action alt'))
         break
       case 'cancel': find('.shade').remove(); find('.play').inert=false; break
-      case 'again': endless=fresh(Math.random,endless.best,endless.sound); play('endless'); break
+      case 'again': endless=fresh(Math.random,endless.best,endless.sound); play('endless',true); break
       case 'download':
       case 'share': share(b); break
     }
@@ -612,6 +635,7 @@ export function mount(root,platform){
     listen(window,type,e=>{ if(grab?.id===e.pointerId) releaseMap(type==='pointerup') })
   }
   function cancel(){
+    fx?.cancelIntro?.()
     stopGlide()
     releaseMap()
     if(!drag) return
@@ -631,6 +655,8 @@ export function mount(root,platform){
     const gap=Math.min(22, Math.max(0,innerHeight-rect.bottom-26))
     const y=e.clientY-h*unit/2-(e.pointerType==='touch'?h*unit/2+gap:0)
     const row=Math.round((y-rect.top)/unit), col=Math.round((x-rect.left)/unit)
+    const centerY=y+h*unit/2
+    drag.onBoard=e.clientX>=rect.left && e.clientX<rect.right && centerY>=rect.top && centerY<rect.bottom
     ghost.style.translate=x+'px '+y+'px'
     // Keep the continuous ghost position, but let the snapped light wave
     // finish even when the pointer moves around inside the same cell.
@@ -666,6 +692,7 @@ export function mount(root,platform){
     const p=current().tray[index]
     if(!p) return
     e.preventDefault()
+    fx?.cancelIntro?.()
     // Stop the impact kick before measuring the next drop.
     for(const a of find('.well').getAnimations()) if(a.id==='clear-kick') a.cancel()
     const [w,h]=dimensions(p.shape)
@@ -676,7 +703,7 @@ export function mount(root,platform){
     slot.classList.add('holding')
     slot.setPointerCapture(e.pointerId)
     root.append(ghost)
-    drag={slot,index,w,h,ghost,rect,id:e.pointerId}
+    drag={slot,index,w,h,ghost,rect,id:e.pointerId,startX:e.clientX,startY:e.clientY}
     if(e.pointerType==='touch') ripple(e.clientX,e.clientY)
     uiAudio.pickup?.()
     move(e)
@@ -689,26 +716,39 @@ export function mount(root,platform){
     if(!drag || drag.id!==e.pointerId) return
     if(!drag.slot.hasPointerCapture(e.pointerId)) return cancel()
     move(e)
-    const {drop}=drag
-    cancel()
-    if(!drop){uiAudio.returnPiece?.();return}
+    const {drop,onBoard,startX,startY,index}=drag
     const challenge=view==='level'
+    cancel()
+    if(!drop){
+      uiAudio.returnPiece?.()
+      if(current().pending && onBoard && Math.hypot(e.clientX-startX,e.clientY-startY)>3){
+        const state=current()
+        delete state.pending
+        state.over=true
+        if(challenge) state.status='lost'
+        persist()
+        finishRoll()
+        showOutcome(challenge,0)
+      }
+      return
+    }
+    const color=current().tray[index].color
     const prior=Number(find('#score')?.dataset.shown??endless.score)
     finishRoll()
     const result=challenge?playLevel(level,...drop):place(endless,...drop,Math.random)
     if(!result) return
     if(challenge){
-      level=result.run
+      level=deferLoss(result.run)
       if(level.status==='won') campaign.passed[level.id-1]=true
     }else{
       const record=result.state.score>endless.best
-      endless=result.state
+      endless=deferLoss(result.state)
       if(record) endless.newRecord=true
     }
     persist()
     paint(!current().over && current().tray.every(Boolean))
     if(!challenge) countUp(prior,endless.score)
-    fx?.play(result.event)
+    fx?.play({...result.event,color})
     if(!current().over && current().tray.every(Boolean)) uiAudio.deal?.()
     if(e.pointerType==='touch' && endless.sound && !reducedMotion.matches){
       const {rows,cols,streak}=result.event
@@ -716,47 +756,48 @@ export function mount(root,platform){
       try { platform.haptic?.(kind) } catch {} // Device feedback cannot block results.
     }
     if(current().over){
-      // The terminal state is already saved and inert. Keep the final award
-      // in view, then reveal the dialog. Restored results skip this transition.
-      results()
-      const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
-      const lost=!challenge || level.status==='lost'
-      let delay=calm?445:result.event.cleared.length?780:460
-      if(lost){
-        if(endless.sound) uiAudio.fail?.(delay/1000)
-        notice=document.createElement('div')
-        notice.className='no-moves'
-        notice.setAttribute('role','status')
-        notice.textContent='Out of moves'
-        find('.well').append(notice)
-        const flash=notice.animate(calm?[{opacity:1},{opacity:1}]:[
-          {opacity:0,scale:'.7'}, {opacity:1,scale:'1.07',offset:.14},
-          {opacity:1,scale:'1',offset:.23},{opacity:1,scale:'1',offset:.9},
-          {opacity:0,scale:'1'}
-        ],{delay,duration:1100,fill:'backwards'})
-        const banner=notice
-        flash.onfinish=()=>banner.remove()
-        delay+=1100
-      }
-      const shade=find('.shade')
-      reveal=shade.animate([
-        {opacity:0,pointerEvents:'none'},
-        {opacity:1,pointerEvents:'none'}
-      ],{delay,duration:calm?1:115,fill:'backwards'})
-      const show=reveal
-      show.finished.then(()=>{
-        if(reveal!==show) return
-        if(challenge){
-          shade.classList.add('presented')
-          if(!hidden && endless.sound){
-            if(lost) uiAudio.almost?.()
-            else uiAudio.levelWin?.(level.id===15)
-          }
-        }
-        else celebrate()
-      },()=>{})
+      const delay=reducedMotion.matches?445:result.event.cleared.length?780:460
+      showOutcome(challenge,delay)
     }
   })
+  function showOutcome(challenge,delay){
+    results()
+    const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
+    const lost=!challenge || level.status==='lost'
+    if(lost){
+      if(endless.sound) uiAudio.fail?.(delay/1000)
+      notice=document.createElement('div')
+      notice.className='no-moves'
+      notice.setAttribute('role','status')
+      notice.textContent='Out of moves'
+      find('.well').append(notice)
+      const flash=notice.animate(calm?[{opacity:1},{opacity:1}]:[
+        {opacity:0,scale:'.7'}, {opacity:1,scale:'1.07',offset:.14},
+        {opacity:1,scale:'1',offset:.23},{opacity:1,scale:'1',offset:.9},
+        {opacity:0,scale:'1'}
+      ],{delay,duration:1100,fill:'backwards'})
+      const banner=notice
+      flash.onfinish=()=>banner.remove()
+      delay+=1100
+    }
+    const shade=find('.shade')
+    reveal=shade.animate([
+      {opacity:0,pointerEvents:'none'},
+      {opacity:1,pointerEvents:'none'}
+    ],{delay,duration:calm?1:115,fill:'backwards'})
+    const show=reveal
+    show.finished.then(()=>{
+      if(reveal!==show) return
+      if(challenge){
+        shade.classList.add('presented')
+        if(!hidden && endless.sound){
+          if(lost) uiAudio.almost?.()
+          else uiAudio.levelWin?.(level.id===15)
+        }
+      }
+      else celebrate()
+    },()=>{})
+  }
   // CSS grid handles layout. Recreate transient layers on density changes.
   function resize(){
     cancel()
