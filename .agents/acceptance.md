@@ -1,6 +1,6 @@
 # Burst Grid acceptance checklist
 
-[The product specification](../SPEC.md) describes the phone release verified at `d3e506a`. See the [handoff](../HANDOFF.md) for checkpoint status. Use the criteria below when reviewing changes. Record new approved decisions before assigning future work. Preserve unrelated behavior.
+[The product specification](../SPEC.md) describes the phone release verified at `6c0f5fc`. See the [handoff](../HANDOFF.md) for checkpoint status. Use the criteria below when reviewing changes. Record new approved decisions before assigning future work. Preserve unrelated behavior.
 
 ## Focused checks
 
@@ -29,7 +29,7 @@ Follow [AGENTS.md](../AGENTS.md). With the configured placeholder model commands
 
 ## Phone release cycle
 
-The current baseline passed 73 tests. Record actual counts for each future candidate.
+The current baseline passed 82 tests. Record actual counts for each future candidate.
 
 - Compare the 320×568, 360×646, 390×844, 412×915, 430×932, 768×1024 and landscape captures. Check the speaker, 2:3 menu art, pressed labels, square grid and unobstructed digits in 345. Check long scores and rotation.
 - Exercise fast taps and held presses on both modes, sound, Home, stage selection, tray pickup, restart, cancel, replay and sharing. Look for one activation, immediate feedback and no stale overlay. Scrolling must not start a level. Repeat with reduced motion.
