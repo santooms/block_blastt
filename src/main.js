@@ -307,10 +307,9 @@ export function mount(root,platform){
     }
     find('#board').innerHTML=s.board.map(c=>'<div>'+tile(c)+'</div>').join('')
     find('.tray').classList.toggle('dealing',deal)
-    find('.tray').innerHTML=s.tray.map((p,i)=>{
-      const blocked=p && !hasMove(s.board,[p])
-      return `<div data-slot="${i}" class="${blocked?'blocked':''}">${p?piece(p):''}</div>`
-    }).join('')
+    find('.tray').innerHTML=s.tray.map((p,i)=>
+      `<div data-slot="${i}">${p?piece(p):''}</div>`
+    ).join('')
   }
   function modal(html){
     cancel()
@@ -437,12 +436,7 @@ export function mount(root,platform){
       if(!blob||!button.isConnected) return
       if(button.dataset.action==='download') return platform.savePng(blob)
       const result=await platform.sharePng(blob).catch(()=>'unavailable')
-      if(result==='unavailable' && button.isConnected){
-        button.textContent='Save image'
-        button.setAttribute('aria-label','Save image')
-        button.removeAttribute('data-action')
-        button.onclick=()=>platform.savePng(blob)
-      }
+      if(result==='unavailable' && button.isConnected) platform.savePng(blob)
     }finally{button.disabled=false}
   }
   listen(root,'pointerdown',unlock)
