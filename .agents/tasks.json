@@ -2,29 +2,30 @@
   "shared_contracts": "Read .agents/acceptance.md for approved updates to the original spec.\nPreserve all unrelated interactions, labels and assets.\nKeep device services behind platform adapters.\nUse relative URLs for all game resources.\nNo third-party requests, accounts or ads.\nBoard cells are row-major with 0 empty and 1–6 palette indices.\nUse the existing fixed tile atlas and live state.\nSave data and the rules of both modes stay unchanged.\nUse loopback-only browser tests.\nRespect reduced motion and mute.\nKeep animations decorative and interruptible.\nUse only assigned files.\nNever alter the protected harness or assertions.\nTest only the scoped suite before integration.\nReport concrete blockers with evidence.",
   "tasks": [
     {
-      "id": "TASK-01",
-      "objective": "Responsive phone layout, tap effects, score and shared poster",
-      "requirements": [
-        "Follow Phone release cycle in acceptance.md. Preserve image aspect ratios, fix Android score strokes, unify latest poster. Update worker cache."
-      ],
       "allowed_files": [
         "style.css",
         "effects.css",
         "src/main.js",
+        "src/platform.js",
         "sw.js"
       ],
-      "test_cmd": "npm test -- tests/mobile.test.js tests/integration.test.js tests/screen.test.js tests/visual.test.js"
+      "test_cmd": "npm test -- tests/polish.test.js tests/integration.test.js tests/mobile.test.js tests/screen.test.js tests/feedback.test.js",
+      "requirements": [
+        "Revised AC1 AC12 AC20 and v11 cache"
+      ],
+      "objective": "Tray, menu and Share Score",
+      "id": "TASK-01"
     },
     {
-      "id": "TASK-02",
-      "objective": "Balance all game audio and raise loudness",
-      "requirements": [
-        "Follow Phone release cycle audio guidance and preserve relative clear intensity."
-      ],
       "allowed_files": [
         "src/audio.js"
       ],
-      "test_cmd": "npm test -- tests/mix.test.js tests/impact.test.js tests/effects.test.js"
+      "test_cmd": "npm test -- tests/impact.test.js tests/mix.test.js",
+      "requirements": [
+        "Revised AC21 preserve mix and mute"
+      ],
+      "objective": "Single-line combo impacts",
+      "id": "TASK-02"
     }
   ]
 }
