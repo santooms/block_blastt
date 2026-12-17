@@ -31,7 +31,7 @@ for(const [score,best,name] of [[57,266,'download.png'],[1234567890123456,234567
     },{version:1,score,best,board,tray:[null,{shape:'box',color:1},null],sound:true,over:true,streak:0})
     await page.goto(url)
     await button(page,'Endless').click()
-    const [download]=await Promise.all([page.waitForEvent('download'),button(page,'Download picture').click()])
+    const [download]=await Promise.all([page.waitForEvent('download'),button(page,'Share Score').click()])
     const bytes=await readFile(await download.path())
     if(evidence) await writeFile(join(evidence,name),bytes)
     const {labels,size,centers,seam}=await page.evaluate(async data=>{

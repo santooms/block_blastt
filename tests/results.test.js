@@ -60,9 +60,9 @@ test('mouse flick continues scrolling after release and settles',async t=>{
 
 test('desktop downloads a real PNG in one click even with Web Share available',async t=>{
   const page=await launch(t)
-  assert.ok(await button(page,'Download picture').isVisible())
+  assert.ok(await button(page,'Share Score').isVisible())
   assert.equal(await button(page,'Share high score').count(),0)
-  const [download]=await Promise.all([page.waitForEvent('download'),button(page,'Download picture').click()])
+  const [download]=await Promise.all([page.waitForEvent('download'),button(page,'Share Score').click()])
   assert.match(download.suggestedFilename(),/\.png$/i)
   const file=await readFile(await download.path())
   assert.deepEqual([...file.subarray(0,8)],[137,80,78,71,13,10,26,10])

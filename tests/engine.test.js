@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {SHAPES} from '../src/catalog.js'
-import {LEVELS} from '../src/levels.js'
+import {LEVELS,originalLevels} from '../src/levels.js'
 import {fresh,fits,hasMove,preview,place,startLevel,playLevel} from '../src/engine.js'
 
 const piece = (shape,color=3)=>({shape,color})
@@ -17,24 +17,53 @@ function random(seed){
 
 test('opening, reset, replacement sampling and deterministic streams',()=>{
   const rng=random(32), again=random(32)
+  const advanced={...boardState('dot'),score:249,best:249}
   const counts = new Map(Object.keys(SHAPES).map(k=>[k,0]))
+  const orientations=new Set()
   for(let i=0;i<4000;i++){
     const state=fresh(rng,91,false)
     assert.deepEqual(state,fresh(again,91,false))
     assert.deepEqual(state,{...boardState(),tray:state.tray,best:91,sound:false})
     assert.equal(state.tray.length,3)
-    for(const p of state.tray){
+    orientations.add(state.tray[0].shape)
+    const suffix=state.tray[0].shape==='bar'?'':'1'
+    assert.deepEqual(state.tray.map(p=>p.shape),['bar','pair','bar'].map(s=>s+suffix))
+    for(const p of state.tray) assert.ok(Number.isInteger(p.color)&&p.color>=1&&p.color<=6)
+    const deal=place(advanced,0,0,0,rng)
+    assert.deepEqual(deal,place(advanced,0,0,0,again))
+    for(const p of deal.state.tray){
       assert.ok(counts.has(p.shape))
       assert.ok(Number.isInteger(p.color)&&p.color>=1&&p.color<=6)
       counts.set(p.shape,counts.get(p.shape)+1)
     }
   }
+  assert.equal(orientations.size,2)
   const mean=12000/counts.size
   for(const count of counts.values()) assert.ok(Math.abs(count-mean)<mean*.3)
   const start=fresh(()=>0)
   assert.equal(start.sound,true)
   assert.equal(start.best,0)
-  assert.equal(new Set(start.tray.map(p=>p.shape)).size,1)
+  assert.equal(new Set(place(advanced,0,0,0,()=>0).state.tray.map(p=>p.shape)).size,1)
+})
+
+test('the opening clears one line and gap assistance transitions at 120 and 250',()=>{
+  for(const draw of [0,.99]){
+    const rng=()=>draw
+    let state=fresh(rng)
+    for(const [slot,pos] of [0,3,5].entries())
+      state=place(state,slot,draw?pos:0,draw?0:pos,rng).state
+    assert.deepEqual(state.board,empty())
+    assert.equal(state.score,18)
+    assert.ok(state.tray.some(p=>p.shape==='dot'))
+  }
+  const simple=/^(dot|pair1?|bar1?|four1?|box|corner[123]?)$/
+  for(const score of [119,120,249,250]){
+    const rng=random(125)
+    const source={...boardState('dot'),score:score-1,best:score-1}
+    const deals=Array.from({length:100},()=>place(source,0,0,0,rng).state.tray)
+    assert.equal(deals.every(tray=>tray.some(p=>p.shape==='dot')),score<250)
+    assert.equal(deals.flat().every(p=>simple.test(p.shape)),score<120)
+  }
 })
 
 test('all fixed orientations respect occupied offsets, edges and holes',()=>{
@@ -106,6 +135,7 @@ test('last legal position, exhausted partial tray and frozen results',()=>{
 
 test('blocked new batches rescue one slot, with all three slots reachable',()=>{
   const s=boardState(null,null,'dot')
+  s.score=s.best=249
   s.board=checker()
   const rng=random(893), rescues=new Set()
   for(let i=0;i<100;i++){
@@ -164,8 +194,16 @@ test('fixed trays wrap and never reroll even on a blocked refill',()=>{
 // strips above the reusable bottom three rows.
 function solution(level){
   const pieces=level.trays.flat()
-  const moves=[[0,7,level.board.slice(56).indexOf(0)]]
-  let spare=level.id===9?4:0, lines=1
+  const openings=[
+    [[6,0],[6,2],[7,4]],
+    [[6,0],[6,4],[7,6]],
+    [[6,0],[6,3],[6,6]],
+    [[5,1],[6,2],[6,6]],
+    [[6,0],[6,3],[7,6]]
+  ]
+  const opening=level!==originalLevels[level.id-1] && openings[level.id-1]
+  const moves=opening?opening.map(([r,c],slot)=>[slot,r,c]):[[0,7,level.board.slice(56).indexOf(0)]]
+  let spare=level.id===9?4:0, lines=opening?2:1
   while(lines<level.target){
     const shape=pieces[moves.length].shape
     let coords
@@ -188,6 +226,20 @@ function solution(level){
   }
   return moves
 }
+test('unmarked early saves retain the original layout and tray sequence',()=>{
+  for(const level of originalLevels.slice(0,5)){
+    let run=startLevel(level.id,true)
+    assert.deepEqual(run.board,level.board)
+    assert.notDeepEqual(run.board,startLevel(level.id).board)
+    for(const move of solution(level)){
+      const index=run.moves.length
+      assert.deepEqual(run.tray[move[0]],level.trays[Math.floor(index/3)][move[0]])
+      run=playLevel(run,...move).run
+      if(run.status==='won') break
+    }
+    assert.equal(run.status,'won')
+  }
+})
 for(let id=1;id<=15;id++) test('verified solution and replay for stage '+id,()=>{
   const level=LEVELS[id-1]
   const initial=startLevel(id)

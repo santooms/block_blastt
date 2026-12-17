@@ -61,6 +61,9 @@ test('level win has its own animated reveal and reachable next stage',async t=>{
   await page.clock.runFor(1500)
   const next=page.getByRole('button',{name:'Next level'})
   assert.ok(await next.isVisible())
+  await page.locator('.shade.presented').waitFor()
+  await page.evaluate(()=>Promise.all(document.getAnimations()
+    .filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))))
   if(evidence) await page.screenshot({path:join(evidence,'victory.png')})
   const panel=page.locator('[role=dialog]')
   assert.ok(await panel.evaluate(el=>el.getAnimations({subtree:true}).some(a=>

@@ -15,6 +15,9 @@ async function setup(t,{level=false,reduced=false}={}){
   await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
   await page.goto(url+'harness.html')
   await page.evaluate(async level=>{
+    const board=document.createElement('div')
+    board.id='board'
+    document.body.prepend(board)
     if(level)document.querySelector('#score').id='line-progress'
     window.labels=[]
     // Include text painted to canvas as well as DOM feedback.
@@ -32,6 +35,30 @@ async function setup(t,{level=false,reduced=false}={}){
   },level)
   return page
 }
+
+test('kick starts at the first clear, builds through six, and stops on non-clears',async t=>{
+  const page=await setup(t)
+  const kicks=await page.evaluate(moves=>{
+    fx.setSound(false)
+    return moves.map(move=>{
+      fx.play(move)
+      const impulse=document.querySelector('#board').getAnimations().find(a=>
+        a.effect.getKeyframes().some(frame=>frame.translate))
+      if(!impulse) return null
+      const amplitude=Math.max(...impulse.effect.getKeyframes().map(frame=>
+        Math.max(...frame.translate.split(' ').map(v=>Math.abs(parseFloat(v))))))
+      return {amplitude,duration:impulse.effect.getTiming().duration}
+    })
+  },[1,2,3,4,5,6,7,0].map(n=>event(n)).concat(event(1,2)))
+  assert.ok(kicks[0]?.amplitude>0)
+  for(let i=1;i<6;i++){
+    assert.ok(kicks[i].amplitude>=kicks[i-1].amplitude)
+    assert.ok(kicks[i].duration>kicks[i-1].duration)
+  }
+  assert.deepEqual(kicks[6],kicks[5])
+  assert.equal(kicks[7],null)
+  assert.ok(kicks[8].amplitude>kicks[0].amplitude)
+})
 
 async function feedback(page,move){
   await page.evaluate(move=>{labels.length=0;fx.play(move)},move)
