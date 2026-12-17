@@ -30,15 +30,15 @@ svg{width:1.2em;height:1.2em;fill:none;stroke:currentColor;stroke-width:2.5;stro
 .sky b:nth-child(11n):after,.sky b:nth-child(11n):before{position:absolute;content:'';inset:-7px 0;background:linear-gradient(transparent,white,transparent)}
 .sky b:nth-child(11n):after{rotate:90deg}
 @container (aspect-ratio < 1/1){
- .launch:before{position:absolute;content:'';inset:-15px 0;background:url(art/menu.png) center/100% 100%;z-index:-1}
- .launch{background:none!important;box-shadow:none!important}
- .top{top:max(21px,calc(5% - 10px))!important;right:0!important;transform:translateY(-50%);height:max(39px,6cqh)}
- .top .round{min-width:max(39px,6cqh);right:0}
- .launch:before{mask-image:radial-gradient(ellipse 5% 3.75% at 93.4% 4.9%,transparent 88%,black 100%)}
+ .launch:before{position:absolute;content:'';z-index:-1}
+ .launch{background:none;box-shadow:none}
+
+
+
  .top .round{opacity:1!important;width:100%;font-size:4.4cqw}
 }
 .home .sky:before,.home .sky:after,.map .sky:before,.map .sky:after{display:none}
-.launch{position:relative;width:min(100cqw,73cqh);height:100cqh;background:url(art/menu.png) center/100% 100%;box-shadow:0 0 48px #030732}
+.launch{position:relative;width:min(100cqw,73cqh);height:100cqh}
 h1{margin:0;font-size:1rem;pointer-events:none}
 h1 span,.mode span,.finish h2 span{opacity:0;position:absolute;pointer-events:none}
 .top{position:absolute;right:2.9%;top:2.25%;width:max(36px,8%);z-index:2}
@@ -282,17 +282,7 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   @media(hover:hover){
     .mode:hover:before{transform:scale(1.075);filter:brightness(1.06)}
   }
-  @container (aspect-ratio < 1/1){
-    .mode{overflow:hidden;border-radius:0}
-    .mode.endless{mask-image:linear-gradient(transparent,#000 12% 87%,transparent)}
-    .mode.levels{mask-image:linear-gradient(transparent,#000 9%)}
-    .mode:focus-visible{outline-offset:-18px}
-    .mode:before{
-      content:"";position:absolute;inset:0;
-      background:url(art/menu.png) center calc(-9cqh - 15px) / 100% calc(100cqh + 30px) no-repeat
-    }
-    .mode.levels:before{background-position:center calc(-45.4cqh - 15px)}
-  }
+
 }
 .stats p:first-child{position:relative;z-index:1}
 .stats b{font-variant-numeric:tabular-nums}
@@ -540,3 +530,94 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 @keyframes triumph{from{scale:1.6;translate:0 -60%;opacity:0}56%{scale:.86;translate:0 10%}76%{scale:1.12}}
 @keyframes miss{0%{translate:0 -40%;opacity:0}45%{translate:-7% 6%}62%{translate:5%}78%{translate:-2%}}
 
+/* One continuous illustration at its native 2:3 ratio. The sky fills
+   spare height. Crop only the outer stars on narrow phones. */
+@container (aspect-ratio < 1/1){
+  .launch{
+    --art:min(111vw,66.66cqh);
+    width:100cqw;height:calc(var(--art)*1.5);isolation:isolate
+  }
+  .launch:before{
+    inset:0 auto;left:50%;translate:-50% 0;width:var(--art);
+    background:url(art/menu.png) center / 100% auto no-repeat;
+    mask-image:radial-gradient(ellipse 6% 4.1% at 93.4% 4.9%,transparent 78%,black),
+      linear-gradient(transparent,black 2% 97%,transparent),
+      linear-gradient(90deg,transparent,black 4% 96%,transparent);
+    mask-composite:intersect
+  }
+  .launch .top{
+    inset:1% 0 auto auto;width:clamp(38px,10cqw,54px);height:auto;
+    aspect-ratio:1;transform:none
+  }
+  .launch .top .round{min-width:0;width:100%;height:100%;font-size:clamp(18px,5cqw,25px)}
+  .launch nav{inset:10% 0 0;grid-template-rows:40% 60%}
+  .launch .mode{overflow:visible;mask-image:none}
+  .launch .mode:before{
+    content:"";position:absolute;inset:0 auto;left:50%;translate:-50% 0;
+    width:var(--art);background:url(art/menu.png) center calc(var(--art)*-.15) / 100% auto no-repeat;
+    mask-image:linear-gradient(transparent,#000 12% 88%,transparent),
+      linear-gradient(90deg,transparent,black 4% 96%,transparent);
+    mask-composite:intersect;pointer-events:none
+  }
+  .launch .mode.levels:before{background-position:center calc(var(--art)*-.69)}
+  .launch .mode:focus-visible{outline-offset:-5px}
+  .map .sky{background-size:cover}
+}
+/* Avoid outlines through glyphs on Android variable fonts. Use the
+   composited silhouette for the navy border and the blue lower bevel. */
+#score{
+  letter-spacing:.035em;-webkit-text-stroke:0;
+  font-weight:900;font-variant-numeric:tabular-nums;
+  filter:drop-shadow(1px 0 #000636) drop-shadow(-1px 0 #000636)
+         drop-shadow(0 -1px #000636) drop-shadow(0 1px #000636)
+         drop-shadow(0 .075em #003aff) drop-shadow(0 .07em .055em #000325)
+}
+@container (aspect-ratio < 1/1){
+  .play{--size:min(calc(100cqw - 10px),62cqh,710px)}
+  .play header .round{width:clamp(38px,11cqw,56px)}
+  .play header{gap:1.6cqw}
+  .launch .mode:active{scale:1}
+  .tray{width:min(104%,100cqw)}
+  .level .play{gap:3cqh}
+  .play small svg{width:1.1em;max-width:none}
+}
+@container (max-width:490px) and (aspect-ratio < 1/1){
+  .play header{min-height:max(64px,10cqh)}
+  .level .play header{min-height:max(76px,11cqh);align-content:space-between;row-gap:6px}
+  .level-title{top:5px}
+  .play small{max-width:30%;top:auto;bottom:0}
+  .play small span{white-space:nowrap}
+  .play header .round:first-child{top:0}
+  .endless .play header .round:not(:first-child){align-self:flex-start}
+  .endless #score{top:5%;font-size:min(15cqw,8.6cqh)}
+}
+.tap-burst{
+  position:fixed;z-index:12;pointer-events:none;translate:-50% -50%;
+  width:clamp(66px,22vmin,110px);aspect-ratio:1;border-radius:50%;
+  color:#68faff;border:2px solid white;
+  box-shadow:0 0 12px currentColor,inset 0 0 12px currentColor;
+  background:radial-gradient(white,transparent 48%);
+  animation:tap-wave .39s cubic-bezier(.16,.77,.34,1) forwards
+}
+.tap-burst.gold{color:#ffdc49}
+.tap-burst i{
+  position:absolute;top:50%;left:47%;width:6%;height:24%;transform-origin:50% 0;
+  background:linear-gradient(white,currentColor);clip-path:polygon(50% 0,100% 35%,50% 100%,0 35%);
+  animation:tap-shard .38s ease-out forwards
+}
+.tap-burst i:nth-child(even){height:15%}
+@keyframes tap-wave{0%{scale:.24;opacity:1}42%{opacity:1}100%{scale:1.35;opacity:0}}
+@keyframes tap-shard{from{transform:translateY(55%)}to{transform:translateY(340%)}}
+button.pressed:enabled{filter:brightness(1.32) saturate(1.2)}
+@media(prefers-reduced-motion:reduce){button:active:enabled{scale:1}}
+@media(prefers-reduced-motion:no-preference){
+  .launch .mode.pressed:before{animation:mode-dip .32s ease-out both}
+  .launch .mode.pressed:after{animation:solar-flare .52s ease-out both}
+  .action.pressed:enabled,.round.pressed:enabled{scale:.9;transition-duration:.055s}
+  .action.pressed:after{animation:trigger-sheen .33s ease-out both}
+  .island button.pressed:enabled .face{animation:pad-down .23s ease-out both}
+  .ghost{animation:lift-in .19s ease-out}
+}
+@keyframes mode-dip{0%{transform:scale(1)}36%{transform:scale(.92)}100%{transform:scale(1.035)}}
+@keyframes pad-down{to{scale:.88;translate:0 8%;filter:brightness(1.3)}}
+@keyframes lift-in{from{scale:.74;filter:brightness(1.6)}65%{scale:1.08}}

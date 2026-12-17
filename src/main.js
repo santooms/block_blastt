@@ -49,14 +49,12 @@ async function asset(name){
   await image.decode()
   return image
 }
-// A downloadable run poster has its own layout. The phone share card
-// keeps its personal-best challenge and native share flow.
 async function downloadPoster(state){
   const [art,tiles]=await Promise.all([asset('poster'),asset('tiles')])
   const canvas=document.createElement('canvas')
   canvas.width=1024
   canvas.height=1536
-  const ctx=canvas.getContext('2d')
+  const ctx=canvas.getContext('2d',{willReadFrequently:true})
   ctx.drawImage(art,0,0,canvas.width,canvas.height)
   const number=fmt(state.score)
 
@@ -125,72 +123,6 @@ async function downloadPoster(state){
   return new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
 }
 
-async function imageOf(state){
-  const [art,tiles]=await Promise.all([asset('results'),asset('tiles')])
-  const canvas=document.createElement('canvas')
-  canvas.width=900
-  canvas.height=1280
-  const ctx=canvas.getContext('2d')
-  // The border and flares frame the live statistics, with no baked-in numbers.
-  ctx.drawImage(art,769,0,766,1024,0,0,900,1280)
-  const fill=ctx.createRadialGradient(450,330,0,450,330,580)
-  fill.addColorStop(0,'#184de1')
-  fill.addColorStop(1,'#020b43')
-  ctx.fillStyle=fill
-  ctx.fillRect(0,0,900,513)
-  ctx.fillRect(135,516,630,630)
-  for(let i=0;i<80;i++){
-    ctx.save()
-    ctx.translate(450,340)
-    ctx.rotate(i*Math.PI/40)
-    const length=275+(i*71)%170
-    ctx.beginPath()
-    ctx.moveTo(0,-7)
-    ctx.lineTo(length,0)
-    ctx.lineTo(0,10)
-    ctx.fillStyle=i%5?'#428fff30':'#ffffff50'
-    ctx.fill()
-    ctx.restore()
-  }
-  function label(text,y,size,gold=false){
-    ctx.font='italic 1000 '+size+'px "Arial Black",sans-serif'
-    ctx.textAlign='center'
-    ctx.lineWidth=size*.095
-    ctx.lineJoin='round'
-    ctx.strokeStyle='#020731'
-    ctx.strokeText(text,450,y,850)
-    const grad=ctx.createLinearGradient(0,y-size*.8,0,y)
-    grad.addColorStop(0,'white')
-    grad.addColorStop(.52,gold?'#fff700':'#fff')
-    grad.addColorStop(.92,gold?'#ffae00':'#b9eeff')
-    ctx.fillStyle=grad
-    ctx.fillText(text,450,y,850)
-  }
-  const gold=ctx.createLinearGradient(0,125,0,200)
-  gold.addColorStop(0,'#fffeda')
-  gold.addColorStop(.55,'#ffe200')
-  gold.addColorStop(1,'#f58200')
-  ctx.fillStyle=gold
-  ctx.shadowBlur=18
-  ctx.shadowColor='#ff9a00'
-  ctx.fill(new Path2D('M402 147L430 164L450 129L470 164L498 147L488 193H412Z M413 198H487V205H413Z'))
-  ctx.shadowBlur=0
-  label('BURST GRID',105,91,true)
-  label('PERSONAL BEST',269,52,true)
-  label(fmt(state.best),389,139,true)
-  label('Think you can beat '+fmt(state.best)+'?',448,43)
-  label('FINAL SCORE  '+fmt(state.score),499,39)
-  ctx.fillStyle='#01062c'
-  ctx.fillRect(141,520,618,618)
-  state.board.forEach((color,i)=>{
-    const [x,y,w,h]=sprites[color]
-    ctx.save()
-    if(color===6) ctx.filter='hue-rotate(18deg) brightness(1.22)'
-    ctx.drawImage(tiles,x,y,w,h,147+i%8*76,526+(i>>3)*76,73,73)
-    ctx.restore()
-  })
-  return new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
-}
 function restoreCampaign(data){
   const active=data.active
   if(!active || (active.id>1 && !data.passed[active.id-2])) return null
@@ -292,6 +224,7 @@ export function mount(root,platform){
   function screen(name,html){
     cancel()
     silence()
+    poster=null
     view=name
     root.className=name
     root.innerHTML=sky(name)+html
@@ -365,10 +298,10 @@ export function mount(root,platform){
       find('#score').textContent=fmt(s.score)
       find('#best').textContent=fmt(s.best)
       const width=find('#board').offsetWidth
-      for(const [selector,ratio] of [['#score',.34],['small',.22]]){
+      for(const [selector,ratio] of [['#score',.39],['small',.16]]){
         const label=find(selector)
         label.style.removeProperty('font-size')
-        const max=width*ratio
+        const max=selector==='small' && label.offsetTop>0.55*label.parentElement.clientHeight ? width*.28 : width*ratio
         if(label.scrollWidth>max) label.style.fontSize=parseFloat(getComputedStyle(label).fontSize)*max/label.scrollWidth+'px'
       }
     }
@@ -474,13 +407,16 @@ export function mount(root,platform){
     }
     advance()
   }
+  let poster
   function results(){
     const win=level?.status==='won'
     const final=win&&level.id===15
     const homeButton=round('home','Home')
     if(view==='endless'){
+      // Prepare locally so the share gesture need not wait for PNG encoding.
+      poster=downloadPoster(endless).catch(()=>null)
       const action=matchMedia('(max-width: 600px), (pointer: coarse)').matches
-        ?btn('share','Share High Score','action alt','Share high score')
+        ?btn('share','Share Score','action alt')
         :btn('download','Share Score','action alt','Share Score')
       modal(`<h2><span>Game over</span></h2>
         <div class="stats"><p><span>Score</span><b>0</b></p>
@@ -497,7 +433,7 @@ export function mount(root,platform){
     const snapshot=endless
     button.disabled=true
     try{
-      const blob=await (button.dataset.action==='download'?downloadPoster(snapshot):imageOf(snapshot))
+      const blob=await poster || await downloadPoster(snapshot)
       if(!blob||!button.isConnected) return
       if(button.dataset.action==='download') return platform.savePng(blob)
       const result=await platform.sharePng(blob).catch(()=>'unavailable')
@@ -553,6 +489,48 @@ export function mount(root,platform){
       case 'download':
       case 'share': share(b); break
     }
+  })
+
+  // A short release burst survives navigation, even when the pressed
+  // button has already been replaced by the destination screen.
+  let pressed,burst
+  function releasePress(){
+    pressed?.classList.remove('pressed')
+    pressed=null
+  }
+  listen(root,'pointerdown',e=>{
+    if(!e.isPrimary || e.pointerType!=='touch') return
+    releasePress()
+    pressed=e.target.closest('button:enabled')
+    pressed?.classList.add('pressed')
+  })
+  for(const type of ['pointerup','pointercancel','lostpointercapture']){
+    listen(window,type,e=>{if(e.isPrimary) releasePress()})
+  }
+  listen(window,'blur',releasePress)
+  function ripple(x,y,gold=false){
+    if(hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    burst?.remove()
+    const light=document.createElement('div')
+    burst=light
+    light.className='tap-burst'+(gold?' gold':'')
+    light.setAttribute('aria-hidden','true')
+    light.style.left=x+'px'
+    light.style.top=y+'px'
+    for(let i=0;i<10;i++){
+      const shard=document.createElement('i')
+      shard.style.rotate=i*36+'deg'
+      light.append(shard)
+    }
+    root.append(light)
+    light.addEventListener('animationend',e=>{
+      if(e.target===light) light.remove()
+    })
+  }
+  listen(root,'click',e=>{
+    const b=e.target.closest('button')
+    if(!b || e.pointerType!=='touch' && !e.sourceCapabilities?.firesTouchEvents) return
+    ripple(e.clientX,e.clientY,b.matches('.levels,[data-stage],.action:not(.alt)'))
   })
 
   // Touch uses native momentum scrolling. Capture a mouse only once it
@@ -693,6 +671,7 @@ export function mount(root,platform){
     slot.setPointerCapture(e.pointerId)
     root.append(ghost)
     drag={slot,index,w,h,ghost,id:e.pointerId}
+    if(e.pointerType==='touch') ripple(e.clientX,e.clientY)
     uiAudio.pickup?.()
     move(e)
   })
@@ -787,7 +766,7 @@ export function mount(root,platform){
     if(hidden===!visible || disposed) return
     hidden=!visible
     syncAudio()
-    if(hidden){cancel();silence();persist()}
+    if(hidden){releasePress();burst?.remove();cancel();silence();persist()}
     else resize()
   })
   home()
