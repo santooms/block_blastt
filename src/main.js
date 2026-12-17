@@ -472,7 +472,7 @@ export function mount(root,platform){
       find('.stats').style.setProperty('--digits',fmt(endless.best).length)
       find('.shade').classList.add('finish')
     }
-    else modal(`<h2>${final?'★ Campaign complete!':win?'Level passed!':'Level failed'}</h2>
+    else modal(`<h2>${final?'Campaign complete!':win?'Level passed!':'Level failed'}</h2>
       ${win&&!final?btn('next','Next level'):''}${btn('retry','Retry')}${btn('levels','Map','action alt')}${homeButton}`)
   }
   async function share(button){
@@ -630,17 +630,31 @@ export function mount(root,platform){
     }
     glide=requestAnimationFrame(step)
   }
-  function islandCue(e){
-    if(view!=='map' || hidden || !unlocked || !endless.sound || grab || velocity)return
-    const island=e.target.closest('.island')
-    if(!island || !island.querySelector('button:enabled'))return
-    if(e.type==='pointerover'){
-      if(e.pointerType!=='mouse' || e.buttons || island.contains(e.relatedTarget))return
-    }else if(!e.target.matches('button:focus-visible'))return
-    uiAudio.hover?.()
+  // Navigation can put a new destination under a stationary cursor.
+  // Wait for actual mouse movement before lighting it or playing a cue.
+  let hoveredIsland
+  function islandCue(island){
+    if(!island || hidden || !unlocked || !endless.sound || grab || velocity)return
+    if(island.querySelector('button:enabled'))uiAudio.hover?.()
   }
-  listen(root,'pointerover',islandCue)
-  listen(root,'focusin',islandCue)
+  listen(root,'pointermove',e=>{
+    if(e.pointerType!=='mouse' || e.buttons)return
+    if(view==='home'){
+      const launch=e.target.closest('.launch')
+      if(launch && !launch.hasAttribute('data-mouse'))launch.setAttribute('data-mouse','')
+    }
+    if(view!=='map')return
+    const island=e.target.closest('.island')
+    if(hoveredIsland===island)return
+    hoveredIsland=island
+    islandCue(island)
+  })
+  listen(root,'pointerout',e=>{
+    if(hoveredIsland && !hoveredIsland.contains(e.relatedTarget))hoveredIsland=null
+  })
+  listen(root,'focusin',e=>{
+    if(view==='map' && e.target.matches('button:focus-visible'))islandCue(e.target.closest('.island'))
+  })
   listen(root,'wheel',e=>{
     const map=e.target.closest('.islands')
     if(!map || !e.deltaY || e.ctrlKey || reducedMotion.matches || !e.cancelable) return
