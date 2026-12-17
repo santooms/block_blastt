@@ -1,1 +1,30 @@
-/* S1 */
+const scope=self.registration.scope
+const prefix='burst-grid:'+scope+':'
+const cacheName=prefix+'v1'
+const shell=['index.html','style.css','effects.css',
+  ...['audio','browser','catalog','effects','engine','levels','main','platform','save']
+    .map(name=>'src/'+name+'.js')]
+
+self.addEventListener('install',event=>{
+  event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(shell)))
+})
+
+self.addEventListener('activate',event=>{
+  event.waitUntil((async()=>{
+    const keys=await caches.keys()
+    await Promise.all(keys.filter(key=>key.startsWith(prefix) && key!==cacheName)
+      .map(key=>caches.delete(key)))
+    await self.clients.claim()
+  })())
+})
+
+self.addEventListener('fetch',event=>{
+  const {request}=event
+  if(request.method!=='GET' || !request.url.startsWith(scope)) return
+  const path=new URL(request.url).pathname.slice(new URL(scope).pathname.length) || 'index.html'
+  if(!shell.includes(path)) return
+  event.respondWith((async()=>{
+    const cache=await caches.open(cacheName)
+    return await cache.match(new URL(path,scope).href) || fetch(request)
+  })())
+})
