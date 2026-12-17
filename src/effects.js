@@ -59,7 +59,16 @@ export function createEffects(overlay,audio){
     const combo=streak>1 && label('COMBO ×'+streak,comboY,'burst-combo')
     if(combo && combo.offsetWidth>size*.85) combo.style.fontSize=(size*.11*size*.85/combo.offsetWidth)+'px'
     if(!calm){
-      if(lines>1) animate(board,[{translate:'0 0'},{translate:'2px 3px'},{translate:'-2px -2px'},{translate:'0 0'}],175,105)
+      if(lines){
+        const power=Math.min(6,streak)+Math.min(2,lines-1)
+        const kick=Math.min(unit*.21,1.6+power*1.45)
+        const frames=[[0,0],[.65,1],[-1,-.62],[.72,.32],[-.4,.16],[.17,-.21],[0,0]]
+          .map(([x,y])=>({translate:`${x*kick}px ${y*kick}px`}))
+        const surface=board?.closest('.play')??board
+        if(surface) animations.push(surface.animate(frames,{
+          id:'clear-kick',duration:145+power*23,delay:105,easing:'linear'
+        }))
+      }
       if(award){
         animate(target,[{scale:'1'},{scale:'1.19'},{scale:'1'}],205,impact)
         animate(award,[{scale:'.7',opacity:0},{scale:'1.13',opacity:1,offset:.17},

@@ -183,6 +183,35 @@ export function createAudio(){
   return {
     play,
     menu,
+    pickup(){
+      withAudio(now=>tone(320,now,.11,.06,740))
+    },
+    returnPiece(){
+      withAudio(now=>tone(265,now,.16,.085,104,'triangle'))
+    },
+    deal(){
+      withAudio(now=>[523,659,784].forEach((hz,i)=>tone(hz,now+.15+i*.07,.17,.048)))
+    },
+    almost(){
+      // A hopeful lift that droops into a low, unresolved sigh.
+      withAudio(now=>{
+        tone(370,now,.32,.14,415,'triangle')
+        tone(392,now+.17,.53,.2,294,'triangle')
+        tone(294,now+.48,1.16,.23,196,'triangle')
+        tone(147,now+.48,1.32,.17,98)
+        tone(440,now+.51,.88,.06,294)
+      })
+    },
+    levelWin(final){
+      withAudio(now=>{
+        const notes=final?[392,494,587,784,988,1175,1568]:[523,659,784,1047]
+        notes.forEach((hz,i)=>{
+          const at=now+i*.095
+          tone(hz,at,.62,.115)
+          tone(hz/2,at,.49,.08,hz/2,'triangle')
+        })
+      })
+    },
     tally(progress=0){
       withAudio(now=>{
         const hz=810+1050*progress

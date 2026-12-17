@@ -194,7 +194,7 @@ async function imageOf(state){
 function restoreCampaign(data){
   const active=data.active
   if(!active || (active.id>1 && !data.passed[active.id-2])) return null
-  let run=startLevel(active.id)
+  let run=startLevel(active.id,active.id<=5 && active.layout!==2)
   for(const move of active.moves){
     run=playLevel(run,...move)?.run
     if(!run) return null
@@ -235,6 +235,7 @@ export function mount(root,platform){
   function persist(){
     save(storage,endless)
     const active=level?.status==='playing'?{id:level.id,moves:level.moves}:null
+    if(active && level.id<=5 && !level.legacy) active.layout=2
     saveLevels(storage,{...campaign,active})
   }
   if(campaign.active && !level) saveLevels(storage,{...campaign,active:null})
@@ -480,7 +481,7 @@ export function mount(root,platform){
     if(view==='endless'){
       const action=matchMedia('(max-width: 600px), (pointer: coarse)').matches
         ?btn('share','Share High Score','action alt','Share high score')
-        :btn('download','Download Picture','action alt','Download picture')
+        :btn('download','Share Score','action alt','Share Score')
       modal(`<h2><span>Game over</span></h2>
         <div class="stats"><p><span>Score</span><b>0</b></p>
         <p>Best ${svg('crown')}<b>${fmt(endless.best)}</b></p></div>
@@ -683,6 +684,8 @@ export function mount(root,platform){
     const p=current().tray[index]
     if(!p) return
     e.preventDefault()
+    // Stop the impact kick before measuring the next drop.
+    for(const a of find('.play').getAnimations()) if(a.id==='clear-kick') a.cancel()
     const [w,h]=dimensions(p.shape)
     const ghost=slot.firstElementChild.cloneNode(true)
     ghost.classList.add('ghost')
@@ -690,6 +693,7 @@ export function mount(root,platform){
     slot.setPointerCapture(e.pointerId)
     root.append(ghost)
     drag={slot,index,w,h,ghost,id:e.pointerId}
+    uiAudio.pickup?.()
     move(e)
   })
   listen(root,'pointermove',move)
@@ -702,7 +706,7 @@ export function mount(root,platform){
     move(e)
     const {drop}=drag
     cancel()
-    if(!drop) return
+    if(!drop){uiAudio.returnPiece?.();return}
     const challenge=view==='level'
     const prior=Number(find('#score')?.dataset.shown??endless.score)
     finishRoll()
@@ -720,6 +724,7 @@ export function mount(root,platform){
     paint(!current().over && current().tray.every(Boolean))
     if(!challenge) countUp(prior,endless.score)
     fx?.play(result.event)
+    if(!current().over && current().tray.every(Boolean)) uiAudio.deal?.()
     platform.haptic?.(result.event.cleared.length?'clear':'placement')
     if(current().over){
       // The terminal state is already saved and inert. Keep the final award
@@ -752,7 +757,13 @@ export function mount(root,platform){
       const show=reveal
       show.finished.then(()=>{
         if(reveal!==show) return
-        if(challenge) shade.classList.add('presented')
+        if(challenge){
+          shade.classList.add('presented')
+          if(!hidden && endless.sound){
+            if(lost) uiAudio.almost?.()
+            else uiAudio.levelWin?.(level.id===15)
+          }
+        }
         else celebrate()
       },()=>{})
     }

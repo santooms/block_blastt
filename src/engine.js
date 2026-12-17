@@ -1,5 +1,5 @@
 import {SHAPES, COLORS} from './catalog.js'
-import {LEVELS} from './levels.js'
+import {LEVELS,originalLevels} from './levels.js'
 
 const shapes = Object.keys(SHAPES)
 const axis = Array.from({length:8}, (_,i)=>i)
@@ -16,10 +16,23 @@ export function hasMove(board,tray){
   return tray.some(piece=>piece && axis.some(r=>axis.some(c=>fits(board,piece,r,c))))
 }
 
-function deal(board,rng){
+const starter=['pair','pair1','bar','bar1','box','corner','corner1','corner2','corner3','four','four1']
+function deal(board,rng,score=0){
+  const color=()=>1+Math.floor(rng()*(COLORS.length-1))
+  if(score===0){
+    const suffix=rng()<.5?'':'1'
+    return ['bar','pair','bar'].map(shape=>({shape:shape+suffix,color:color()}))
+  }
+  const pool=score<120?starter:shapes
   const tray=Array.from({length:3},()=>({
-    shape:pick(shapes,rng), color:1+Math.floor(rng()*(COLORS.length-1))
+    shape:pick(pool,rng), color:color()
   }))
+  // Offer a gap filler while the player builds up a score.
+  if(score<250){
+    const available=pool.filter(shape=>hasMove(board,[{shape}]))
+    for(const p of tray) if(available.length&&!hasMove(board,[p])) p.shape=pick(available,rng)
+    pick(tray,rng).shape='dot'
+  }
   if(!hasMove(board,tray)){
     const available=shapes.filter(shape=>hasMove(board,[{shape}]))
     if(available.length) pick(tray,rng).shape=pick(available,rng)
@@ -70,7 +83,7 @@ function commit(state,slot,row,col,refill){
   const score=state.score+points
   let tray=state.tray.slice()
   tray[slot]=null
-  if(!tray.some(Boolean)) tray=refill(board)
+  if(!tray.some(Boolean)) tray=refill(board,score)
   return {
     state:{...state,board,tray,score,best:Math.max(state.best,score),streak,over:!hasMove(board,tray)},
     event:{...footprint,cleared,points,streak}
@@ -78,21 +91,22 @@ function commit(state,slot,row,col,refill){
 }
 
 export function place(state,slot,row,col,rng){
-  return commit(state,slot,row,col,board=>deal(board,rng))
+  return commit(state,slot,row,col,(board,score)=>deal(board,rng,score))
 }
 
 const fixedTray=(level,index)=>level.trays[index%level.trays.length].map(piece=>({...piece}))
 
-export function startLevel(id){
-  const level=LEVELS[id-1]
+export function startLevel(id,legacy=false){
+  const level=(legacy?originalLevels:LEVELS)[id-1]
   if(!level || level.id!==id) return null
   return {...initial(level.board.slice(),fixedTray(level,0),0,true),
-    id,moves:[],lines:0,target:level.target,status:'playing'}
+    id,legacy,moves:[],lines:0,target:level.target,status:'playing'}
 }
 
 export function playLevel(run,slot,row,col){
   if(run.status!=='playing') return null
-  const result=commit(run,slot,row,col,()=>fixedTray(LEVELS[run.id-1],Math.floor((run.moves.length+1)/3)))
+  const level=(run.legacy?originalLevels:LEVELS)[run.id-1]
+  const result=commit(run,slot,row,col,()=>fixedTray(level,Math.floor((run.moves.length+1)/3)))
   if(!result) return null
   const {state,event}=result
   const moves=[...run.moves,[slot,row,col]]
