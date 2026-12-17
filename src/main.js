@@ -186,10 +186,9 @@ export function mount(root,platform){
     let last=from
     function tick(){
       const fraction=Math.min(1,(performance.now()-start)/duration)
-      // Show every step for ordinary awards, even on slower displays.
-      // Very large combos catch up within the animation budget.
+      // Never jump over an integer, even when frames arrive late.
       const expected=from+Math.floor((to-from)*fraction)
-      const shown=to-from<=50?Math.min(last+1,expected):expected
+      const shown=Math.min(last+1,expected)
       if(shown>=to) return finishRoll()
       last=shown
       score.dataset.shown=shown
