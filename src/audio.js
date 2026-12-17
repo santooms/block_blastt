@@ -138,9 +138,37 @@ export function createAudio(){
   return {
     play,
     menu,
-    tally(){},
-    impact(){},
-    victory(){},
+    tally(progress=0){
+      withAudio(now=>{
+        const hz=810+1050*progress
+        tone(hz,now,.046,.098,hz*.76,'triangle')
+        tone(hz*2.63,now,.034,.036)
+        tone(455,now+.013,.027,.062,198)
+      })
+    },
+    impact(){
+      withAudio(now=>{
+        tone(2370,now,.048,.115,196,'triangle')
+        tone(320,now,.135,.24,68,'triangle')
+        tone(116,now+.008,.44,.31,34)
+      })
+    },
+    victory(){
+      withAudio(now=>{
+        // A latch snaps open, then coins scatter and ring at irregular intervals.
+        tone(675,now,.085,.16,144,'triangle')
+        tone(154,now,.33,.21,52)
+        for(let i=0;i<18;i++){
+          const at=now+.024+i*.024+i*i*.002+.009*Math.sin(i*7.9)
+          const hz=1830+716*Math.sin(i*2.41)
+          const level=.093-i*.003
+          // Inharmonic resonances and a closely detuned shimmer.
+          tone(hz,at,.48,level)
+          tone(hz+13,at+.006,.32,level*.48)
+          tone(hz*2.38,at,.14,level*.39)
+        }
+      })
+    },
     click(){
       withAudio(now=>{
         tone(610,now,.062,.13,175,'triangle')
