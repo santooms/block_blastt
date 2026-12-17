@@ -143,6 +143,16 @@ export function createAudio(){
     const power=Math.min(1,Math.max(0,lines-2)/4)
     tone(104,hit+.008,.54+.14*power,(.27+.09*power)*strength,43-10*power)
 
+    // A separate, short tile snap cuts through the bell on small speakers.
+    // Later streaks scatter extra chips without changing simultaneous clears.
+    if(lines===1){
+      const step=Math.min(6,streak)-2
+      const snap=hit+.068
+      tone(1180+step*160,snap,.085,.17+step*.018,310,'triangle')
+      if(step>=1) tone(1740+step*170,snap+.055,.07,.1+step*.017,540,'triangle')
+      if(step>=3) tone(2900,snap+.105,.06,.13,710,'triangle')
+    }
+
     // A sharp crack gives way to scattered, progressively softer chip impacts.
     // Reuse the same noise texture, stretching it for larger bursts.
     if(!debris){

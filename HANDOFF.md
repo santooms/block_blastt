@@ -21,9 +21,13 @@ On HTTP LAN, **Share Score** downloads immediately when native sharing is unavai
 - Show Out of moves before both loss panels. On Endless results show score and best, but export only the latest score with “Think you can beat {score}?” and the true final board.
 - Use focused checks for routine feedback, including batches of small fixes. Keep the full pipeline for new gameplay, major releases and other high-risk work per AGENTS.md. Previous assignments are complete. Record focused changes separately from the last verified S3 release.
 
+## Focused audio update after S3
+
+Cache v12 adds a distinct bright snap to consecutive single clears from ×2, with extra chips at ×3 and ×5. The first single and simultaneous clears are unchanged. Check on phone speakers. This is a focused revision after the tagged release.
+
 ## Verification record
 
-- Approved phone feedback updates AC1, AC12, AC20 and AC21. Try non-fitting pieces normally. Check single-line impacts from ×2 to ×6, the seamless portrait menu and one-tap Share Score. The worker uses v11.
+- Approved phone feedback updates AC1, AC12, AC20 and AC21. Try non-fitting pieces normally. Check single-line impacts from ×2 to ×6, the seamless portrait menu and one-tap Share Score. The verified build used v11.
 - S2 8a32e7c had 68 passes and five expected assertion failures. The scoped UI and audio gates passed. S3 passed 73/73 with independent review. The previous mobile baseline remains tagged S3-verified-1797518129430.
 - Offline bass RMS rose from 0.0274 at ×2 to 0.0447 at ×6 compared with 0.0489 for two simultaneous lines. Muted combo output was zero. Desktop and emulated native phone PNGs matched byte for byte.
 - Evidence and independent review are in the Codex session work/burst-d3e506a4-wIyvE9 and work/review.json outside the checkout. Physical phone acceptance remains open.

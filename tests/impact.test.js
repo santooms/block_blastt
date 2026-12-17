@@ -46,7 +46,7 @@ test('AC9/21 simultaneous clears hit harder and leave a brief debris tail',async
       const detail=samples.map((x,i)=>x-(samples[i-1]??0))
       const envelope=Array.from({length:50},(_,i)=>rms(samples,i*20,i*20+20))
       return {peak:samples.reduce((peak,x)=>Math.max(peak,Math.abs(x)),0),
-        attackRms:rms(samples,90,220),bassRms:rms(bass,90,260),
+        snapRms:rms(samples,158,188),chipsRms:rms(samples,213,246),attackRms:rms(samples,90,220),bassRms:rms(bass,90,260),
         tailRms:rms(samples,350,650),tailDetailRms:rms(detail,350,650),
         after800ms:rms(samples,800,1000),
         audibleEndMs:20*(1+envelope.findLastIndex(x=>x>.001)),rmsPer20ms:envelope}
@@ -72,10 +72,12 @@ test('AC9/21 simultaneous clears hit harder and leave a brief debris tail',async
   assert.ok(double.tailRms>single.tailRms*2,'missing debris energy')
   assert.ok(double.tailDetailRms>single.tailDetailRms*2,'missing higher-frequency debris')
   assert.equal(report.mutedCombo.peak,0)
+  assert.ok(report.combos[0].snapRms>single.snapRms*1.35,'second clear needs a separate audible snap')
+  assert.ok(report.combos[1].chipsRms>report.combos[0].chipsRms*1.35,'third clear needs an extra chip impact')
   let last=single
   for(const [i,combo] of report.combos.entries()){
-    assert.ok(combo.bassRms>last.bassRms,'bass impact should rise at ×'+(i+2))
-    assert.ok(combo.tailDetailRms>single.tailDetailRms*1.5,'missing debris at ×'+(i+2))
+    assert.ok(combo.bassRms>last.bassRms,'bass impact should rise at Ã—'+(i+2))
+    assert.ok(combo.tailDetailRms>single.tailDetailRms*1.5,'missing debris at Ã—'+(i+2))
     last=combo
   }
   assert.ok(last.bassRms>=double.bassRms*.8 && last.bassRms<double.bassRms,
