@@ -29,31 +29,85 @@ function helpfulDiagonals(board,rescue){
     fits(board,{shape},r,c)&&(rescue||SHAPES[shape].some(([y,x])=>rows[r+y]===1||cols[c+x]===1))
   )))
 }
+// Count occupied cells in each local row and column of a shape once.
+const profiles=Object.fromEntries(shapes.map(shape=>{
+  const rows=[],cols=[]
+  for(const [y,x] of SHAPES[shape]){
+    rows[y]=(rows[y]??0)+1
+    cols[x]=(cols[x]??0)+1
+  }
+  return [shape,{rows,cols}]
+}))
+
+function preferredShapes(board,available){
+  const holes=new Uint8Array(16).fill(8)
+  board.forEach((cell,i)=>{
+    if(cell){holes[i>>3]--;holes[8+i%8]--}
+  })
+  // Even the longest bar cannot bring a line with seven holes down to one.
+  if(holes.every(n=>n>6))return []
+  let bestLines=0,bestClose=0,bestSize=0
+  const winners=new Set(),setups=new Set()
+  for(const shape of available){
+    const {rows,cols}=profiles[shape]
+    const size=SHAPES[shape].length
+    for(let r=0;r<=8-rows.length;r++)for(let c=0;c<=8-cols.length;c++){
+      if(!fits(board,{shape},r,c))continue
+      let lines=0,close=0
+      for(let i=0;i<rows.length+cols.length;i++){
+        const row=i<rows.length
+        const index=row?i:i-rows.length
+        const before=holes[(row?r:8+c)+index]
+        const left=before-(row?rows:cols)[index]
+        if(left===0){
+          lines++
+          if(before<=2)close++
+        }else if(left===1)setups.add(shape)
+      }
+      if(!lines)continue
+      // The bonus is identical for equal line counts at a given streak.
+      const rank=lines-bestLines || close-bestClose || size-bestSize
+      if(rank>0){
+        winners.clear()
+        bestLines=lines
+        bestClose=close
+        bestSize=size
+      }
+      if(rank>=0)winners.add(shape)
+    }
+  }
+  return [...(winners.size?winners:setups)]
+}
+
 function deal(board,rng,score=0){
   const color=()=>1+Math.floor(rng()*(COLORS.length-1))
   if(score===0){
     const suffix=rng()<.5?'':'1'
     return ['bar','pair','bar'].map(shape=>({shape:shape+suffix,color:color()}))
   }
-  const pool=score<120?starter:shapes
+  const pool=score<600?starter:shapes
   const tray=Array.from({length:3},()=>({
     shape:pick(pool,rng), color:color()
   }))
-  if(score<250 || !hasMove(board,tray)){
-    const available=pool.filter(shape=>hasMove(board,[{shape}]))
-    if(!available.length){
-      const rescue=score>=120?helpfulDiagonals(board,true):[]
-      if(rescue.length)pick(tray,rng).shape=pick(rescue,rng)
-      return tray
-    }
-    if(score<250){
-      for(const p of tray)if(!hasMove(board,[p]))p.shape=pick(available,rng)
-    }else pick(tray,rng).shape=pick(available,rng)
+  const available=pool.filter(shape=>hasMove(board,[{shape}]))
+  if(!available.length){
+    const rescue=score>=600?helpfulDiagonals(board,true):[]
+    if(rescue.length)pick(tray,rng).shape=pick(rescue,rng)
+    return tray
   }
-  if(score>=120){
+  if(score<1250){
+    for(const p of tray)if(!available.includes(p.shape))p.shape=pick(available,rng)
+  }
+  const preferred=preferredShapes(board,available)
+  let priority
+  if(preferred.length || !hasMove(board,tray)){
+    priority=pick(tray,rng)
+    priority.shape=pick(preferred.length?preferred:available,rng)
+  }
+  if(score>=600){
     const helpful=helpfulDiagonals(board,false)
     if(helpful.length && rng()<1-(shapes.length/(shapes.length+helpful.length))**3)
-      pick(tray,rng).shape=pick(helpful,rng)
+      pick(tray.filter(piece=>piece!==priority),rng).shape=pick(helpful,rng)
   }
   return tray
 }
@@ -97,7 +151,7 @@ function commit(state,slot,row,col,refill){
   }
   const lines=rows.length+cols.length
   const streak=lines ? state.streak+1 : 0
-  const points=cells.length+10*lines**2*streak
+  const points=5*(cells.length+10*lines**2*streak)
   const score=state.score+points
   let tray=state.tray.slice()
   tray[slot]=null

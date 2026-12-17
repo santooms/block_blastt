@@ -1,5 +1,5 @@
 import {SHAPES,COLORS} from './catalog.js'
-import {LEVELS} from './levels.js'
+import {LEVELS,originalLevels} from './levels.js'
 
 const endless='burst-grid.v1'
 const campaign='burst-grid.levels.v1'
@@ -19,12 +19,15 @@ function snapshot(s){
 }
 
 function progress(data){
-  if(data?.version!==1 || !list(data.passed,LEVELS.length,v=>typeof v==='boolean')) return null
+  if(data?.version!==1)return null
   const {active,passed}=data
-  const valid=count(active?.id) && active.id>=1 && active.id<=LEVELS.length &&
+  const length=passed?.length
+  if(length!==originalLevels.length && length!==LEVELS.length)return null
+  if(!list(passed,length,v=>typeof v==='boolean'))return null
+  const valid=count(active?.id) && active.id>=1 && active.id<=length &&
     validPending(active) && Array.isArray(active.moves) && active.moves.every(move=>
       list(move,3,(n,i)=>count(n) && n<(i===0?3:8)))
-  return {version:1,passed,active:valid?active:null}
+  return {version:1,passed:passed.concat(Array(LEVELS.length-length).fill(false)),active:valid?active:null}
 }
 
 function read(storage,key,validate){
