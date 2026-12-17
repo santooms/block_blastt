@@ -67,7 +67,10 @@
 /* Keep the HUD clear of the board and safe area on wide tablets. */
 @container (min-width:491px) and (min-height:551px) {
   .level .play { gap: 2.7cqh }
-  .play small { left: max(13%, clamp(42px, 8cqmin + 7px, 63px)) }
+  .endless .play header { --button:min(8cqh,56px); min-height:12cqh }
+  .endless .play header .round { width:var(--button); align-self:flex-start }
+  .endless .play header [data-action=music] { left:calc(var(--button) + 5px); top:0 }
+  .endless .play header small { left:0; bottom:0; font-size:min(2.7cqh,32px) }
 }
 
 @media (prefers-reduced-motion:no-preference) {
