@@ -136,7 +136,11 @@ test('last legal position, exhausted partial tray and frozen results',()=>{
 test('blocked new batches rescue one slot, with all three slots reachable',()=>{
   const s=boardState(null,null,'dot')
   s.score=s.best=249
-  s.board=checker()
+  // One isolated hole per row and column remains after placing the dot.
+  const holes=[2,5,0,3,6,1,4,7]
+  s.board=empty().map((_,i)=>i%8===holes[i>>3]?0:1)
+  assert.deepEqual(Object.keys(SHAPES).filter(shape=>hasMove(s.board,[piece(shape)])),['dot'])
+  s.board[0]=0
   const rng=random(893), rescues=new Set()
   for(let i=0;i<100;i++){
     const result=place(s,2,0,0,rng)
