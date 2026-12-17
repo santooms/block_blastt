@@ -1,4 +1,4 @@
-import {defaults,tuning} from './tuning.js'
+import {defaults,tuning,initialLayout} from './tuning.js'
 import {updateMix} from './audio.js'
 
 // Label, minimum, maximum, step, display unit, optional CSS conversion.
@@ -122,6 +122,10 @@ const styles=`
   #element~label{display:grid;grid-template-columns:66px 1fr 58px;font-size:13px;min-height:42px}
   #element~label input{grid-area:1/2;min-width:0;margin:0}
   #element~label output{text-align:right}
+  #previews{display:flex;gap:6px;margin:2px 0 10px}
+  #previews button{flex:1;padding:0 4px;color:#7af1ff;background:#133451}
+  #previews button:disabled{cursor:default;opacity:.5}
+  #previews button:hover:enabled{background:#20527c}
   footer{border-top:1px solid #294260;padding-top:10px}
   footer button{flex:auto;padding:0 6px}
   small{display:block;color:#acc3df;margin:8px 0 0}
@@ -159,7 +163,7 @@ function enableDragging(host,handle,section,dock){
   }
 }
 
-function panel(app,keepButton){
+function panel(app,keepButton,sheet){
   const host=document.createElement('div')
   host.id='playtest'
   const root=host.attachShadow({mode:'open'})
@@ -172,6 +176,11 @@ function panel(app,keepButton){
       </header>
       <select aria-label="Parameter group"></select>
       <div id="controls"></div>
+      <div id="previews" role="group" aria-label="Preview effects" hidden>
+        <button data-effect="placement" aria-label="Preview placement">Placement</button>
+        <button data-effect="clear" aria-label="Preview clear">Clear</button>
+        <button data-effect="combo" aria-label="Preview combo">Combo</button>
+      </div>
       <footer><button id="reset">Reset group</button><button id="all">Reset all</button>
         <button id="export">Save JSON</button></footer>
       <small></small>
@@ -180,9 +189,7 @@ function panel(app,keepButton){
   const select=find('select')
   for(const name of Object.keys(groups)) select.add(new Option(name,name))
   select.add(new Option('UI layout','layout'))
-  const sheet=document.createElement('style')
-  document.head.append(sheet)
-  const layout={}
+  let layout={...initialLayout}
   const picker=document.createElement('select')
   picker.id='element'
   picker.setAttribute('aria-label','UI element')
@@ -195,7 +202,18 @@ function panel(app,keepButton){
     }
     render()
   }
+  const previews=find('#previews')
+  const preview=detail=>app.dispatchEvent(new CustomEvent('playtest-preview',{detail}))
+  for(const button of previews.children)button.onclick=()=>preview(button.dataset.effect)
+  function refreshPreviews(){
+    previews.hidden=!['Motion','Particles'].includes(select.value)
+    if(previews.hidden)return
+    const playable=!!app.querySelector('.play:not([inert]) #board') && !app.querySelector('.shade')
+    for(const button of previews.children)button.disabled=!playable
+    find('small').textContent=playable?'Preview effects without changing your score or board.':'Open a game board to preview effects.'
+  }
   new MutationObserver(records=>{
+    if(!previews.hidden)refreshPreviews()
     if(select.value==='layout' && records.some(record=>
       [...record.addedNodes,...record.removedNodes].some(node=>node.matches?.('.launch,.play,.islands,.shade'))
     ))refreshTargets()
@@ -208,6 +226,7 @@ function panel(app,keepButton){
     const fields=editing?layoutControls:groups[select.value]
     find('#reset').textContent=editing?'Reset item':'Reset group'
     find('small').textContent=editing?'Session only · Offsets are relative to the original position.':'Session only · One-shot effects change on the next move.'
+    refreshPreviews()
     if(editing)controls.replaceChildren(picker)
     else controls.replaceChildren()
     for(const [key,[name,min,max,step,unit,css]] of Object.entries(fields)){
@@ -242,12 +261,14 @@ function panel(app,keepButton){
   select.onchange=()=>select.value==='layout'?refreshTargets():render()
   find('#reset').onclick=()=>{
     if(select.value!=='layout')return reset(Object.keys(groups[select.value]))
-    delete layout[picker.value]
+    const key=picker.value
+    if(initialLayout[key])layout[key]=initialLayout[key]
+    else delete layout[key]
     applyLayout(sheet,layout)
     render()
   }
   find('#all').onclick=()=>{
-    for(const key of Object.keys(layout))delete layout[key]
+    layout={...initialLayout}
     applyLayout(sheet,layout)
     reset(Object.keys(defaults))
   }
@@ -260,6 +281,7 @@ function panel(app,keepButton){
   const section=find('section'),toggle=find('#toggle')
   enableDragging(host,find('strong'),section,find('#dock'))
   function show(open){
+    if(!open)preview('cancel')
     host.toggleAttribute('open',open)
     section.hidden=!open
     toggle.hidden=open || !keepButton
@@ -278,14 +300,17 @@ function panel(app,keepButton){
 }
 
 export function installPlaytest(app){
+  const sheet=document.createElement('style')
+  document.head.append(sheet)
+  applyLayout(sheet,initialLayout)
   const debug=new URLSearchParams(location.search).has('debug')
-  let handle=debug?panel(app,true):null
+  let handle=debug?panel(app,true,sheet):null
   window.addEventListener('keydown',event=>{
     if(event.repeat)return
     if(event.key==='F2'){
       event.preventDefault()
       if(!handle){
-        handle=panel(app,false)
+        handle=panel(app,false,sheet)
         return
       }
     }
