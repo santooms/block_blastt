@@ -1,3 +1,4 @@
+import {menuMarkup} from './menu.js'
 import {SHAPES} from './catalog.js'
 import {fresh,hasMove,preview,place,startLevel,playLevel} from './engine.js'
 import {load,save,loadLevels,saveLevels} from './save.js'
@@ -282,9 +283,7 @@ export function mount(root,platform){
     syncAudio()
   }
   function home(){
-    const mode=(id,label)=>btn(id,'<img class="mode-label" src="./art/'+id+'.png" alt="" draggable="false">','mode '+id,label)
-    screen('home',`<section class="launch">${title()}<div class="top">${musicButton()}${sound()}</div>
-      <nav>${mode('endless','Endless')}${mode('levels','Levels')}</nav></section>`)
+    screen('home',menuMarkup(title(),musicButton()+sound(),btn))
   }
   function map(){
     const next=campaign.passed.indexOf(false)
