@@ -1,6 +1,6 @@
 # Burst Grid
 
-An ad-free, untimed browser puzzle with two modes. In **Endless**, place three fixed pieces per deal and clear rows and columns to build a score. In **Levels**, solve 15 fixed challenges on a scrollable crystal-island map. Runs and sound preferences are stored locally.
+An ad-free, untimed browser puzzle with two modes. In **Endless**, place three fixed pieces per deal and clear rows and columns to build a score. In **Levels**, solve 50 fixed challenges on a scrollable crystal-island map. Runs and sound preferences are stored locally.
 
 For private-network preview, run `npm start -- YOUR_PRIVATE_IPV4` and open the displayed address on the same subnet. The HTTP preview can download the PNG directly and does not provide the HTTPS offline experience.
 
@@ -18,30 +18,30 @@ After the intro, press **F2** to open or hide the panel. On a phone, append **?d
 
 Choose **UI layout** and pick a visible element to tune its scale, X and Y offsets and opacity. The list updates as you navigate. **Reset item** restores just that element. **Save JSON** includes layout overrides.
 
-Other groups include Audio, Motion, Lighting, Scale and Particles. Music plays on Home and the map after a game interaction. The speaker and reduced-motion preference still apply. Continuous changes appear live. Try a new placement or clear to see one-shot changes. Reset a group or all controls to compare with defaults. **Save JSON** downloads the current values for reference. Reloading resets tuning and keeps your game saves.
+Other groups include Audio, Motion, Lighting, Scale and Particles. Music plays on Home and the map after a game interaction. The speaker and reduced-motion preference still apply. Continuous changes appear live. In Endless or a level, select **Motion** or **Particles** to preview a placement, clear or combo without changing your run. Hiding the panel cancels the preview. Reset a group or all controls to compare with defaults. **Save JSON** downloads the current values for reference. Reloading resets tuning and keeps your game saves.
 
 ## Play and resume
 
 - Tap anywhere when **Tap to Start** appears on the opening screen to play the 10-second video with sound. Tap again to skip. The audio fades over the last 1.5 seconds. Returning Home goes straight to the menu.
 - Drag with a mouse or finger. The touch preview floats above your finger. Lit lines show what will clear. Try any piece. Invalid drops return to the tray.
-- Endless opens with two three-cell bars and a pair that can fill a line together. Below 120 points, refills use simple shapes. Below 250, the game replaces pieces that cannot fit when a regular shape can play. At 250 and above, it replaces one piece only if the entire new tray is blocked.
-- New games have no single-cell pieces. At 120 points and above, a fresh Endless tray can include one two- or three-cell diagonal in either direction. It must be able to clear a line immediately or be the only type of piece that fits. The game checks this when dealing, so later moves can change what fits.
-- A placement earns one point per cell plus `10 × lines² × streak`. A valid move without a clear resets the streak. When no piece fits, try dropping one on the board to confirm the loss. Dropping it outside the board keeps your attempt. A first single clear earns **Good!**, multi-line clears and streaks of 2–4 earn **Great!**, and streaks of 5 or more earn **Amazing!**.
+- Endless opens with two three-cell bars and a pair that can fill a line together. Below 600 points, refills use simple shapes. Below 1,250, the game replaces pieces that cannot fit when a regular shape can play. From 1,250 the game still rescues blocked deals. Each refill prioritizes an immediate clear if possible, favoring multi-line scores and nearly finished lines. Otherwise it looks for a piece that can leave a single hole.
+- New games have no single-cell pieces. At 600 points and above, a fresh Endless tray can include one two- or three-cell diagonal in either direction. It must be able to clear a line immediately or be the only type of piece that fits. The game checks this when dealing, so later moves can change what fits.
+- A placement earns five points per cell plus `50 × lines² × streak`. A valid move without a clear resets the streak. When no piece fits, try dropping one on the board to confirm the loss. Dropping it outside the board keeps your attempt. A first single clear earns **Good!**, multi-line clears and streaks of 2–4 earn **Great!**, and streaks of 5 or more earn **Amazing!**.
 - Home preserves unfinished games. Leaving finished Endless results through Home prepares a fresh run with your best intact. Reloading first keeps the results available through Endless.
 - Endless results offer **Share Score** for direct download on wide, fine-pointer screens. Narrow screens or a coarse primary pointer get **Share Score** via native file sharing with automatic same-tap download if unavailable. Canceling the sheet skips the download. [AC12](SPEC.md#continuity-and-offline-use) defines the common latest-score image.
-- The first five levels open with interlocking pieces. Levels have line targets and unlimited retries. Drag, swipe or use the mouse wheel to browse the map. Resume continues the one active challenge. Choosing a different unlocked level replaces it.
-- The music note controls In the Hall of the Mountain King on Home and the map. Gameplay has effects only. The speaker mutes game music and effects. The opening video has its own audio. Music starts after an interaction in the menu or map. The system reduced-motion preference limits animation. Touch controls give immediate press feedback and a brief burst on activation.
+- Existing 15-level saves carry forward. The first five levels open with interlocking pieces. Levels have line targets and unlimited retries. Drag, swipe or use the mouse wheel to browse the map. Resume continues the one active challenge. Choosing a different unlocked level replaces it.
+- The music note cycles through full volume, half volume and off on Home and the map. Hovering an unlocked stage or focusing it with the keyboard gives a short sound cue. Gameplay has effects only. The speaker mutes game music and effects. The opening video has its own audio. Music starts after an interaction in the menu or map. The system reduced-motion preference limits animation. Touch controls give immediate press feedback and a brief burst on activation.
 
 ## UI contract
 
 | Surface | Hooks and actions |
 | --- | --- |
 | Launch | `#intro` covers the screen. Its accessible name changes from Play intro to Skip intro during playback. |
-| Entry | `#app`, Endless, Levels, Music on/off, Sound on/off |
-| Map | `.islands`, Level 1 through Level 15, Play Level N or Resume, Home |
+| Entry | `#app`, Endless, Levels, Music on/half/off, Sound on/off |
+| Map | `.islands`, Level 1 through Level 50, Play Level N or Resume, Home |
 | Play | `#board` is the 8×8 hit surface. `#overlay` and `.projection` share its bounds. Tray slots use `data-slot` values 0–2. Home, sound and Restart remain available. |
 | Metrics | Endless uses `#score` and `#best`. Levels uses `#line-progress` and a segmented meter. Effects target the active metric. |
-| Results | Endless offers Play Again and the image action. Levels offers Retry and Map, plus Next level after wins below level 15. Both provide Home. |
+| Results | Endless offers Play Again and the image action. Levels offers Retry and Map, plus Next level after wins below level 50. Both provide Home. |
 
 Level IDs are one-based. The `LEVELS` array and board coordinates are zero-based. Endless and campaign saves use `burst-grid.v1` and `burst-grid.levels.v1`. The music preference uses `burst-grid.music.v1`. The fresh Endless board animation uses `burst-grid.endless-opened.v1`. See [interfaces](SPEC.md#architecture-and-interfaces) for state shapes and adapter contracts.
 

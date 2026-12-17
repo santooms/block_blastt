@@ -1,5 +1,23 @@
+// Both contours share scenery.png's original 1024 x 1536 coordinates.
+const contours={
+  endless:[
+    'M84 358C90 205 309 157 509 346S912 499 937 353C961 208 739 101 512 347S71 509 84 358Z',
+    'M146 320L165 299L214 301L229 353L319 353L334 395L314 410L174 432Z M278 281L308 205L329 195L403 230L376 309L356 315Z M462 216L530 177L545 199L474 244Z M660 228L790 188L805 229L763 248L775 283L731 301L715 262L670 273Z M801 305L882 272L915 354L828 386Z M594 383L618 344L753 400L759 418L737 459L599 400Z M367 390L396 381L404 405L425 401L433 422L381 439Z M512 462L527 436L556 447L543 477Z M901 480L907 458L929 457L935 434L962 437L949 488Z'
+  ],
+  levels:[
+    'M47 1094L75 1071L147 1067L164 1076L159 1041L181 1054L164 1013L178 980L209 1012L223 967L282 917L303 981L294 1024L315 969L340 953L350 962L390 914L399 956L442 895L454 958L474 949L506 854L531 817L538 906L548 868L565 936L592 900L606 882L623 840L634 878L656 866L679 833L701 827L721 805L731 817L731 746Q762 744 784 764L817 766L794 784Q762 773 735 789L735 822L750 810L770 838L786 833L799 866L807 850L833 919L855 881L865 913L877 910L875 928L929 947L895 1007L868 1034L854 982L844 1064L801 1053L780 1077L840 1091L817 1159L791 1140L760 1212L739 1188L694 1246L679 1238L643 1297L617 1278L540 1334L510 1301L468 1382L415 1303L386 1297L351 1251L309 1297L270 1254L249 1278L204 1225L177 1237L143 1185L131 1208L87 1144L75 1163Z',
+    'M115 864L173 854L178 829L187 840L208 814L221 850L244 858L208 903L192 893L167 936Z M905 1034L945 1025L964 994L977 1028L1000 1035L969 1095L936 1071Z'
+  ]
+}
 export function menuMarkup(logo,controls,btn){
-  const mode=(id,label)=>btn(id,'<img class="mode-label" src="./art/'+id+'.png" alt="" draggable="false">','mode '+id,label)
-  return `<section class="launch">${logo}<div class="top">${controls}</div>
-      <nav>${mode('endless','Endless')}${mode('levels','Levels')}</nav></section>`
+  function mode(id,label){
+    const paths=contours[id].map(d=>`<path pathLength="100" d="${d}"/>`).join('')
+    const art=`<svg class="mode-outline" aria-hidden="true" viewBox="0 0 1024 1536">
+        <g>${paths}</g><g class="trace">${paths}</g>
+      </svg><img class="mode-label" src="./art/${id}.png" alt="" draggable="false">`
+    return btn(id,art,'mode '+id,label)
+  }
+  return `<section class="launch"><div class="menu-scene" aria-hidden="true"></div>
+    ${logo}<div class="top">${controls}</div>
+    <nav>${mode('endless','Endless')}${mode('levels','Levels')}</nav></section>`
 }

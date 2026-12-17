@@ -18,7 +18,13 @@ export function createEffects(overlay,audio){
   layer.setAttribute('aria-hidden','true')
   overlay.append(layer)
 
-  let opening=false
+  let opening=false,previewing=false
+  function cancelPreview(){
+    if(!previewing)return
+    previewing=false
+    try { audio.cancelPreview?.() } catch {}
+    clear()
+  }
   function cancelIntro(){
     if(!opening) return
     opening=false
@@ -29,6 +35,7 @@ export function createEffects(overlay,audio){
   function intro(tile){
     if(disposed) return
     cancelIntro()
+    cancelPreview()
     if(reduced.matches) return
     clear()
     opening=true
@@ -87,6 +94,7 @@ export function createEffects(overlay,audio){
     if(disposed) return
     cancelIntro()
     clear()
+    previewing=!!event.preview
     try { audio.play(event) } catch {}
     const {rows,cols,streak,cells,points,cleared}=event
     const lines=rows.length+cols.length
@@ -131,7 +139,16 @@ export function createEffects(overlay,audio){
       // Animate the tile face only. Cell geometry remains the snap target.
       for(const i of cells){
         if(cleared.some(c=>c.index===i)) continue
-        const tile=board?.children[i]?.firstElementChild
+        let tile=board?.children[i]?.firstElementChild
+        if(previewing){
+          // Use a temporary face even when the committed cell is empty.
+          const cell=doc.createElement('div')
+          Object.assign(cell.style,{position:'absolute',width:'12.5%',height:'12.5%',
+            left:(i%8)*12.5+'%',top:(i>>3)*12.5+'%'})
+          cell.innerHTML=event.tile(event.color)
+          layer.append(cell)
+          tile=cell.firstElementChild
+        }
         if(tile) animations.push(tile.animate([
           {scale:'1.09 .90',easing:'cubic-bezier(.18,.8,.28,1)'},
           {scale:'.96 1.05',offset:.47,easing:'ease-out'},
@@ -486,6 +503,7 @@ export function createEffects(overlay,audio){
     play,
     intro,
     cancelIntro,
+    cancelPreview,
     setSound(enabled){ try { audio.setSound(enabled) } catch {} },
     dispose(){
       disposed=true

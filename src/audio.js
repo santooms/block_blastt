@@ -124,7 +124,7 @@ export function createAudio(){
     } catch { stop() }
   }
 
-  function menu(active){
+  function menu(active,volume=1){
     if(!active && !music) return
     withAudio(now=>{
       if(!active){
@@ -135,7 +135,11 @@ export function createAudio(){
         music=null
         return
       }
-      if(music) return
+      const level=.94*volume
+      if(music){
+        music.gain.setTargetAtTime(level,now,.025)
+        return
+      }
       score ??= renderTheme(context)
       const source=context.createBufferSource()
       const envelope=context.createGain()
@@ -145,7 +149,7 @@ export function createAudio(){
       const gain=envelope.gain
       const start=context.currentTime
       gain.setValueAtTime(0,start)
-      gain.setTargetAtTime(.94,start,.15)
+      gain.setTargetAtTime(level,start,.15)
       voices.add(source)
       source.onended=()=>{
         voices.delete(source)
@@ -261,6 +265,13 @@ export function createAudio(){
       })
     },
     cancelIntro:stop,
+    cancelPreview:stop,
+    hover(){
+      withAudio(now=>{
+        tone(1120,now,.1,.083,2280)
+        tone(3240,now,.067,.024,1880,'triangle')
+      })
+    },
     pickup(){
       withAudio(now=>tone(320,now,.11,.21,740))
     },

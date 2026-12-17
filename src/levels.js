@@ -47,4 +47,36 @@ function buildLevels(filler){
   })
 }
 export const layoutTwo=buildLevels('dot')
-export const LEVELS=buildLevels('pair')
+// Each chapter adds a layer of obstacles to a rotating skyline. The open
+// shaft prevents full rows, and the lower three rows remain a working area.
+function challenge(id){
+  const index=id-16
+  const chapter=Math.floor(index/7)
+  const board=Array(64).fill(0)
+  const shaft=(index*3+chapter)%8
+  for(let dx=1;dx<8;dx++){
+    const x=(shaft+dx)%8
+    const height=Math.min(4,1+Math.floor((chapter+(dx*dx+id*dx)%4)/2))
+    for(let y=0;y<height;y++)board[y*8+x]=1+(dx+chapter)%6
+  }
+  const gap=2+index%4
+  const start=(id*5+chapter)%(9-gap)
+  for(let x=0;x<8;x++)if(x<start||x>=start+gap)board[56+x]=1+(id+x)%6
+
+  // Use only complete two- and three-row strips so the target can always
+  // be reached before the fixed sequence loops. Mix in more hooks late.
+  const strips=[patterns[0],patterns[1],patterns[2],patterns[4],patterns[5]]
+  const pieces=[['pair','bar','four','five'][gap-2]]
+  for(let i=0;i<Math.ceil(id/2);i++){
+    const choice=(id*7+i*(id%4+1)+Math.floor(i/3))%(strips.length+chapter)
+    pieces.push(...strips[choice>=strips.length ? 3+choice%2 : choice])
+  }
+  while(pieces.length%3)pieces.push('pair')
+  const trays=[]
+  for(let i=0;i<pieces.length;i+=3){
+    trays.push(pieces.slice(i,i+3).map((shape,j)=>({shape,color:1+(id+i+2*j)%6})))
+  }
+  return {id,board,trays,target:id+1}
+}
+
+export const LEVELS=buildLevels('pair').concat(Array.from({length:35},(_,i)=>challenge(16+i)))
