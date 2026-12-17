@@ -15,17 +15,22 @@ test('AC9 phone mix raises soft cues and music without clipping transitions',asy
       // Schedule all voices before rendering this isolated mix.
       ctx.resume=async()=>{}
       window.AudioContext=class{constructor(){return ctx}}
-      const s=createAudio()
+      const s=createAudio(),extras=[]
       for(const name of names){
-        if(name==='menu') await s.menu(true)
+        if(name==='menu' || name==='gameplay') await s.menu(true,name==='gameplay')
         else if(name==='complete') s.levelWin(true)
         else if(name==='place') s.play({rows:[],cols:[],streak:0})
         else if(name==='clear') s.play({rows:[4],cols:[],streak:1})
-        else if(name==='combo') s.play({rows:[0,1,2],cols:[2,3],streak:6})
+        else if(name==='combo'){
+          const effects=createAudio()
+          effects.play({rows:[0,1,2],cols:[2,3],streak:6})
+          extras.push(effects)
+        }
         else s[name]()
       }
       if(muted)s.setSound(false)
       const data=(await ctx.startRendering()).getChannelData(0)
+      for(const fx of extras) fx.dispose()
       s.dispose()
       let peak=0,active=0,total=0
       // Compare strongest 20ms windows so short ticks aren't penalized for silence.
@@ -44,25 +49,28 @@ test('AC9 phone mix raises soft cues and music without clipping transitions',asy
     for(const name of ['menu','click','pickup','returnPiece','deal','fail','almost','levelWin','complete',
       'place','clear','combo','tally','impact','victory']) cues[name]=await render([name])
     const transitions=[await render(['menu','click']),await render(['impact','victory']),
-      await render(['combo','deal'])]
-    return {rate,cues,transitions,muted:await render(['menu','click'],true)}
+      await render(['combo','deal']),await render(['gameplay','combo'])]
+    return {rate,cues,transitions,gameplay:await render(['gameplay']),muted:await render(['menu','click'],true)}
   })
   if(process.env.BURST_EVIDENCE) await writeFile(join(process.env.BURST_EVIDENCE,'mix.json'),JSON.stringify(report,null,2))
   const cues=Object.values(report.cues)
   const levels=cues.map(c=>c.active)
   const summary=JSON.stringify(report)
   assert.equal(report.muted.peak,0)
+  const ratio=report.gameplay.rms/report.cues.menu.rms
+  assert.ok(ratio>.2 && ratio<.36,summary)
+  assert.ok(report.cues.combo.active>report.gameplay.active*3,summary)
   assert.ok([...cues,...report.transitions].every(c=>c.peak>0&&c.peak<1),summary)
   assert.ok(report.cues.menu.rms>.105,summary)
   assert.ok(Math.min(...levels)>=.05 && Math.max(...levels)<=4*Math.min(...levels),summary)
 })
 
-test('Arcade Rush loops once per menu, cancels pending playback and fades on exit',async t=>{
+test('Starlight Mesa continues across screens, cancels pending playback and fades on exit',async t=>{
   const {page,url}=await browserTest(t)
   await page.goto(url+'harness.html')
   const result=await page.evaluate(async()=>{
     const {createAudio}=await import('./src/audio.js')
-    const ctx=new OfflineAudioContext(2,44100*27,44100)
+    const ctx=new OfflineAudioContext(2,44100*47,44100)
     ctx.resume=async()=>{}
     window.AudioContext=class{constructor(){return ctx}}
     const audio=createAudio()
@@ -72,20 +80,23 @@ test('Arcade Rush loops once per menu, cancels pending playback and fades on exi
     const sources=[]
     const original=ctx.createBufferSource.bind(ctx)
     ctx.createBufferSource=()=>{const node=original(); sources.push(node);return node}
-    await Promise.all([audio.menu(true),audio.menu(true)])
+    await Promise.all([audio.menu(true),audio.menu(true,true)])
     await audio.menu(true)
-    const stopped=ctx.suspend(26)
+    const playing=ctx.suspend(2), stopped=ctx.suspend(46)
     const rendered=ctx.startRendering()
+    await playing
+    audio.menu(true,true)
+    await OfflineAudioContext.prototype.resume.call(ctx)
     await stopped
     audio.menu(false)
     await OfflineAudioContext.prototype.resume.call(ctx)
     const signal=(await rendered).getChannelData(0)
     const peak=(a,b)=>signal.subarray(Math.floor(a*44100),Math.floor(b*44100)).reduce((m,x)=>Math.max(m,Math.abs(x)),0)
     audio.dispose()
-    return {count:sources.length,loop:sources[0]?.loopEnd,before:peak(25.5,25.6),after:peak(25.6,25.7),exit:peak(26.5,27)}
+    return {count:sources.length,loop:sources[0]?.loopEnd,before:peak(45.6,45.71),after:peak(45.72,45.82),exit:peak(46.5,47)}
   })
   assert.equal(result.count,1)
-  assert.ok(Math.abs(result.loop-25.6)<.001)
+  assert.ok(Math.abs(result.loop-64*60/84)<.001)
   assert.ok(result.before>.01 && result.after>.01)
   assert.equal(result.exit,0)
 })

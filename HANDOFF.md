@@ -23,7 +23,7 @@ On HTTP LAN, **Share Score** downloads immediately when native sharing is unavai
 
 ## Current menu music
 
-Cache v14 uses the selected Arcade Rush sample on the menu and level map after a gesture. Gameplay keeps its existing effects. The bundled MP3 is in src/arcade.js.
+Cache v15 plays Starlight Mesa on the menu and map after a gesture. The same loop continues about 11 dB lower in both play modes and their results, with unchanged effects. The bundled MP3 is in src/arcade.js.
 
 ## Previous focused feedback update
 

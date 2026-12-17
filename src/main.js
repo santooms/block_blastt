@@ -152,7 +152,7 @@ export function mount(root,platform){
   function syncAudio(){
     const enabled=unlocked && !hidden && endless.sound
     uiAudio.setSound(enabled)
-    uiAudio.menu?.(enabled && (view==='home'||view==='map'))
+    uiAudio.menu?.(enabled,view==='endless'||view==='level')
   }
   function unlock(){
     if(hidden || unlocked) return

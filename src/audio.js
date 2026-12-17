@@ -27,7 +27,7 @@ function acquireMixer(){
 
 export function createAudio(){
   let context, output, enabled=true, disposed=false
-  let score, music, debris, pending
+  let score, music, debris, pending, musicLevel
   const voices=new Set()
 
   function stop(){
@@ -68,7 +68,7 @@ export function createAudio(){
     } catch { stop() }
   }
 
-  function menu(active){
+  function menu(active,gameplay=false){
     if(!active){
       pending=null
       if(!music) return
@@ -81,9 +81,15 @@ export function createAudio(){
       })
       return
     }
-    if(music || pending) return pending
+    // Keep a single loop running across views, including during decoding.
+    musicLevel=gameplay ? .27 : .94
+    if(music){
+      music.gain.setTargetAtTime(musicLevel,context.currentTime,.065)
+      return
+    }
+    if(pending) return pending
     // Unlock synchronously in the gesture. Never start a late decode after
-    // gameplay, mute, page hide or disposal cancels this request.
+    // mute, page hide or disposal cancels this request.
     withAudio(()=>{
       const ctx=context
       score ??= import('./arcade.js').then(({default:mp3})=>{
@@ -97,12 +103,12 @@ export function createAudio(){
           const source=ctx.createBufferSource()
           source.buffer=buffer
           source.loop=true
-          source.loopEnd=Math.min(25.6,buffer.duration)
+          source.loopEnd=Math.min(64*60/84,buffer.duration)
           const envelope=ctx.createGain()
           source.connect(envelope).connect(output)
           const gain=envelope.gain
           gain.setValueAtTime(0,now)
-          gain.setTargetAtTime(.31,now,.04)
+          gain.setTargetAtTime(musicLevel,now,.04)
           voices.add(source)
           source.onended=()=>{
             voices.delete(source)
