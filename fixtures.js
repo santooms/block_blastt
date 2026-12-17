@@ -1,0 +1,18 @@
+import {chromium} from 'playwright'
+import {existsSync} from 'node:fs'
+import {serve} from './server.js'
+export function memory(){
+  const map=new Map()
+  return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)}
+}
+export async function browserTest(t,options={}){
+  const server=await serve()
+  t.after(()=>server.close())
+  const url='http://127.0.0.1:'+server.address().port+'/game/'
+  const browser=await chromium.launch(existsSync(chromium.executablePath())?{}:{channel:'chrome'})
+  t.after(()=>browser.close())
+  const context=await browser.newContext(options)
+  await context.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort())
+  const page=await context.newPage()
+  return {page,context,url,browser}
+}

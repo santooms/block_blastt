@@ -1,0 +1,13 @@
+{
+  "name": "burst-grid",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "lint": "node check.js",
+    "test": "node --test --test-concurrency=1"
+  },
+  "devDependencies": {
+    "playwright": "^1.51.0"
+  }
+}
