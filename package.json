@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node server.js",
     "lint": "node check.js",
-    "test": "node --test --test-concurrency=1"
+    "test": "node --test --test-reporter=tap --test-concurrency=1"
   },
   "devDependencies": {
     "playwright": "^1.51.0"

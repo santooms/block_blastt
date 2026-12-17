@@ -2,8 +2,9 @@
   "stack": "node",
   "maxConcurrency": 2,
   "maxRetriesPerIssue": 3,
-  "protectedPaths": ["tests/", "SPEC.md", "pipeline.config.json", "scripts/", ".agents/"],
+  "protectedPaths": ["tests/", "SPEC.md", "pipeline.config.json", "scripts/", ".agents/", "package.json", "package-lock.json", "fixtures.js", "check.js", "AGENTS.md"],
   "reservedEvalsCmd": "",
+  "requiredEvidence": ["download.png","hover.png","audio.json"],
   "commands": {
     "lint": "npm run lint --if-present",
     "typecheck": "npm run typecheck --if-present",
@@ -12,5 +13,5 @@
     "strongModel": "opencode run --model strong-tier --file {PROMPT_FILE}",
     "reviewer": "opencode run --model diff-family-strong --file {PROMPT_FILE}"
   },
-  "zeroTestsPattern": "(0 passed|0 tests|ran 0 tests|No tests found|collected 0 items)"
+  "zeroTestsPattern": "(?:^|\\s)(?:tests 0|0 tests|No tests found|collected 0 items)(?:\\s|$)"
 }

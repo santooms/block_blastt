@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execSync } from 'node:child_process';
+import { execSync, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -48,7 +48,7 @@ function run(cmd, { allowFail = false } = {}) {
 }
 
 function getTouchedFiles(baseRef) {
-  const tracked = execSync(`git diff --name-only ${baseRef}`, { encoding: 'utf8' })
+  const tracked = execFileSync('git', ['diff','--no-renames','--name-only',baseRef,'--'], { encoding: 'utf8' })
     .split(/\r?\n/).filter(Boolean);
   const untracked = execSync('git ls-files --others --exclude-standard', { encoding: 'utf8' })
     .split(/\r?\n/).filter(Boolean);
@@ -69,6 +69,17 @@ function assertProtectedUntouched(baseRef) {
 }
 
 function assertNonZeroTests(output) {
+  if (cfg.stack === 'node') {
+    const count = name => Number(output.match(new RegExp('^# '+name+' (\\d+)','m'))?.[1])
+    const tests=count('tests'), pass=count('pass'), fail=count('fail')
+    if (!(tests>0 && tests===pass+fail) || (mode!=='red' && fail!==0)) {
+      throw Error('Missing or incomplete TAP results. Expected executed tests with no skips.')
+    }
+    if(mode==='red' && (!fail || (output.match(/code: ['"]ERR_ASSERTION['"]/g)||[]).length!==fail)) {
+      throw Error('Red requires behavioral assertion failures. Inspect npm test for infrastructure errors.')
+    }
+    console.log(`[VERIFY] ${tests} tests, ${pass} passed, ${fail} failed`)
+  }
   if (new RegExp(cfg.zeroTestsPattern, 'i').test(output)) {
     console.error('\n[VERIFY FAIL] Test suite executed 0 tests (blocked false pass).');
     process.exit(1);
@@ -119,7 +130,7 @@ if (mode === 'candidate') {
   if (cfg.reservedEvalsCmd) {
     console.log('[VERIFY] Running external reserved evaluation suite...');
     const evalRes = run(cfg.reservedEvalsCmd);
-    assertNonZeroTests(evalRes.output);
+    if(new RegExp(cfg.zeroTestsPattern,'i').test(evalRes.output)) throw Error('No evaluations executed')
   }
   console.log('[VERIFY OK] Candidate passed full integration verification.');
   process.exit(0);

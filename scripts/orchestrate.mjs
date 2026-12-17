@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execSync, spawn } from 'node:child_process';
+import { execSync, execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,13 +8,14 @@ const repoRoot = process.cwd();
 const cfg = JSON.parse(fs.readFileSync(path.resolve('pipeline.config.json'), 'utf8'));
 const taskPlan = JSON.parse(fs.readFileSync(path.resolve('.agents/tasks.json'), 'utf8'));
 const tasks = taskPlan.tasks;
-const wtRoot = path.resolve(repoRoot, '..', `.worktrees-${path.basename(repoRoot)}`);
+const runId = Date.now().toString()
+const wtRoot = path.join(os.homedir(),'.codex','worktrees',`burst-${runId}`);
 const baseBranch = git('rev-parse --abbrev-ref HEAD');
 const baseSha = git('rev-parse HEAD');
 const verifyScript = path.resolve('scripts/verify.mjs');
 
 function git(cmd, cwd = repoRoot) {
-  return execSync(`git ${cmd}`, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
+  return execSync(`git ${cmd}`, { cwd, encoding: 'utf8', stdio: 'pipe', maxBuffer:16*1024*1024 }).trim();
 }
 
 function bootstrapWorktree(wtDir) {
@@ -70,12 +71,11 @@ function extractJson(text) {
 }
 
 async function runBuilderTask(task) {
-  const wtDir = path.join(wtRoot, task.id);
-  const taskBranch = `wt/${task.id.toLowerCase()}`;
+  const wtDir = path.join(wtRoot, task.id,path.basename(repoRoot));
+  const taskBranch = `wt/${runId}/${task.id.toLowerCase()}`;
 
   if (!fs.existsSync(wtDir)) {
     fs.mkdirSync(wtRoot, { recursive: true });
-    try { git(`branch -D ${taskBranch}`); } catch {}
     git(`worktree add -b ${taskBranch} "${wtDir}" ${baseSha}`);
     bootstrapWorktree(wtDir);
   }
@@ -107,6 +107,7 @@ async function runBuilderTask(task) {
     }
 
     try {
+      if (!agentRes.ok || parsed?.status!=='DONE') throw Error('Builder did not report success')
       const verifyCmd = `node "${verifyScript}" task --base ${baseSha} --allow "${task.allowed_files.join(',')}" --test-cmd "${task.test_cmd}"`;
       execSync(verifyCmd, { cwd: wtDir, env: { ...process.env, REPO_ROOT: repoRoot }, encoding: 'utf8', stdio: 'pipe' });
       git('add -A', wtDir);
@@ -116,7 +117,7 @@ async function runBuilderTask(task) {
       console.log(`[${task.id}] Scoped verify PASSED.`);
       return { taskId: task.id, branch: taskBranch, wtDir };
     } catch (err) {
-      lastError = `${err.stdout || ''}\n${err.stderr || ''}`.trim();
+      lastError = `${err.stdout || ''}\n${err.stderr || err.message}`.trim();
       console.log(`[${task.id}] Scoped verify failed on attempt ${attempt}.`);
     }
   }
@@ -134,13 +135,56 @@ async function runPool(items, limit, fn) {
   return results;
 }
 
+function verifyCandidate(dir,base){
+  if(!/^[a-f0-9]{40}$/.test(base)) throw Error('Expected full S2 SHA')
+  const sha=git('rev-parse HEAD',dir)
+  const clean=()=>!git('status --porcelain',dir) && git('rev-parse HEAD',dir)===sha
+  if(!clean()) throw Error('Commit the candidate before verification')
+  git('merge-base --is-ancestor '+base+' '+sha,dir)
+  const evidence=fs.mkdtempSync(path.join(os.tmpdir(),'burst-'+sha.slice(0,8)+'-'))
+  const log=execFileSync(process.execPath,[verifyScript,'candidate','--base',base],{
+    cwd:dir,encoding:'utf8',env:{...process.env,REPO_ROOT:repoRoot,BURST_EVIDENCE:evidence}
+  })
+  if(!clean()) throw Error('Candidate changed during verification')
+  const files=fs.readdirSync(evidence)
+  for(const file of cfg.requiredEvidence){
+    if(!files.includes(file)||!fs.statSync(path.join(evidence,file)).size) throw Error('Missing evidence '+file)
+  }
+  const report={base,sha,log,files}
+  fs.writeFileSync(path.join(evidence,'verification.json'),JSON.stringify(report,null,2))
+  console.log(log,'Review evidence:',evidence)
+  return {sha,log,evidence}
+}
+
+function approve(verdict,sha){
+  return verdict?.verdict==='APPROVE' && verdict.commit_sha===sha &&
+    Array.isArray(verdict.blocking_issues) && verdict.blocking_issues.length===0
+}
+
 async function main() {
+  // Local mode uses the same candidate gate with a fresh independent reviewer.
+  // Run in the candidate checkout, then promote from the untouched S2 checkout.
+  const [mode,arg,reviewFile]=process.argv.slice(2)
+  if(mode==='--local') return verifyCandidate(repoRoot,arg)
+  if(mode==='--promote'){
+    const report=JSON.parse(fs.readFileSync(path.join(arg,'verification.json'),'utf8'))
+    const verdict=JSON.parse(fs.readFileSync(reviewFile,'utf8'))
+    if(report.base!==baseSha || git('status --porcelain') || !/^[a-f0-9]{40}$/.test(report.sha)
+      || !approve(verdict,report.sha) || !report.log.includes('[VERIFY OK] Candidate passed'))
+      throw Error('Expected clean S2 checkout and matching verification and approval')
+    git('merge --ff-only '+report.sha)
+    git('tag S3-verified-'+runId+' '+report.sha)
+    return
+  }
+  if(mode || ['fastBuilder','strongModel','reviewer'].some(k=>!cfg.commands[k] || /fast-tier|strong-tier|diff-family-strong/.test(cfg.commands[k])))
+    throw Error('Use --local S2_SHA in the candidate checkout or configure real model commands first.')
+  if(git('status --porcelain')) throw Error('Start with a clean S2 checkout')
   console.log(`=== Orchestrator Started on ${baseBranch} (${baseSha.slice(0, 7)}) ===`);
 
   const completed = await runPool(tasks, cfg.maxConcurrency, (t) => runBuilderTask(t));
 
   const candidateBranch = `candidate/${Date.now()}`;
-  const candidateDir = path.join(wtRoot, 'candidate');
+  const candidateDir = path.join(wtRoot, 'candidate',path.basename(repoRoot));
   git(`worktree add -b ${candidateBranch} "${candidateDir}" ${baseSha}`);
   bootstrapWorktree(candidateDir);
 
@@ -152,24 +196,15 @@ async function main() {
 
   for (let cycle = 1; cycle <= cfg.maxRetriesPerIssue; cycle++) {
     console.log(`\n[GATE A] Running ./verify candidate (cycle ${cycle})...`);
-    try {
-      execSync(`node "${verifyScript}" candidate --base ${baseSha}`, {
-        cwd: candidateDir,
-        env: { ...process.env, REPO_ROOT: repoRoot },
-        stdio: 'inherit'
-      });
-    } catch {
-      console.error(`\n[HALT] Gate A failed. Candidate preserved at ${candidateDir} (branch: ${candidateBranch}).`);
-      process.exit(1);
-    }
-
-    const candidateSha = git('rev-parse HEAD', candidateDir);
+    const {sha:candidateSha,log,evidence}=verifyCandidate(candidateDir,baseSha)
     const diff = git(`diff ${baseSha}..${candidateSha}`, candidateDir);
     const specText = fs.readFileSync(path.resolve('SPEC.md'), 'utf8');
     const reviewerRole = fs.readFileSync(path.resolve('.agents/reviewer.md'), 'utf8');
 
     const reviewPrompt = [
       reviewerRole,
+      log, 'Inspect exported files in '+evidence,
+      fs.readFileSync('.agents/acceptance.md','utf8'),
       `Exact commit_sha: ${candidateSha}`,
       `## SPEC.md\n${specText}`,
       priorReview ? `## Your Prior Rejection JSON (Do Not Move Goalposts)\n${JSON.stringify(priorReview, null, 2)}` : '',
@@ -181,9 +216,11 @@ async function main() {
     const verdict = extractJson(reviewRes.output);
 
     const currentSha = git('rev-parse HEAD', candidateDir);
-    if (verdict?.verdict === 'APPROVE' && verdict.commit_sha === candidateSha && currentSha === candidateSha) {
+    if(!reviewRes.ok || !verdict || currentSha!==candidateSha || git('status --porcelain',candidateDir))
+      throw Error('Reviewer failed or changed candidate')
+    if (approve(verdict,candidateSha)) {
       console.log(`\n[APPROVED] Exact SHA ${candidateSha.slice(0, 7)} passed Gate A + Gate B.`);
-      git(`merge --ff-only ${candidateBranch}`);
+      git(`merge --ff-only ${candidateSha}`);
       git(`tag -f S3-verified-${Date.now()} ${candidateSha}`);
       cleanupWorktree(candidateDir, candidateBranch);
       for (const item of completed) cleanupWorktree(item.wtDir, item.branch);
