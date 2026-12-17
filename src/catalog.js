@@ -3,7 +3,8 @@ export const SHAPES = {}
 const bases = {
   dot:['x'], pair:['xx'], bar:['xxx'], four:['xxxx'], five:['xxxxx'],
   box:['xx','xx'], big:['xxx','xxx','xxx'], rect:['xxx','xxx'],
-  corner:['x.','xx'], hook:['x.','x.','xx'], tee:['xxx','.x.'], zig:['xx.','.xx']
+  corner:['x.','xx'], hook:['x.','x.','xx'], tee:['xxx','.x.'], zig:['xx.','.xx'],
+  diagonalPair:['x.','.x'], diagonalBar:['x..','.x.','..x']
 }
 for (const [name,rows] of Object.entries(bases)) {
   let cells = rows.flatMap((row,r)=>[...row].flatMap((c,i)=>c==='x'?[[r,i]]:[]))
