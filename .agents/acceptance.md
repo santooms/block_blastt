@@ -9,7 +9,7 @@
 | AC1–AC6 | Empty start, partial and fresh trays, blocked pieces, one remaining legal fit, off-board and interrupted drags, crossing clears, exact awards, no moves and restart cancellation. Verify the last reachable row with touch. |
 | AC7–AC9, AC21–AC24 | Compare idle and active menu, buttons, map, tray, board edge, previews and results. Check a single clear, simultaneous clears, consecutive clears through ×6, reset and rapid input. Watch the rolling score, out-of-moves banner, tally, slam and record crown. Check ties, mute, reduced motion and cleanup. |
 | AC10–AC11, AC19–AC20 | Reload an unfinished game and a finished loss. Dismiss the latter via Home and re-enter Endless. Check best and sound retention, malformed saves, unavailable storage, hide and resume, and an offline reload from a subpath with the current shell. |
-| AC12 | Keep both stats on screen. With final 57 and best 266 the desktop poster must challenge 57 only and the phone image must challenge 266 and label final 57. Inspect the actual PNGs for seams, clipping, large numbers and final board fidelity. Exercise native sharing, cancellation, unsupported sharing and Save image without sending anything externally. |
+| AC12 | Keep both stats on screen. With final 57 and best 266 both posters must challenge 57 and omit 266. Inspect the actual PNGs for seams, clipping, large numbers and final board fidelity. Exercise native sharing, cancellation, unsupported sharing and Save image without sending anything externally. |
 | AC13–AC15 | Test solutions and replay for every stage, target precedence, retained passes and independent saves. Verify no map tabs, touch scrolling, mouse inertia, stable unlocked hover and focus bursts, still locked islands, level victory, failure and final campaign celebration. |
 | AC16–AC18 | Check 360×640, 390×844, 844×390 and 1366×768, including 1× and 3× density, safe areas, rotation during drag, keyboard access, deterministic Node replay and unavailable device services. Distinguish emulation from physical-device testing. |
 
@@ -24,6 +24,7 @@ Follow [AGENTS.md](../AGENTS.md). With the configured placeholder model commands
 5. From the clean S2 checkout run `node scripts/orchestrate.mjs --promote EVIDENCE_DIRECTORY REVIEW_JSON_PATH` only after independent approval of the verified SHA. Confirm the S3 tag and present the build for Human Checkpoint 2.
 
 The accepted browser cycle finished with 64 passing tests. Future runs must report their actual totals. The accepted count is historical.
+
 ## Phone release cycle
 
 These user-approved changes supersede the December checkpoint where they differ. Keep the original game and previously saved runs playable.

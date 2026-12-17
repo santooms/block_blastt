@@ -2,7 +2,9 @@
 
 An ad-free, untimed browser puzzle with two modes. In **Endless**, place three fixed pieces per deal and clear rows and columns to build a score. In **Levels**, solve 15 fixed challenges on a scrollable crystal-island map. Runs and sound preferences are stored locally.
 
-The accepted game is [specified in SPEC.md](SPEC.md) and tagged `checkpoint-2-87b26e9`. It passed 64 tests and independent review. Browser checks used Chrome with desktop and emulated mobile layouts.
+For private-network preview, run `npm start -- YOUR_PRIVATE_IPV4` and open the displayed address on the same subnet. The HTTP preview can fall back to Save image and does not provide the HTTPS offline experience.
+
+The previous accepted game is [specified in SPEC.md](SPEC.md) and tagged `checkpoint-2-87b26e9`. It passed 64 tests and independent review. Browser checks used Chrome with desktop and emulated mobile layouts.
 
 ## Run locally
 
@@ -15,7 +17,7 @@ For development, run `npm ci` and use installed Chrome or install Chromium with 
 - Drag with a mouse or finger. The touch preview floats above your finger. Lit lines show what will clear. Dim pieces have no current fit.
 - A placement earns one point per cell plus `10 × lines² × streak`. A valid move without a clear resets the streak. A run ends when none of the remaining pieces fits.
 - Home preserves unfinished games. Leaving finished Endless results through Home prepares a fresh run with your best intact. Reloading first keeps the results available through Endless.
-- Endless results offer **Download Picture** on wide, fine-pointer screens. Narrow screens or a coarse primary pointer get **Share High Score** with a **Save image** fallback. [AC12](SPEC.md#continuity-and-offline-use) defines the two images.
+- Endless results offer **Share Score** for direct download on wide, fine-pointer screens. Narrow screens or a coarse primary pointer get **Share Score** via native file sharing with a **Save image** fallback. [AC12](SPEC.md#continuity-and-offline-use) defines the common latest-score image.
 - Levels have line targets and unlimited retries. Drag, swipe or use the mouse wheel to browse the map. Resume continues the one active challenge. Choosing a different unlocked level replaces it.
 - Sound starts enabled and needs a browser interaction. The system reduced-motion preference limits animation.
 
