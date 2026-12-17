@@ -4,7 +4,7 @@
   "maxRetriesPerIssue": 3,
   "protectedPaths": ["tests/", "SPEC.md", "pipeline.config.json", "scripts/", ".agents/", "package.json", "package-lock.json", "fixtures.js", "check.js", "AGENTS.md"],
   "reservedEvalsCmd": "",
-  "requiredEvidence": ["download.png","hover.png","audio.json"],
+  "requiredEvidence": ["download.png","hover.png","audio.json","mix.json","phone-poster.png","menu-360.png","score345-360.png","pressed-endless.png","pressed-levels.png"],
   "commands": {
     "lint": "npm run lint --if-present",
     "typecheck": "npm run typecheck --if-present",
