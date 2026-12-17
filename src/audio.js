@@ -138,6 +138,9 @@ export function createAudio(){
   return {
     play,
     menu,
+    tally(){},
+    impact(){},
+    victory(){},
     click(){
       withAudio(now=>{
         tone(610,now,.062,.13,175,'triangle')
