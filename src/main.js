@@ -4,6 +4,7 @@ import {SHAPES} from './catalog.js'
 import {fresh,hasMove,preview,place,startLevel,playLevel} from './engine.js'
 import {load,save,loadLevels,saveLevels} from './save.js'
 import {createEffects} from './effects.js'
+import {mountMatch3} from './match3-view.js'
 
 const fmt = n=>n.toLocaleString('en-US')
 const icons={
@@ -191,6 +192,7 @@ export function mount(root,platform){
   let view,drag,fx,reveal,hidden=false,disposed=false
   const uiAudio=platform.createAudio()
   let unlocked=false, grab=null
+  let m3=null, m3Audio=null
   function syncAudio(){
     const enabled=unlocked && !hidden && endless.sound
     uiAudio.setSound(enabled)
@@ -269,6 +271,9 @@ export function mount(root,platform){
   function screen(name,html){
     cancel()
     silence()
+    m3?.dispose()
+    m3Audio?.dispose()
+    m3=m3Audio=null
     poster=null
     view=name
     root.className=name
@@ -291,6 +296,14 @@ export function mount(root,platform){
   function home(){
     screen('home',menuMarkup(title(),musicButton()+sound(),btn))
     platform.addPrivacy?.(root)
+    const label=find('.m3-launch img')
+    if(label) label.onerror=()=>label.replaceWith('Match-3')
+  }
+  function match3(){
+    screen('match3',`<section class="m3"><header class="m3-top">${round('home','Home')}<h2>Level 1</h2><div class="m3-tools">${sound()}${round('restart','Restart')}</div></header></section>`)
+    m3Audio=platform.createAudio()
+    m3Audio.setSound(endless.sound)
+    m3=mountMatch3(find('.m3'),{audio:m3Audio,sound:endless.sound,rng:Math.random,reducedMotion:reducedMotion.matches})
   }
   function map(){
     const next=campaign.passed.indexOf(false)
@@ -361,10 +374,10 @@ export function mount(root,platform){
   }
   function modal(html){
     cancel()
-    find('.play').inert=true
+    find('.play,.m3').inert=true
     root.insertAdjacentHTML('beforeend',`<section class="shade"><div role="dialog" aria-modal="true">${html}</div></section>`)
     const shade=find('.shade')
-    if(!current().over){
+    if(view==='match3' || !current().over){
       shade.dataset.outcome='restart'
       shade.classList.add('presented')
     }else if(view==='level'){
@@ -572,6 +585,8 @@ export function mount(root,platform){
       case 'sound':
         endless={...endless,sound:!endless.sound}
         fx?.setSound(endless.sound)
+        m3?.setSound(endless.sound)
+        m3Audio?.setSound(endless.sound)
         syncAudio()
         if(endless.sound) uiAudio.click?.()
         b.outerHTML=sound()
@@ -579,14 +594,16 @@ export function mount(root,platform){
         break
       case 'endless': play('endless',firstEndless); break
       case 'levels': map(); break
+      case 'match3': match3(); break
       case 'start': start(Number(b.dataset.start)); break
       case 'resume': play('level'); break
       case 'next': start(level.id+1); break
       case 'retry': start(level.id); break
       case 'restart':
-        modal('<h2>Restart?</h2>'+btn(view==='level'?'retry':'again','Restart')+btn('cancel','Cancel','action alt'))
+        modal('<h2>Restart?</h2>'+btn(view==='level'?'retry':view==='match3'?'m3restart':'again','Restart')+btn('cancel','Cancel','action alt'))
         break
-      case 'cancel': find('.shade').remove(); find('.play').inert=false; break
+      case 'cancel': find('.shade').remove(); find('.play,.m3').inert=false; break
+      case 'm3restart': find('.shade').remove(); find('.m3').inert=false; m3?.restart(); break
       case 'again': endless=fresh(Math.random,endless.best,endless.sound); play('endless',true); break
       case 'download':
       case 'share': share(b); break
@@ -914,12 +931,14 @@ export function mount(root,platform){
     if(hidden===!visible || disposed) return
     hidden=!visible
     syncAudio()
-    if(hidden){releasePress();burst?.remove();cancel();silence();persist()}
-    else resize()
+    if(hidden){releasePress();burst?.remove();cancel();silence();persist();m3?.pause()}
+    else{resize();m3?.resume()}
   })
   home()
   return ()=>{
     disposed=true
+    m3?.dispose()
+    m3Audio?.dispose()
     uiAudio.dispose()
     lifetime.abort()
     unsubscribe()
