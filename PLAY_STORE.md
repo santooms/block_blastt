@@ -41,7 +41,7 @@ Play at your own pace with no timer or ads. Return to an unfinished run and adju
 | 3 | [Island map](store/google-play/phone/03-map.png) | Choose an unlocked level. |
 | 4 | [Home](store/google-play/phone/04-menu.png) | Choose Endless or Levels. |
 
-These are mobile browser captures. Compare against the installed Android release and replace any that differ before uploading. The publisher selected all age bands, including 5 and under, 6–8, 9–12, 13–15, 16–17 and 18+. Before declaring them, check preschool comprehension, drag accuracy, external sharing, the intro and all SDKs against the [Families policy](https://support.google.com/googleplay/android-developer/answer/9893335) and [target audience guidance](https://support.google.com/googleplay/android-developer/answer/9285070). Kids tab placement is subject to Google review.
+These are mobile browser captures. Compare against the installed Android release and replace any that differ before uploading. The publisher selected age bands 6–8, 9–12, 13–15, 16–17 and 18+. Before declaring them, check early reader comprehension, drag accuracy, external sharing, the intro and all SDKs against the [Families policy](https://support.google.com/googleplay/android-developer/answer/9893335) and [target audience guidance](https://support.google.com/googleplay/android-developer/answer/9285070). Kids tab placement is subject to Google review.
 
 ## Medium work before testing
 

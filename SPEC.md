@@ -136,7 +136,7 @@ Use static HTML, CSS and browser ES modules with Node tooling. The pure engine o
 
 ## Proposed Android release
 
-**Status** · Owner approved AND1–AND6, com.santoodev.burstgrid, local upload key generation and Google Play distribution. Free in all available countries. Intended for children including ages 5 and under, teens and adults. Review Families compliance and actual age suitability before filing. Follow the [light-to-hard work plan](ANDROID.md) and keep the browser contracts above intact.
+**Status** · Owner approved AND1–AND6, com.santoodev.burstgrid, local upload key generation and Google Play distribution. Free in all available countries. Intended for children ages 6 and up, teens and adults. Review Families compliance and actual age suitability before filing. Follow the [light-to-hard work plan](ANDROID.md) and keep the browser contracts above intact.
 
 | ID | Acceptance condition |
 | --- | --- |
