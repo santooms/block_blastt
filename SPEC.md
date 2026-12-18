@@ -197,6 +197,38 @@ Integration for Match-3 Game Spec v1.7. Add a third home menu option, **Match-3*
 - M3-07. Use circular tokens with a full square hit area. On hover or touch, show two translucent bands across the entire row and column, locked to the origin during dragging. Give the held token a pearly rim with a curved upper-left glint (90 ms in, 100 ms out). Preview actual matches only. No automatic or manual move suggestions. Tier 2 uses asymmetric clusters of wisps, crescents, stars or notes.
 - M3-08. Launch score symbols 150 ms after a clear. Fly upward for 850 ms with a gentle lift, curved glide and soft arrival. Gold refunds travel to Moves in 470 ms. Pulse each destination once per wave. Keep refill and input independent of these effects. Record each reward exactly once even when animations are skipped. Use a wet pickup, distinct family pops, bubbling flight and arrival cues. Honor existing mute, reduced motion and input accessibility settings.
 
+### Shared contract (S1)
+
+These definitions settle the open points in M3-01 to M3-08. Builders and the S2 test writer must follow them.
+
+- **Identity.** Match-3 is a third mode of Burst Grid, not a separate game. It reuses the sky, the round Home and Sound buttons, the shared sound setting and the `system-ui` italic HUD style. Home shows a third launch button, `button.m3-launch[data-action="match3"][aria-label="Match-3"]`, holding the painted label `art/match3.png`, which matches `art/endless.png` and `art/levels.png`. If the image fails to load, the button falls back to the text "Match-3". It sits in the dark band between the two existing modes and does not move or resize the Endless and Levels hit areas.
+- **Engine.** `src/match3.js` is pure and deterministic. It never reads the clock, `Math.random` or the DOM. Cells are row-major indices `row*8+col` on 8 columns and 7 rows. A disc is `{family,tier}`. Families are `0` flame, `1` moon, `2` star, `3` note and `4` gold, with weights `[22,22,22,22,12]`. Gold is always tier 1. Draw a family with `rng()*100` against the cumulative weights.
+- **State.** `{version:1,board,score,moves,target:600,phase,secured,remaining}`. `phase` is `'playing'`, `'overdrive'`, `'complete'` or `'lost'`. `remaining` is `null` until overdrive, then the countdown in milliseconds starting at 3000.
+- **Exports.** `ROWS=7`, `COLS=8`, `TARGET=600`, `MOVES=20`, `OVERDRIVE_MS=3000`, `WEIGHTS`, `fresh(rng)`, `shift(board,from,to)`, `findGroups(board)`, `hasLegalMove(board)`, `release(state,from,to,rng)` and `tick(state,ms)`. None of them mutate their inputs.
+- **`shift`.** Returns the board after moving the disc at `from` to `to` and sliding each crossed disc one cell toward `from`. It returns `null` when `from===to`, when the cells are not in the same row or column, or when either index is off the board.
+- **`findGroups`.** Returns runs of three or more of one family in a row or column, regardless of tier. Runs that share a cell merge into one group. Each group is `{family,cells,intersections}`, with `cells` sorted ascending and `intersections` listing the cells in both a horizontal and a vertical run.
+- **`hasLegalMove`.** True when some `shift` along a row or column produces at least one group.
+- **`release`.** An invalid release returns `{valid:false,state}` with the same state object and charges nothing. Invalid means `shift` returned `null`, the result has no group, `phase` is `'complete'` or `'lost'`, or `phase` is `'overdrive'` and `remaining<=0`. A valid release returns `{valid:true,state,waves,secured,shuffled}`. In `'playing'` it charges one move before resolving.
+- **Waves.** Each wave is `{groups,points,refunds,board}`, where `board` is the state after clearing, gravity and refill. Each group is `{family,cells,points,gold,created}`.
+  - In regular play, tier 1 cells pay 10 and tier 2 cells pay 20, with no wave multiplier.
+  - Every gold group refunds one move in regular play.
+  - A non-gold group of four or more cells leaves one tier 2 disc of its family. `created` is that cell, otherwise `null`. The cell is the drop cell `to` if it is in the group during wave 1, otherwise the lowest then leftmost intersection, otherwise the lowest then leftmost cell.
+  - Gravity keeps column order. Refills enter from the top as tier 1 discs drawn from `rng`, filling each column from the bottom row of the gap upward.
+- **Victory and loss.** `secured` becomes true, once, the first time the score reaches 600, even partway through a wave. The release result's `secured` is true only on that release. When all waves finish:
+  - With `secured`, a `'playing'` run moves to `'overdrive'` with `remaining=3000`, whatever moves are left.
+  - Otherwise, with zero moves the run is `'lost'`. A refund in the same release keeps it `'playing'`.
+- **Overdrive scoring.** Moves are not charged or refunded. Tier 1 cells pay 10 and tier 2 cells pay 20. Each gold group pays 30 in total instead of per cell. Tier 2 creation is unchanged.
+- **Shuffle.** After the waves, if `hasLegalMove` is false, shuffle the discs with `rng`, keeping each disc's tier, until the board has no group and has a legal move. Report `shuffled:true`. `fresh` uses the same checks. It redraws the whole board until both hold.
+- **`tick`.** In `'overdrive'` it lowers `remaining` by `ms`, never below 0, and sets `'complete'` at 0. In every other phase it returns the same state object. The view owns pauses. It does not call `tick` while the game is hidden, paused or showing a forced shuffle.
+- **View.** `src/match3-view.js` exports `mountMatch3(container,{audio,sound,rng,reducedMotion})`. It returns `{pause(),resume(),setSound(on),dispose()}` and uses `requestAnimationFrame` and `performance.now()` only, never `setTimeout` for game rules.
+  - It renders the `.m3` markup classes in style.css: `.m3-hud`, `.m3-fill` with `--gap`, `.m3-moves[data-left]`, `.m3-board[aria-label="Match-3 board"][tabindex="0"]` and `.m3-token[data-cell][data-family][data-tier]`.
+  - It shows "Moves" or, in overdrive, the countdown in whole seconds, plus `.m3-panel` results. A loss shows Retry and Home, completion shows "Level Complete", total, surplus `score-600`, Replay and Home.
+  - Home buttons use `data-action="home"` so the shared click handler and Android Back reach them. Replay and Retry use `data-m3="replay"` and are handled by the view.
+  - Keyboard access: arrows move a focus cell, Enter or Space picks up and releases, arrows move the held disc along its row or column, and Escape cancels for free.
+- **Integration.** `src/main.js` mounts the view for `data-action="match3"` on a `match3` screen with its own Home and Sound buttons. It disposes the view on Home, pauses it when hidden, resumes it when visible and forwards sound changes. Menu music stays off during play, as in Endless and Levels. There is no Match-3 save in v1. Leaving discards the run and never touches `burst-grid.v1` or `burst-grid.levels.v1`.
+- **Audio.** `src/audio.js` adds `m3Pickup()`, `m3Thud()`, `m3Pop(family)`, `m3Fly()`, `m3Arrive()` and `m3Chord()` to the object returned by `createAudio()`. They obey `setSound(false)` and the existing mixer, with peaks below 1.
+- **Not in v1.** Move hints, Match-3 saves or records, more boards, sharing and campaign links.
+
 ### Verification before release
 
 Test with seeded refills and an injected clock. Cover multi-cell shifts, axis changes, rejection, intersection scoring, tier placement, no-move reshuffles, zero-move recovery, simultaneous victory and refund, expiry during drag and expiry during cascade. Verify hover and touch on narrow and wide layouts, audio on and muted, reduced motion, offline loading and both existing game modes. Follow the full pipeline in AGENTS.md and .agents/acceptance.md.
