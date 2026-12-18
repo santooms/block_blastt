@@ -14,18 +14,24 @@ function png(blob){
 }
 
 function addPrivacy(root){
-  const button=document.createElement('button')
-  button.textContent='Privacy'
-  button.style.cssText='position:absolute;bottom:4px;left:4px;z-index:5;padding:10px;background:#001646de;color:white;font:14px sans-serif;border-radius:14px'
-  button.onclick=()=>{
+  // Capacitor hands external HTTPS navigation to Android's browser.
+  const link=document.createElement('a')
+  link.href='https://santooms.github.io/burst-grid-privacy/privacy.html'
+  link.rel='noreferrer'
+  link.textContent='Privacy'
+  link.style.cssText='position:absolute;bottom:4px;left:4px;z-index:5;padding:10px;background:#001646de;color:white;font:14px sans-serif;border-radius:14px;text-decoration:none'
+  link.onclick=event=>{
+    if(!navigator.onLine) event.preventDefault()
+    // Android may have no browser, or a connection without internet access.
+    // Keep a readable copy available even if the browser cannot load the page.
     const dialog=document.createElement('dialog')
     dialog.style.cssText='max-width:min(90vw,440px);max-height:85dvh;overflow:auto;background:#081c46;color:white;font:16px/1.4 sans-serif;border:1px solid cyan;border-radius:16px'
-    dialog.innerHTML=privacy
+    dialog.innerHTML='<small>Offline copy included with this version</small>'+privacy
     dialog.onclose=()=>dialog.remove()
     document.body.append(dialog)
     dialog.showModal()
   }
-  root.append(button)
+  root.append(link)
 }
 
 function connect(skip){

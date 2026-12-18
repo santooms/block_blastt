@@ -19,6 +19,8 @@ test('Android staging bundles offline assets and production controls',()=>{
   }
   assert.deepEqual(files.filter(f=>/playtest\.js|harness|fixtures|\.jks$|\.keystore$|title logo animation|sw\.js$/.test(f)),[])
   const bundle=text('www/app.js')
+  assert.ok(bundle.includes('https://santooms.github.io/burst-grid-privacy/privacy.html'))
+  assert.ok(bundle.includes('Burst Grid privacy policy'))
   assert.doesNotMatch(bundle,/Save JSON|Shard limit|["']F2["']|burst-grid-tuning\.json/)
   for(const token of ['--layout-scale','mapLogo',String(defaults.scenery),String(initialLayout.logo.y),
     'burst-grid.v1','burst-grid.levels.v1','backButton','ScorePoster']){
@@ -31,6 +33,7 @@ test('Android application uses the approved ID and local content',()=>{
   assert.equal(config.appId,'com.santoodev.burstgrid')
   assert.equal(config.webDir,'www')
   assert.equal(config.server?.url,undefined)
+  assert.deepEqual(config.server?.allowNavigation??[],[], 'External links should open outside the game')
   assert.match(text('android/app/build.gradle'),/applicationId\s*=?\s*["']com\.santoodev\.burstgrid["']/)
   assert.doesNotMatch(text(main+'AndroidManifest.xml'),/android\.permission\.(INTERNET|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE)/)
 })
