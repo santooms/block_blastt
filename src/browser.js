@@ -1,9 +1,10 @@
-import {installPlaytest} from './playtest.js'
+import {installLayout,installPlaytest} from './playtest.js'
 import {mount} from './main.js'
 import {createPlatform} from './platform.js'
 
-const platform=createPlatform()
-platform.registerOffline()
+// The Android bundler injects the native adapter and removes the browser-only branch.
+const platform=import.meta.android?createAndroidPlatform():createPlatform()
+platform.registerOffline?.()
 
 const intro=document.querySelector('#intro')
 const clip=intro.querySelector('video')
@@ -26,8 +27,10 @@ function start(){
   clip.load()
   const app=document.querySelector('#app')
   mount(app,platform)
-  installPlaytest(app)
+  if(import.meta.android) installLayout(app)
+  else installPlaytest(app)
 }
+platform.connect?.(start)
 intro.onclick=()=>{
   intro.querySelector('span').hidden=true
   intro.setAttribute('aria-label','Skip intro')

@@ -1,5 +1,8 @@
 {
   "appId": "com.santoodev.burstgrid",
   "appName": "Burst Grid",
-  "webDir": "www"
+  "webDir": "www",
+  "plugins": {
+    "SystemBars": {"insetsHandling": "disable", "style": "DARK"}
+  }
 }

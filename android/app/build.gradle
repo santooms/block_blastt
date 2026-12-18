@@ -16,8 +16,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (System.getenv('BURST_KEYSTORE') && System.getenv('BURST_PASSWORD')) {
+            upload {
+                storeFile file(System.getenv('BURST_KEYSTORE'))
+                storePassword System.getenv('BURST_PASSWORD')
+                keyAlias 'upload'
+                keyPassword System.getenv('BURST_PASSWORD')
+            }
+        }
+    }
     buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+        }
         release {
+            signingConfig signingConfigs.findByName('upload')
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

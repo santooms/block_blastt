@@ -290,6 +290,7 @@ export function mount(root,platform){
   }
   function home(){
     screen('home',menuMarkup(title(),musicButton()+sound(),btn))
+    platform.addPrivacy?.(root)
   }
   function map(){
     const next=campaign.passed.indexOf(false)
@@ -461,7 +462,7 @@ export function mount(root,platform){
     if(view==='endless'){
       // Prepare locally so the share gesture need not wait for PNG encoding.
       poster=downloadPoster(endless).catch(()=>null)
-      const action=matchMedia('(max-width: 600px), (pointer: coarse)').matches
+      const action=platform.nativeShare || matchMedia('(max-width: 600px), (pointer: coarse)').matches
         ?btn('share','Share Score','action alt')
         :btn('download','Share Score','action alt','Share Score')
       modal(`<h2><span>Game over</span></h2>

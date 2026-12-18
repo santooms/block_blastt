@@ -301,7 +301,7 @@ function panel(app,keepButton,sheet){
   }
 }
 
-export function installPlaytest(app){
+export function installLayout(app){
   // Use the unshifted parent so changing a slider never changes its own limit.
   let anchor
   function fitHeader(){
@@ -322,6 +322,10 @@ export function installPlaytest(app){
   const sheet=document.createElement('style')
   document.head.append(sheet)
   applyLayout(sheet,initialLayout)
+  return sheet
+}
+export function installPlaytest(app){
+  const sheet=installLayout(app)
   const debug=new URLSearchParams(location.search).has('debug')
   let handle=debug?panel(app,true,sheet):null
   window.addEventListener('keydown',event=>{

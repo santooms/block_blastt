@@ -1,0 +1,24 @@
+import {build} from 'esbuild'
+import {copyFile,mkdir,readFile,rm,writeFile} from 'node:fs/promises'
+import {dirname} from 'node:path'
+import {fileURLToPath} from 'node:url'
+
+process.chdir(fileURLToPath(new URL('../',import.meta.url)))
+const files=[
+  'style.css','effects.css','manifest.webmanifest','art/video/intro.mp4','art/video/intro transition.mp4',
+  'art/poster.png','art/sky.png','art/scenery.png','art/burst-grid.png','art/burst-grid.webp',
+  'art/endless.png','art/levels.png','art/map.png','art/results.png','art/tiles.png',
+  'art/icons/logo.png','art/icons/icon-192.png','art/icons/apple-touch-icon.png'
+]
+// www is generated exclusively for Capacitor. Never carry over stale debug files.
+await rm('www',{recursive:true,force:true})
+for(const file of files){
+  await mkdir(dirname('www/'+file),{recursive:true})
+  await copyFile(file,'www/'+file)
+}
+const html=await readFile('index.html','utf8')
+await writeFile('www/index.html',html.replace('./src/browser.js','./app.js'))
+await build({
+  entryPoints:['src/browser.js'],inject:['./mobile/platform.js'],bundle:true,define:{'import.meta.android':'true'},
+  loader:{'.html':'text'},outfile:'www/app.js',format:'esm',target:'chrome100',minifySyntax:true
+})
