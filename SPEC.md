@@ -185,7 +185,7 @@ Integration of the owner's Match-3 Gameplay Specification v1.7 (13 pages, kept o
 
 ### Identity
 
-Match-3 is a third mode of Burst Grid, not a separate game. Reuse the sky, the round Home, Sound and Restart buttons, the shared sound setting and the italic `system-ui` HUD style. The board sits in a strong blue frame with a quiet navy checkerboard, as in the owner's mockup. Home shows a third launch button, `button.m3-launch[data-action="match3"][aria-label="Match-3"]`, holding the painted label `art/match3.png`, which matches `art/endless.png` and `art/levels.png`. If the image fails to load, the button shows the text "Match-3". It sits in the dark band between the two existing modes and does not move or resize their hit areas.
+Match-3 is a third mode of Burst Grid, not a separate game. Reuse the sky, the round Home, Sound and Restart buttons, the shared sound setting and the italic `system-ui` HUD style. The board sits in a strong blue frame with a quiet navy checkerboard, as in the owner's mockup. Home shows a third launch button, `button.m3-launch[data-action="match3"][aria-label="Match-3"]`, holding the painted label `art/match3.png`, which matches `art/endless.png` and `art/levels.png`. If the image fails to load, the button shows the text "Match-3". Home stacks the three modes: the menu grid gains a third row at the bottom, only as tall as the Match-3 label, so the three buttons never overlap. Endless keeps its box. Levels gives up only that bottom strip. Their painted labels, contour outlines and beams stay aligned with the scenery.
 
 ### Board and turns
 
