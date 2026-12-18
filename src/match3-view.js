@@ -1,5 +1,553 @@
-// Match-3 screen. S1 stub. See SPEC.md "Shared contract (S1)".
-export function mountMatch3(container,{audio,sound,rng,reducedMotion,state}={}){
-  // Returns {pause,resume,setSound,restart,dispose}.
-  throw Error('mountMatch3 is not implemented')
+import {fresh,shift,findGroups,release} from './match3.js'
+const fmt=n=>n.toLocaleString('en-US')
+const COLORS=[
+  {light:'#f3c4ff',mid:'#b24dff',dark:'#5a1a9e',ink:'#f6d8ff'}, // 0 violet flame
+  {light:'#ffd6a8',mid:'#ff7a1a',dark:'#a33a00',ink:'#ffe2c2'}, // 1 orange moon
+  {light:'#e8ffb4',mid:'#79d41e',dark:'#2e7800',ink:'#e4ffc0'}, // 2 lime star
+  {light:'#cdf8ff',mid:'#1ec3f0',dark:'#006c9e',ink:'#d6f7ff'}, // 3 cyan note
+  {light:'#fff6b8',mid:'#ffc61a',dark:'#a86a00',ink:'#fff4cc'}  // 4 gold logo
+]
+const PATHS=[
+  'M12 2c1 3.5 5 6 5 11a5 5 0 0 1-10 0c0-2.5 1.3-4 2.5-5.3.2 1.7 1 2.8 2.2 3.3C11 8.7 11.2 5 12 2z',
+  'M15.5 3.2A9 9 0 1 0 20.8 15 7.2 7.2 0 0 1 15.5 3.2z',
+  'M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z',
+  'M9 5l11-2.5v11.6a3 3 0 1 1-2-2.8V6.9L11 8.5v8.6a3 3 0 1 1-2-2.8z'
+]
+function glyph(family,tier){
+  if(family===4) return '<svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17.5" text-anchor="middle" font-size="16" font-weight="900" font-style="italic" font-family="system-ui,sans-serif">B</text></svg>'
+  const d=PATHS[family]
+  const use=(x,y,k,r=0)=>`<path transform="translate(${x} ${y}) rotate(${r} 12 12) scale(${k})" d="${d}"/>`
+  if(tier===1) return `<svg viewBox="0 0 24 24" aria-hidden="true">${use(0,0,1)}</svg>`
+  const clusters=[
+    use(3,2,.75,-25)+use(0,0,.28)+use(16,15,.28),   // flame: diagonal main, wisp high left, wisp low right
+    use(0,7,.62)+use(12,1,.34)+use(15,9,.3),        // moon: large low left, two smaller above and right
+    use(0,6,.7)+use(15,7,.3)+use(17,0,.26),         // star: broad star, two small stars up the right edge
+    use(3,3,.7)+use(0,0,.3)+use(16,16,.3)           // note: beamed pair, small note above left and below right
+  ]
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${clusters[family]}</svg>`
+}
+
+export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedMotion=false,state:initial}={}){
+  const play=document.createElement('div')
+  play.className='m3-play'
+  play.innerHTML=`<div class="m3-hud">
+    <div class="m3-track"><div class="m3-fill"></div><span class="m3-score"></span><i class="m3-check" hidden>✓</i></div>
+    <div class="m3-moves" data-left=""><span class="m3-moves-label">Moves</span> <b></b></div>
+  </div>
+  <div class="m3-frame"><div class="m3-board" aria-label="Match-3 board" tabindex="0" role="application">
+    <div class="m3-lane m3-row" hidden></div><div class="m3-lane m3-col" hidden></div>
+  </div></div>
+  <div class="m3-note" aria-live="polite"></div>`
+  container.append(play)
+
+  const board=play.querySelector('.m3-board')
+  const scoreText=play.querySelector('.m3-score')
+  const fill=play.querySelector('.m3-fill')
+  const track=play.querySelector('.m3-track')
+  const check=play.querySelector('.m3-check')
+  const movesBox=play.querySelector('.m3-moves')
+  const movesText=movesBox.querySelector('b')
+  const rowLane=play.querySelector('.m3-row')
+  const colLane=play.querySelector('.m3-col')
+  const note=play.querySelector('.m3-note')
+
+  let state=initial??fresh(rng)
+  let elements=[]
+  let shownScore=state.score
+  let shownMoves=state.moves
+  let locked=false
+  let soundOn=sound
+  let hidden=false
+  let hold=null
+  let hoverCell=null
+  let focusCell=0
+  let panel=null
+  let wonCue=state.secured
+  const cue=(name,...args)=>{if(soundOn && !hidden) audio?.[name]?.(...args)}
+  const lifetime=new AbortController()
+
+  const now=()=>performance.now()
+  let queue=[],frame=0,pausedAt=0
+  function after(ms,fn){queue.push({at:now()+ms,fn});wake()}
+  function wake(){if(!frame && !hidden && queue.length) frame=requestAnimationFrame(run)}
+  function run(){
+    frame=0
+    const t=now()
+    queue.sort((a,b)=>a.at-b.at)
+    while(queue.length && queue[0].at<=t) queue.shift().fn()
+    wake()
+  }
+
+  function pause(){
+    if(hidden)return
+    hidden=true
+    cancelDrag()
+    cancelAnimationFrame(frame)
+    frame=0
+    pausedAt=now()
+  }
+  function resume(){
+    if(!hidden)return
+    const gap=now()-pausedAt
+    queue.forEach(item=>{item.at+=gap})
+    hidden=false
+    wake()
+  }
+
+  function place(el,cell){
+    el.dataset.cell=cell
+    el.style.left=((cell%8)+.5)*12.5+'%'
+    el.style.top=(Math.floor(cell/8)+.5)*100/7+'%'
+  }
+  function paint(el,disc){
+    el.dataset.family=disc.family
+    el.dataset.tier=disc.tier
+    const c=COLORS[disc.family]
+    el.style.setProperty('--light',c.light)
+    el.style.setProperty('--mid',c.mid)
+    el.style.setProperty('--dark',c.dark)
+    el.style.color=c.ink
+    el.innerHTML=glyph(disc.family,disc.tier)
+  }
+  function token(disc,cell){
+    const el=document.createElement('div')
+    el.className='m3-token'
+    paint(el,disc)
+    place(el,cell)
+    board.append(el)
+    return el
+  }
+  function render(){
+    board.querySelectorAll('.m3-token').forEach(el=>el.remove())
+    elements=state.board.map((disc,cell)=>token(disc,cell))
+    hud()
+  }
+
+  function hud(){
+    scoreText.textContent=fmt(shownScore)+' / '+fmt(state.target)
+    fill.style.setProperty('--gap',(100-Math.min(shownScore/state.target,1)*100)+'%')
+    movesBox.dataset.left=state.moves
+    movesText.textContent=state.moves===0 && locked && !panel ? 'Resolving…' : fmt(shownMoves)
+    movesBox.classList.toggle('safe',state.secured)
+    check.hidden=!state.secured
+  }
+
+  function lanes(cell){
+    if(cell===null){
+      rowLane.hidden=colLane.hidden=true
+      return
+    }
+    rowLane.hidden=colLane.hidden=false
+    rowLane.style.top=Math.floor(cell/8)*100/7+'%'
+    colLane.style.left=(cell%8)*12.5+'%'
+  }
+  function lit(cell){
+    elements.forEach(el=>el.classList.remove('lit'))
+    if(cell!==null) elements[cell].classList.add('lit')
+  }
+  function mark(cells){
+    elements.forEach(el=>el.classList.remove('valid'))
+    const order=hold?hold.order:elements
+    for(const cell of cells) order[cell]?.classList.add('valid')
+  }
+
+  function cellAt(x,y){
+    const r=board.getBoundingClientRect()
+    if(x<r.left||x>r.right||y<r.top||y>r.bottom)return null
+    const col=Math.min(7,Math.floor((x-r.left)/r.width*8))
+    const row=Math.min(6,Math.floor((y-r.top)/r.height*7))
+    return row*8+col
+  }
+  function target(x,y){
+    const c=cellAt(x,y)
+    if(c===null)return null
+    if(Math.floor(c/8)===Math.floor(hold.origin/8)||c%8===hold.origin%8)return c===hold.origin?null:c
+    return null
+  }
+  function preview(dest){
+    hold.dest=dest
+    hold.order=dest===null?elements.slice():shift(elements,hold.origin,dest)
+    for(let i=0;i<hold.order.length;i++){
+      const el=hold.order[i]
+      if(el!==hold.el) place(el,i)
+    }
+    if(dest===null) mark([])
+    else mark(findGroups(shift(state.board,hold.origin,dest)).flatMap(g=>g.cells))
+  }
+
+  function cancelDrag(){
+    if(!hold)return
+    elements.forEach(place)
+    elements.forEach(el=>el.classList.remove('held','valid'))
+    hold=null
+    lanes(null)
+    lit(null)
+  }
+
+  function finish(dest,outside){
+    if(!hold)return
+    if(dest===null||outside){
+      cancelDrag()
+      return
+    }
+    const result=release(state,hold.origin,dest,rng)
+    if(!result.valid){
+      cue('m3Thud')
+      board.classList.add('returning')
+      cancelDrag()
+      after(140,()=>board.classList.remove('returning'))
+      return
+    }
+    elements=hold.order
+    elements.forEach(place)
+    elements.forEach(el=>el.classList.remove('held','valid'))
+    hold=null
+    lanes(null)
+    lit(null)
+    commit(result)
+  }
+
+  function onPointerDown(e){
+    if(e.button!==0||locked||panel||hold)return
+    const c=cellAt(e.clientX,e.clientY)
+    if(c===null)return
+    board.setPointerCapture(e.pointerId)
+    hold={origin:c,el:elements[c],dest:null,order:elements.slice(),pointer:e.pointerId,moved:false}
+    hold.el.classList.add('held','lit')
+    lanes(c)
+    cue('m3Pickup')
+  }
+  function onPointerMove(e){
+    if(hold && e.pointerId===hold.pointer){
+      hold.moved=true
+      const r=board.getBoundingClientRect()
+      hold.el.style.left=(e.clientX-r.left)/r.width*100+'%'
+      hold.el.style.top=(e.clientY-r.top)/r.height*100+'%'
+      const d=target(e.clientX,e.clientY)
+      if(d!==hold.dest) preview(d)
+      return
+    }
+    if(locked||panel)return
+    const c=cellAt(e.clientX,e.clientY)
+    if(c!==hoverCell){
+      hoverCell=c
+      lanes(c)
+      lit(c)
+      if(c!==null) after(100,()=>{if(hoverCell===c && !hold && !locked) cue('m3Hover')})
+    }
+  }
+  function onPointerLeave(){
+    if(hold)return
+    hoverCell=null
+    lanes(null)
+    lit(null)
+  }
+  function onPointerUp(e){
+    if(hold && e.pointerId===hold.pointer) finish(target(e.clientX,e.clientY),cellAt(e.clientX,e.clientY)===null)
+  }
+  function onPointerCancel(){
+    if(hold) cancelDrag()
+  }
+  function onKeyDown(e){
+    if(locked||panel)return
+    if(!hold){
+      let moved=false
+      if(e.key==='ArrowLeft'){if(focusCell%8>0) focusCell-=1;moved=true}
+      else if(e.key==='ArrowRight'){if(focusCell%8<7) focusCell+=1;moved=true}
+      else if(e.key==='ArrowUp'){if(focusCell>=8) focusCell-=8;moved=true}
+      else if(e.key==='ArrowDown'){if(focusCell<48) focusCell+=8;moved=true}
+      if(moved){
+        elements.forEach(el=>el.classList.remove('focus'))
+        elements[focusCell].classList.add('focus')
+        lanes(focusCell)
+        e.preventDefault()
+        return
+      }
+      if(e.key==='Enter'||e.key===' '){
+        e.preventDefault()
+        const c=focusCell
+        hold={origin:c,el:elements[c],dest:null,order:elements.slice(),pointer:null,moved:false,kdest:c}
+        hold.el.classList.add('held','lit')
+        lanes(c)
+        cue('m3Pickup')
+      }
+      return
+    }
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='ArrowUp'||e.key==='ArrowDown'){
+      let next=hold.kdest
+      if(e.key==='ArrowLeft'&&next%8>0) next-=1
+      else if(e.key==='ArrowRight'&&next%8<7) next+=1
+      else if(e.key==='ArrowUp'&&next>=8) next-=8
+      else if(e.key==='ArrowDown'&&next<48) next+=8
+      if(next!==hold.kdest){
+        const origin=hold.origin
+        if(Math.floor(next/8)===Math.floor(origin/8)||next%8===origin%8){
+          hold.kdest=next
+          place(hold.el,next)
+          preview(next===origin?null:next)
+        }
+      }
+      e.preventDefault()
+      return
+    }
+    if(e.key==='Enter'||e.key===' '){
+      e.preventDefault()
+      const dest=hold.kdest===hold.origin?null:hold.kdest
+      finish(dest,false)
+      return
+    }
+    if(e.key==='Escape'){
+      e.preventDefault()
+      cancelDrag()
+    }
+  }
+
+  function clearedCounts(wave){
+    const counts=Array(8).fill(0)
+    for(const group of wave.groups){
+      for(const cell of group.cells){
+        if(cell!==group.created) counts[cell%8]++
+      }
+    }
+    return counts
+  }
+  function maxDrop(wave){
+    return Math.max(0,...clearedCounts(wave))
+  }
+  function fallTime(wave){
+    return 100+30*maxDrop(wave)
+  }
+  function waveLength(wave){
+    return reducedMotion?120:180+fallTime(wave)+40
+  }
+
+  function pulse(el){
+    el.classList.remove('pulse')
+    void el.offsetWidth
+    el.classList.add('pulse')
+  }
+
+  function award(cell,group,k){
+    const er=elements[cell].getBoundingClientRect()
+    const pr=play.getBoundingClientRect()
+    const x=er.left+er.width/2-pr.left
+    const y=er.top+er.height/2-pr.top
+    let a=null
+    if(group.gold){
+      if(k===0){
+        a=document.createElement('div')
+        a.className='m3-award'
+        a.textContent='+1'
+      }
+    }else{
+      a=document.createElement('div')
+      a.className='m3-award'
+      a.textContent='+'+(elements[cell].dataset.tier==='2'?20:10)
+    }
+    if(a){
+      a.style.left=x+'px'
+      a.style.top=y+'px'
+      play.append(a)
+      a.animate([
+        {opacity:0,translate:'-50% -30%'},
+        {opacity:1,translate:'-50% -80%',offset:.3},
+        {opacity:0,translate:'-50% -140%'}
+      ],{duration:600,delay:90+k*25,fill:'both'})
+    }
+    const f=document.createElement('div')
+    f.className='m3-fly'
+    f.innerHTML=glyph(group.family,1)
+    f.style.color=COLORS[group.family].mid
+    f.style.left=x+'px'
+    f.style.top=y+'px'
+    play.append(f)
+    const destBox=group.gold?movesBox:track
+    const dr=destBox.getBoundingClientRect()
+    const dx=dr.left-pr.left-x
+    const dy=dr.top+dr.height/2-pr.top-y
+    f.animate([
+      {transform:'translate(0,0) scale(1)'},
+      {transform:'translate(0,-12px) scale(1)',offset:.18},
+      {transform:`translate(${dx*.6}px,${dy*.7-30}px) scale(.9)`,offset:.82},
+      {transform:`translate(${dx}px,${dy}px) scale(.5)`,opacity:.6}
+    ],{duration:group.gold?470:850,delay:150+k*25,easing:'ease-in-out',fill:'both'})
+    after(1100+k*25,()=>{a?.remove();f.remove()})
+    if(k===0&&!group.gold) after(150,()=>cue('m3Sweep'))
+  }
+
+  function drop(wave){
+    play.querySelectorAll('.m3-token.pop').forEach(el=>el.remove())
+    for(const group of wave.groups){
+      if(group.created!==null) paint(elements[group.created],{family:group.family,tier:2})
+    }
+    const cleared=new Set()
+    for(const group of wave.groups){
+      for(const cell of group.cells){
+        if(cell!==group.created) cleared.add(cell)
+      }
+    }
+    const nextElements=new Array(56)
+    const moves=[]
+    for(let col=0;col<8;col++){
+      const kept=[]
+      for(let r=0;r<7;r++){
+        const cell=r*8+col
+        if(!cleared.has(cell)) kept.push({el:elements[cell],oldRow:r})
+      }
+      const empty=7-kept.length
+      kept.forEach((item,k)=>{
+        const newRow=empty+k
+        const cell=newRow*8+col
+        nextElements[cell]=item.el
+        moves.push({el:item.el,cell,distance:newRow-item.oldRow})
+      })
+      for(let row=empty-1;row>=0;row--){
+        const cell=row*8+col
+        const el=token(wave.board[cell],cell)
+        el.style.top=(row-empty+.5)*100/7+'%'
+        el.offsetTop
+        nextElements[cell]=el
+        moves.push({el,cell,distance:empty})
+      }
+    }
+    for(const item of moves){
+      item.el.style.transitionDuration=(reducedMotion?0:100+30*item.distance)+'ms'
+      place(item.el,item.cell)
+    }
+    elements=nextElements
+    after(reducedMotion?0:fallTime(wave),()=>elements.forEach((el,i)=>{
+      el.style.transitionDuration=''
+      paint(el,wave.board[i])
+    }))
+  }
+
+  function arrive(points){
+    cue('m3Arrive')
+    pulse(track)
+    const start=shownScore
+    const end=shownScore+points
+    const step=(end-start)/4
+    after(0,()=>{shownScore=start+step;hud()})
+    after(80,()=>{shownScore=start+step*2;hud()})
+    after(160,()=>{shownScore=start+step*3;hud()})
+    after(240,()=>{shownScore=end;hud()})
+  }
+
+  function clearCue(){
+    cue('m3Chord')
+    track.classList.add('cleared')
+    hud()
+  }
+
+  function playWave(wave,index){
+    wave.groups.forEach((group,g)=>{
+      cue('m3Pop',group.family,group.gold?1:Math.max(...group.cells.map(c=>elements[c].dataset.tier*1)),index)
+      group.cells.forEach((cell,k)=>{
+        if(cell!==group.created) elements[cell].classList.add('pop')
+        if(!reducedMotion) award(cell,group,k)
+      })
+    })
+    after(reducedMotion?0:180,()=>drop(wave))
+    after(reducedMotion?0:1000,()=>arrive(wave.points))
+    if(wave.refunds>0) after(reducedMotion?0:620,()=>{shownMoves+=wave.refunds;pulse(movesBox);hud()})
+  }
+
+  function showLoss(){
+    cue('m3Fail')
+    panel=document.createElement('div')
+    panel.className='m3-panel'
+    panel.setAttribute('role','dialog')
+    panel.setAttribute('aria-label','Round failed')
+    panel.innerHTML=`<strong>Out of moves</strong><p>Score <b>${fmt(state.score)}</b></p><div><button data-m3="replay">Retry</button><button data-action="home">Home</button></div>`
+    play.append(panel)
+    panel.querySelector('[data-m3="replay"]').focus()
+  }
+  function showWin(){
+    cue('m3Victory')
+    panel=document.createElement('div')
+    panel.className='m3-panel'
+    panel.setAttribute('role','dialog')
+    panel.setAttribute('aria-label','Level Complete')
+    panel.innerHTML=`<strong>Level Complete</strong><p>Score <b>${fmt(state.score)}</b></p><p>Target <b>${fmt(state.target)}</b></p><p>Above target <b>+${fmt(state.score-state.target)}</b></p><div><button data-m3="replay">Replay</button><button disabled>Next</button><button data-action="home">Home</button></div>`
+    play.append(panel)
+    panel.querySelector('[data-m3="replay"]').focus()
+  }
+
+  function settle(result){
+    if(result.shuffled){
+      // Keep input locked until the shuffled board is on screen.
+      note.textContent='Shuffling'
+      after(300,()=>{locked=false;render();note.textContent=''})
+      return
+    }
+    if(state.phase==='playing'){
+      locked=false
+      hud()
+      return
+    }
+    after(reducedMotion?0:1000,()=>{
+      shownScore=state.score
+      shownMoves=state.moves
+      state.phase==='complete'?showWin():showLoss()
+      hud()
+    })
+  }
+
+  function commit(result){
+    locked=true
+    const before=state
+    state=result.state
+    shownMoves=before.moves-1
+    hud()
+    let at=0
+    let running=before.score
+    result.waves.forEach((wave,index)=>{
+      after(at,()=>playWave(wave,index))
+      running+=wave.points
+      const crossed=!wonCue&&running>=state.target
+      if(crossed){wonCue=true;after(at+90,clearCue)}
+      at+=waveLength(wave)
+    })
+    after(at,()=>settle(result))
+  }
+
+  board.addEventListener('pointerdown',onPointerDown,{signal:lifetime.signal})
+  board.addEventListener('pointermove',onPointerMove,{signal:lifetime.signal})
+  board.addEventListener('pointerleave',onPointerLeave,{signal:lifetime.signal})
+  board.addEventListener('pointerup',onPointerUp,{signal:lifetime.signal})
+  board.addEventListener('pointercancel',onPointerCancel,{signal:lifetime.signal})
+  board.addEventListener('lostpointercapture',onPointerCancel,{signal:lifetime.signal})
+  board.addEventListener('keydown',onKeyDown,{signal:lifetime.signal})
+  window.addEventListener('blur',cancelDrag,{signal:lifetime.signal})
+  play.addEventListener('click',e=>{if(e.target.closest('[data-m3="replay"]')) restart()},{signal:lifetime.signal})
+
+  function restart(){
+    queue=[]
+    cancelAnimationFrame(frame)
+    frame=0
+    cancelDrag()
+    panel?.remove()
+    panel=null
+    play.querySelectorAll('.m3-award,.m3-fly').forEach(el=>el.remove())
+    track.classList.remove('cleared')
+    state=fresh(rng)
+    shownScore=0
+    shownMoves=state.moves
+    locked=false
+    wonCue=false
+    focusCell=0
+    render()
+  }
+  function setSound(on){
+    soundOn=on
+  }
+  function dispose(){
+    queue=[]
+    cancelAnimationFrame(frame)
+    lifetime.abort()
+    play.remove()
+  }
+
+  render()
+  return {pause,resume,setSound,restart,dispose}
 }
