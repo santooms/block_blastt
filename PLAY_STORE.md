@@ -1,6 +1,6 @@
 # Burst Grid Play Store preparation
 
-**Local preparation only.** Personal developer registration was started. The owner reported waiting for review. Check the latest status in [Play Console](https://play.google.com/console/) before creating an entry. No app upload, testing track or production submission is confirmed. The [signed Android candidate](ANDROID.md#release-handover) is available locally.
+**Status** · Android 1.0 (1) (tag `v1.0.0-1`) is published to closed testing (Alpha). Production has not been applied for. The privacy policy URL is <https://santooms.github.io/burst-grid-privacy/privacy.html>. See the [publishing guide](GOOGLE_PLAY_GUIDE.md) for testers and next steps. Check [Play Console](https://play.google.com/console/) for live status. The sections below record the original preparation.
 
 ## Light work to start early
 
@@ -54,13 +54,13 @@ These are mobile browser captures. Compare against the installed Android release
 
 ## Privacy copy for owner review
 
-The Android Home screen opens the [in-app policy](mobile/privacy.html). The local handover folder contains a standalone `listing/privacy.html` copy. Review it against the final build, publish the approved policy at a public HTTPS URL, and enter that URL in Play Console. No hosted URL has been recorded.
+The policy is served from the separate public repository [santooms/burst-grid-privacy](https://github.com/santooms/burst-grid-privacy), and [store/google-play/privacy.html](store/google-play/privacy.html) is its local copy. Android 1.0 (1) displays the [bundled policy](mobile/privacy.html). In the next build, tapping Privacy on Home opens the [published policy](https://santooms.github.io/burst-grid-privacy/privacy.html) in the phone browser when online. The bundled copy remains available offline and on return. Update it when policy changes affect the app. Editing the hosted page alone does not update installed copies.
 
 The current manifest disables backup and requests vibration. The signed bundle has no Internet permission. Scores, level progress and preferences are local. Sharing gives the chosen recipient temporary read access to a PNG. The native plugin removes cached posters older than one day when it loads. Explicitly saved files are managed separately. Recheck the merged permissions and SDK behavior before completing Data safety.
 
 ## Hard work and external dependencies
 
-1. After the owner approves distribution, create the Play Console entry using the confirmed identity. Configure Play App Signing and start with the signed AAB in internal testing. Check the installed build and any Console warnings.
+1. Done: the Play Console entry exists, Play App Signing is configured and 1.0 (1) was submitted to closed testing (Alpha).
 2. Complete the applicable closed test. Record opt-in continuity, devices, issues, fixes and feedback. Apply for production access if required. Approval and review time are separate from the testing period.
 3. Recheck the [target API](https://developer.android.com/google/play/requirements/target-sdk), listing, permissions, release notes, version code and app bundle hash. Get explicit owner approval for the intended countries and production release before [submitting for review](https://support.google.com/googleplay/android-developer/answer/9859348?hl=en).
 4. Record the release status, build ID, rollout owner and support contact. Monitor crashes and player reports. Follow the [recovery plan](ANDROID.md#release-handover) if needed.

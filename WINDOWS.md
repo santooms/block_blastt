@@ -4,7 +4,7 @@ The Windows x64 preview uses Tauri 2 and Microsoft Edge WebView2. The browser an
 
 ## Verification
 
-Local candidate `7dad164` produced the x64 binaries below. The standalone window played the intro transition, opened Endless and the level map, and returned Home. Development opened on loopback and F2 showed the panel. A separate preview check confirmed reload after CSS and JavaScript edits. Both packaging checks passed. Installer execution, in-place upgrades and native score file export remain unverified. The [handoff](HANDOFF.md) lists the broader verification failures.
+Local candidate `d0b2760` produced the x64 binaries below. The standalone window played the intro transition, opened Endless and the level map, and returned Home. Development opened on loopback and F2 showed the panel. A separate preview check confirmed reload after CSS and JavaScript edits. Both packaging checks passed. Installer execution, in-place upgrades and native score file export remain unverified. The [handoff](HANDOFF.md) lists the broader verification failures.
 
 ## Play
 

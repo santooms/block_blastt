@@ -1,6 +1,6 @@
 # Burst Grid acceptance checklist
 
-[The specification](../SPEC.md) covers browser v27.2, Android and Windows. The last full verification applies to v17 at `6c0f5fc`. See the [handoff](../HANDOFF.md) for outstanding checks.
+[The specification](../SPEC.md) covers browser v27.2, Android and Windows. The last full verification applies to v17 at `4e93a02`. See the [handoff](../HANDOFF.md) for outstanding checks.
 
 ## Focused checks
 

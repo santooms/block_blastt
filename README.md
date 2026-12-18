@@ -12,7 +12,7 @@ Run `npm run windows:dev` for live reload or `npm run windows:build` for the off
 
 ## Android and Google Play
 
-Android 1.0 (1) has a local debug APK and signed Play bundle. See [builds and phone checks](ANDROID.md) and [Play Store progress](PLAY_STORE.md). The game has not been submitted to Google Play.
+**Live on Google Play:** Android 1.0 (1) in closed testing (Alpha), built from tag [`v1.0.0-1`](https://github.com/santooms/block_blastt/tree/v1.0.0-1). `main` contains newer work that is not yet live. See [builds and phone checks](ANDROID.md), [Play Store status](PLAY_STORE.md) and the [publishing guide](GOOGLE_PLAY_GUIDE.md). The [privacy policy](https://santooms.github.io/burst-grid-privacy/privacy.html) is hosted separately. See [Git, versions and releases](AGENTS.md#git-versions-and-releases) for how live versions are tracked.
 
 ## Run locally
 

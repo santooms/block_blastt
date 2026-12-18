@@ -1,6 +1,6 @@
 # Burst Grid
 
-**Browser v27.2 · Android 1.0 (1) · Windows 1.0.0**. The owner approved the browser gameplay, [Android requirements](#android-release) and [Windows scope](#windows-desktop-preview). These are local previews. See the [handoff](HANDOFF.md) for outstanding verification.
+**Browser v27.2 · Android 1.0 (1) · Windows 1.0.0**. The owner approved the browser gameplay, [Android requirements](#android-release) and [Windows scope](#windows-desktop-preview). Android 1.0 (1) is published to Google Play closed testing as tag `v1.0.0-1`. Browser and Windows remain local previews. See the [handoff](HANDOFF.md) for outstanding verification.
 
 ## Windows desktop preview
 
@@ -42,7 +42,7 @@ These criteria include the subsequent tuning, poster fallback and locked-stage u
 
 Exercise scoring examples, threshold boundaries, tied and blocked deals, all 50 solutions, legacy migration and level 15/50 transitions. Inspect menu edges and outlines at rest and during interaction, test audio state persistence, hover and mute, and compare game state before and after previews. Run the full independent verification and review workflow in AGENTS.md.
 
-The latest independent S3 sign-off remains v17 at `6c0f5fc`. The [acceptance checklist](.agents/acceptance.md) covers each platform. Keep local packaging results separate from release approval.
+The latest independent S3 sign-off remains v17 at `4e93a02`. The [acceptance checklist](.agents/acceptance.md) covers each platform. Keep local packaging results separate from release approval.
 
 ## Product intent
 
@@ -160,21 +160,21 @@ Use static HTML, CSS and browser ES modules with Node tooling. The pure engine o
 
 | Stage | Phone preview |
 | --- | --- |
-| Starting point | `42ce0df` preserved the LAN preview and previously untested game changes. |
-| S1 | `466303b` through `af94d27` recorded contracts, scoped assignments and required evidence. |
-| S2 | `a60dd76eecb019402718c0be8510092824eb2dcb` recorded independent tests. The baseline had 66 passes and five expected behavioral failures. |
-| S3 | `44a1f98` passed 71 of 71 tests. A fresh reviewer approved that exact candidate with no blocking issues. The pipeline promoted it to main. |
-| Feedback S2 | 8a32e7c recorded five expected failures out of 73 tests. |
-| Feedback S3 | d3e506a passed 73 of 73 and independent review. |
-| Diagonals S2 | e87584f includes an isolated-hole fixture for dot rescue. |
-| Diagonals S3 | 6c0f5fc passed 82 of 82 and independent review. |
-| Focused changes | `cd1c004` adjusted music and clear rewards. `d29ab94` separated the artwork. `f0e2a4f` added the movie. `d3cb868` enlarged the mode art. `631a2b8` added the looping logo. |
-| v25 | `2483552` changed launch controls, single tiles, diagonal eligibility and campaign replay. No test run for this savepoint. |
-| v27.2 | `6a60fbd` includes tuning, sharing and locked-island feedback. `5b6cd47` adds the two-part intro, icons and listing previews. |
-| Android 1.0 (1) | `7f2852f` generated the local debug APK and signed bundle. Device and Play checks remain open. |
-| Windows 1.0.0 | `7dad164` generated the unsigned portable EXE and per-user installer. The verification run passed 134 checks and failed two. |
+| Starting point | `2ab0b14` preserved the LAN preview and previously untested game changes. |
+| S1 | `eae6693` through `2af23bb` recorded contracts, scoped assignments and required evidence. |
+| S2 | `f0418560abd72bf59baed869252229d05700eb68` recorded independent tests. The baseline had 66 passes and five expected behavioral failures. |
+| S3 | `b0e2865` passed 71 of 71 tests. A fresh reviewer approved that exact candidate with no blocking issues. The pipeline promoted it to main. |
+| Feedback S2 | d0e12aa recorded five expected failures out of 73 tests. |
+| Feedback S3 | fb57f64 passed 73 of 73 and independent review. |
+| Diagonals S2 | 53634d9 includes an isolated-hole fixture for dot rescue. |
+| Diagonals S3 | 4e93a02 passed 82 of 82 and independent review. |
+| Focused changes | `0b7970f` adjusted music and clear rewards. `d8c68a1` separated the artwork. `6bba391` added the movie. `4fd999e` enlarged the mode art. `6c5e2be` added the looping logo. |
+| v25 | `beb3b72` changed launch controls, single tiles, diagonal eligibility and campaign replay. No test run for this savepoint. |
+| v27.2 | `8aa5f0b` includes tuning, sharing and locked-island feedback. `0d2f649` adds the two-part intro, icons and listing previews. |
+| Android 1.0 (1) | `6fb7467` (tag `v1.0.0-1`) generated the debug APK and the signed bundle published to closed testing. Device checks remain open. |
+| Windows 1.0.0 | `d0b2760` generated the unsigned portable EXE and per-user installer. The verification run passed 134 checks and failed two. |
 | Human Checkpoint 2 | Pending feedback on the updated physical-phone experience. |
 
-The first browser cycle completed Human Checkpoint 2 at `checkpoint-2-87b26e9` with 64 tests. Keep this tag for historical comparison. The newer S3 tag identifies the phone build.
+The first browser cycle completed Human Checkpoint 2 at `checkpoint-2-87b26e9` with 64 tests. Keep this tag for historical comparison. The newer S3 tag identifies the phone build. After the 2026-12-18 authorship rewrite, every hash in this table was updated to its rewritten commit. The local `checkpoint-2-*` and `S3-verified-*` tags were moved to the matching commits and keep their original names.
 
 See [AGENTS.md](AGENTS.md) for engineering rules and the [acceptance checklist](.agents/acceptance.md) for review. The [kickoff plan](.agents/kickoff-tasks.json) describes completed scopes. The phone feedback assignments are complete. Use [workflow selection](AGENTS.md#choose-the-workflow-by-scope) for future changes. Define fresh assignments only for full pipeline work.

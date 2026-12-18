@@ -1,12 +1,12 @@
 # Burst Grid Android handoff
 
-**Local candidate 1.0 (1)** · Built and signed from `7f2852f`. The debug APK and Play bundle are available on the build PC. Device acceptance and Google Play submission are pending.
+**Live 1.0 (1)** · Built and signed from `6fb7467` (tag `v1.0.0-1`) and published to Google Play closed testing (Alpha). It shows the bundled privacy policy. `main` has a newer Privacy button that opens the [hosted policy](https://santooms.github.io/burst-grid-privacy/privacy.html), which ships in the next upload. Device acceptance is still pending.
 
 ## Work from light to hard
 
 | Effort | Completed | Next check |
 | --- | --- | --- |
-| Light | Publisher, ID, contact, target ages, pricing, asset permissions and [listing draft](PLAY_STORE.md#draft-listing) recorded. | Confirm Play Console account status and publish the reviewed privacy policy. |
+| Light | Publisher, ID, contact, target ages, pricing, asset permissions and [listing draft](PLAY_STORE.md#draft-listing) recorded. | Done: the Play Console account is active and the [privacy policy](https://santooms.github.io/burst-grid-privacy/privacy.html) is published. |
 | Medium | Capacitor shell, staged assets, Android launcher, lifecycle handling, Back navigation and in-app privacy screen built. | Install the APK and run [device checks](#device-checks) 1 and 2. |
 | Hard | Native PNG sharing, file picker, release signing and bundle validation implemented. | Test sharing and upgrades, resolve [verification failures](HANDOFF.md#release-checks), complete independent review and follow applicable Play tracks. |
 
@@ -58,11 +58,11 @@ Record build ID, phone, Android version, WebView version, observed result and re
 
 The local handover folder is `android/app/build/outputs/BurstGrid-1.0/`. It contains these copies, the listing folder and `RELEASE.txt`. A clean build can remove it. A normal rebuild writes to `android/app/build/outputs/apk/debug/` and `android/app/build/outputs/bundle/release/` without refreshing those copies.
 
-| File | SHA-256 at 7f2852f |
+| File | SHA-256 at 6fb7467 |
 | --- | --- |
 | `BurstGrid-test.apk` | `F410B34F246F862097E77D455F9ABE8512BA60885F312BC580CE4D8A0E1235B6` |
 | `BurstGrid-1.0.aab` | `F9DD43B40ACBEED3A9A4881FAF186BEA8DA0511BF8BFA80E80D2B318394D0310` |
 
 The owner’s upload key is outside Git under `%LOCALAPPDATA%\BurstGridSigning`. Protect the keystore and its password with separate recoverable backups. The Windows-protected password file depends on the original account. Never print or commit private signing material.
 
-For a signed build, supply `BURST_KEYSTORE` and `BURST_PASSWORD` to Gradle from secure storage for that process only. Run `.\gradlew.bat bundleRelease` from `android/`. Without both variables the output can be unsigned. Verify with jarsigner and bundletool and compare the upload certificate SHA-256 with `6D06A5D6EF3B4497409DA2B78255A7BED0423276483A5E6B00060FE813E89B1F`. Record fresh checksums, source revision and device evidence for every new build. Increase the version code before another Play upload. Halt a faulty rollout and ship a corrected build preserving existing saves.
+For a signed build, supply `BURST_KEYSTORE` and `BURST_PASSWORD` to Gradle from secure storage for that process only. Run `.\gradlew.bat bundleRelease` from `android/`. Without both variables the output can be unsigned. Verify with jarsigner and bundletool and compare the upload certificate SHA-256 with `6D06A5D6EF3B4497409DA2B78255A7BED0423276483A5E6B00060FE813E89B1F`. Record fresh checksums, source revision and device evidence for every new build. Increase the version code before another Play upload, then tag the source commit as described in [Git, versions and releases](AGENTS.md#git-versions-and-releases). Halt a faulty rollout and ship a corrected build preserving existing saves.

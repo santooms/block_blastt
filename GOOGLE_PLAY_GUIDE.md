@@ -2,7 +2,7 @@
 
 **Burst Grid release record, December 18, 2026**
 
-The last screenshot showed version 1.0 (1) under Changes in review for Closed testing – Alpha. Google’s quick checks were still running. Approval, tester access and the first day of testing remain unconfirmed.
+**Update, December 19, 2026:** version 1.0 (1) is published to Closed testing – Alpha from tag `v1.0.0-1`. Track the 14-day tester count in Play Console. Updates to the same track do not reset it. The `.docx` and `.pdf` copies are December 18 snapshots, and this Markdown file is current.
 
 ## What to do next for Burst Grid
 
