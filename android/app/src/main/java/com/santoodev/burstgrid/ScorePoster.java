@@ -60,10 +60,14 @@ public class ScorePoster extends Plugin {
     @PluginMethod
     public void share(PluginCall call) {
         try {
+            Intent send = new Intent(Intent.ACTION_SEND).setType("image/png");
+            if (send.resolveActivity(getContext().getPackageManager()) == null) {
+                finish(call, "unavailable");
+                return;
+            }
             Uri uri = FileProvider.getUriForFile(getContext(),
                 getContext().getPackageName() + ".fileprovider", cache(call));
-            Intent send = new Intent(Intent.ACTION_SEND).setType("image/png")
-                .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             send.setClipData(ClipData.newRawUri("Burst Grid", uri));
             startActivityForResult(call, Intent.createChooser(send, "Share score"), "shared");
         } catch (IOException | RuntimeException error) {
