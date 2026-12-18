@@ -14,10 +14,11 @@ export function openMatch3(container,{createAudio,sound=true,reducedMotion=false
   audio.setSound(sound)
   const view=mountMatch3(container,{audio,sound,rng,reducedMotion})
   return {
-    pause:view.pause,
-    resume:view.resume,
+    pause(){view.pause();audio.setSound(false)},
+    resume(){audio.setSound(sound);view.resume()},
     restart:view.restart,
     setSound(on){
+      sound=on
       audio.setSound(on)
       view.setSound(on)
     },

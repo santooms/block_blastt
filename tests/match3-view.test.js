@@ -192,3 +192,103 @@ test('M3-17 reduced motion still credits the reward',async t=>{
   assert.equal(await score(page),'30 / 600')
   assert.equal(await left(page),'19')
 })
+
+test('Reduced motion credits both waves on the HUD',async t=>{
+  const page=await open(t,true)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:A,seed:11,reduced:true})
+  await drag(page,29,26)
+  assert.equal(await score(page),'60 / 600')
+})
+
+test('Release cell overrides the last preview before popping',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:A})
+  const held=await page.locator('.m3-token[data-cell="29"]').elementHandle()
+  await page.mouse.move(...await centre(page,29))
+  await page.mouse.down()
+  await page.mouse.move(...await centre(page,28))
+  const [clientX,clientY]=await centre(page,26)
+  await page.locator('.m3-board').dispatchEvent('pointerup',{pointerId:1,clientX,clientY})
+  assert.equal(await held.getAttribute('data-cell'),'26')
+  await page.mouse.up()
+})
+
+test('Hover requires uninterrupted dwell and resumes after cancel',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:A})
+  const a=await centre(page,29)
+  await page.mouse.move(...a)
+  await page.clock.runFor(20)
+  await page.mouse.move(...await centre(page,28))
+  await page.clock.runFor(20)
+  await page.mouse.move(...a)
+  await page.clock.runFor(150)
+  const ticks=(await cues(page)).filter(c=>c==='m3Hover').length
+  await page.mouse.down()
+  await page.mouse.up()
+  await page.mouse.move(a[0]+1,a[1])
+  assert.deepEqual([ticks,await page.locator('.m3-row').isVisible()],[1,true])
+})
+
+test('Restart clears a pending snapback',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:A})
+  await page.mouse.move(...await centre(page,29))
+  await page.mouse.down()
+  await page.mouse.move(...await centre(page,28))
+  await page.mouse.up()
+  assert.equal(await page.locator('.m3-board.returning').count(),1)
+  await page.evaluate(()=>window.view.restart())
+  await page.clock.runFor(200)
+  assert.equal(await page.locator('.m3-board.returning').count(),0)
+})
+
+test('Pausing silences the mode adapter and preserves mute on resume',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  const calls=await page.evaluate(async()=>{
+    const {openMatch3}=await import('./src/match3/index.js')
+    const calls=[]
+    let enabled
+    let seed=11
+    const mode=openMatch3(document.querySelector('#m3host'),{
+      rng:()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32),
+      createAudio:()=>({setSound:on=>{enabled=on},dispose(){}})
+    })
+    mode.pause()
+    calls.push(enabled)
+    mode.resume()
+    calls.push(enabled)
+    mode.setSound(false)
+    mode.pause()
+    calls.push(enabled)
+    mode.resume()
+    calls.push(enabled)
+    mode.dispose()
+    return calls
+  })
+  assert.deepEqual(calls,[false,true,false,false])
+})
+
+test('Only the second wave clears the warning and reveals the check',async t=>{
+  const page=await open(t,true)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:A,seed:11,reduced:true,extra:{score:550,moves:3}})
+  await page.mouse.move(...await centre(page,29))
+  await page.mouse.down()
+  await page.mouse.move(...await centre(page,26))
+  await page.mouse.up()
+  const flags=()=>page.evaluate(()=>[
+    window.cues.includes('m3Chord'),
+    !document.querySelector('.m3-check').hidden,
+    document.querySelector('.m3-moves').classList.contains('safe')
+  ])
+  await page.clock.runFor(160)
+  assert.deepEqual(await flags(),[false,false,false])
+  await page.clock.runFor(80)
+  assert.deepEqual(await flags(),[true,true,true])
+})

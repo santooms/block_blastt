@@ -59,7 +59,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   let soundOn=sound
   let hidden=false
   let hold=null
-  let hoverCell=null
+  let hoverCell=null,hoverId=0
   let focusCell=0
   let panel=null
   let wonCue=state.secured
@@ -124,12 +124,12 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   }
 
   function hud(){
-    scoreText.textContent=fmt(shownScore)+' / '+fmt(state.target)
+    scoreText.textContent=fmt(Math.round(shownScore))+' / '+fmt(state.target)
     fill.style.setProperty('--gap',(100-Math.min(shownScore/state.target,1)*100)+'%')
     movesBox.dataset.left=state.moves
     movesText.textContent=state.moves===0 && locked && !panel ? 'Resolving…' : fmt(shownMoves)
-    movesBox.classList.toggle('safe',state.secured)
-    check.hidden=!state.secured
+    movesBox.classList.toggle('safe',wonCue)
+    check.hidden=!wonCue
   }
 
   function lanes(cell){
@@ -176,12 +176,11 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   }
 
   function cancelDrag(){
-    if(!hold)return
+    if(!hold)return onPointerLeave()
     elements.forEach(place)
     elements.forEach(el=>el.classList.remove('held','valid'))
     hold=null
-    lanes(null)
-    lit(null)
+    onPointerLeave()
   }
 
   function finish(dest,outside){
@@ -198,12 +197,11 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       after(140,()=>board.classList.remove('returning'))
       return
     }
-    elements=hold.order
+    elements=dest===hold.dest?hold.order:shift(elements,hold.origin,dest)
     elements.forEach(place)
     elements.forEach(el=>el.classList.remove('held','valid'))
     hold=null
-    lanes(null)
-    lit(null)
+    onPointerLeave()
     commit(result)
   }
 
@@ -233,7 +231,8 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       hoverCell=c
       lanes(c)
       lit(c)
-      if(c!==null) after(100,()=>{if(hoverCell===c && !hold && !locked) cue('m3Hover')})
+      const id=++hoverId
+      if(c!==null) after(100,()=>{if(id===hoverId && hoverCell===c && !hold && !locked) cue('m3Hover')})
     }
   }
   function onPointerLeave(){
@@ -424,6 +423,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   function arrive(points){
     cue('m3Arrive')
     pulse(track)
+    if(reducedMotion){shownScore+=points;hud();return}
     const start=shownScore
     const end=shownScore+points
     const step=(end-start)/4
@@ -434,6 +434,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   }
 
   function clearCue(){
+    wonCue=true
     cue('m3Chord')
     track.classList.add('cleared')
     hud()
@@ -503,9 +504,8 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     let running=before.score
     result.waves.forEach((wave,index)=>{
       after(at,()=>playWave(wave,index))
+      if(!wonCue && running<state.target && running+wave.points>=state.target) after(at+90,clearCue)
       running+=wave.points
-      const crossed=!wonCue&&running>=state.target
-      if(crossed){wonCue=true;after(at+90,clearCue)}
       at+=waveLength(wave)
     })
     after(at,()=>settle(result))
@@ -529,7 +529,10 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     panel?.remove()
     panel=null
     play.querySelectorAll('.m3-award,.m3-fly').forEach(el=>el.remove())
-    track.classList.remove('cleared')
+    note.textContent=''
+    board.classList.remove('returning')
+    track.classList.remove('cleared','pulse')
+    movesBox.classList.remove('pulse')
     state=fresh(rng)
     shownScore=0
     shownMoves=state.moves
