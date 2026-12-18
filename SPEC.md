@@ -252,10 +252,12 @@ The owner removed Overdrive and its three-second free play from this version. Re
   - After the last wave: a secured run becomes `'complete'`. An unsecured run with zero moves becomes `'lost'`. Otherwise, if the board has no legal drag, it is shuffled and `shuffled:true`.
 - **Refill order.** Process columns left to right. In each column, after gravity, fill the empty cells from the bottom-most empty cell upward, drawing one family per cell.
 - **Shuffle.** Fisher–Yates using `rng`, repeated until the board has no group and has a legal drag. `fresh` redraws the whole board until both hold.
-- **View** `src/match3-view.js` exports `mountMatch3(container,{audio,sound,rng,reducedMotion})` and returns `{pause(),resume(),setSound(on),restart(),dispose()}`. It drives time only through `requestAnimationFrame` and `performance.now()`.
+- **View** `src/match3-view.js` exports `mountMatch3(container,{audio,sound,rng,reducedMotion,state})` and returns `{pause(),resume(),setSound(on),restart(),dispose()}`. It drives time only through `requestAnimationFrame` and `performance.now()`.
+  - It starts from the optional engine `state`, otherwise from `fresh(rng)`. Restart, Retry and Replay deal `fresh(rng)`. It uses `rng` only for `fresh` and `release`, in that order of events.
+  - HUD text: `.m3-score` reads `"<score> / 600"` with the displayed score, and `.m3-moves` shows the move count with `data-left` set to the actual moves left. Once effects settle, the displayed score equals the state score.
   - Markup: the `.m3` structure in style.css, with `.m3-board[aria-label="Match-3 board"][tabindex="0"]` and tokens `.m3-token[data-cell][data-family][data-tier]`.
   - Panels: the loss panel has the final score, Retry (`data-m3="replay"`) and Home (`data-action="home"`). The win panel has "Level Complete", the total, the target, the surplus, Replay (`data-m3="replay"`), a disabled Next and Home (`data-action="home"`).
-  - Keyboard: arrows move a focus cell, Enter or Space picks up, arrows move the held disc along its row or column, Enter releases and Escape cancels for free.
+  - Keyboard: the focus cell starts at cell 0. Arrows move it, Enter or Space picks up, arrows move the held disc along its row or column, Enter releases and Escape cancels for free.
 - **Saves.** Only Endless saves. Match-3, like Levels, has no save of its own.
 - **Integration** `src/main.js` opens a `match3` screen for `data-action="match3"`, with a header holding Home, the "Level 1" title, Sound and Restart.
   - Restart uses the existing "Restart?" modal and calls `restart()`.
