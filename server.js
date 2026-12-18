@@ -15,7 +15,7 @@ export function serve(port=0,host='127.0.0.1'){
       try{
         if(host!=='127.0.0.1' && !local.check(req.socket.remoteAddress)) throw Error()
         const file=new URL(req.url,'http://localhost').pathname.replace(/^\/(?:game\/)?/,'')||'index.html'
-        if(file==='gemini_generated_video_3710bebe.mp4'){
+        if(file==='art/video/intro.mp4' || file==='art/video/intro%20transition.mp4'){
           const data=await readFile(new URL(file,import.meta.url))
           const range=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range??'')
           const start=range?Number(range[1]):0
@@ -35,9 +35,10 @@ export function serve(port=0,host='127.0.0.1'){
           return
         }
         if(host!=='127.0.0.1' && file==='harness.html') throw Error()
-        if(!/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/[a-z]+\.js|harness\.html|art\/burst-grid\.webp|art\/(?:sky|tiles|map|scenery|burst-grid|endless|levels|poster|results)\.png)$/.test(file)) throw Error()
+        const branding=['manifest.webmanifest','art/icons/logo.png','art/icons/icon-192.png','art/icons/apple-touch-icon.png']
+        if(!branding.includes(file) && !/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/[a-z]+\.js|harness\.html|art\/burst-grid\.webp|art\/(?:sky|tiles|map|scenery|burst-grid|endless|levels|poster|results)\.png)$/.test(file)) throw Error()
         const data=await readFile(new URL(file,import.meta.url))
-        res.setHeader('Content-Type',({webp:'image/webp',png:'image/png','html':'text/html','css':'text/css','js':'text/javascript'})[file.split('.').pop()]+'; charset=utf-8')
+        res.setHeader('Content-Type',({webmanifest:'application/manifest+json',webp:'image/webp',png:'image/png','html':'text/html','css':'text/css','js':'text/javascript'})[file.split('.').pop()]+'; charset=utf-8')
         res.end(data)
       }catch{res.writeHead(404).end()}
     }).once('error',reject).listen(port,host,()=>resolve(server))

@@ -4,15 +4,19 @@ Draft for the publisher. No account changes, uploads or submissions have been ma
 
 ## Light work to start early
 
-- Confirm the publisher identity, support email, application ID, target audience, countries, languages and pricing. The proposed category is Games / Puzzle. Verify ownership or distribution permission for the artwork, video, audio, fonts and store graphics.
+- Supply the support email and confirm the application ID, target audience, countries, languages and pricing. The proposed category is Games / Puzzle. Verify ownership or distribution permission for the artwork, video, audio, fonts and store graphics.
 - Check [Play Console registration](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en). New registration has a one-time US$25 fee. The owner handles payment and any identity or device verification requested by Google.
 - Check account-specific testing eligibility early. For personal accounts created after November 13, 2023, plan for at least 12 testers continuously opted into a closed test for 14 days before applying for production access. Internal testing alone does not fulfill this requirement. Recruit early and collect actual feedback. See [Google's testing rules](https://support.google.com/googleplay/android-developer/answer/14151465).
 
 ## Draft listing
 
+**Publisher**  santoo dev
+
+**Support email**
+
 **Name**  Burst Grid
 
-**Short description**  Clear rows, chain combos and solve 50 untimed block puzzles.
+**Short description**  Clear rows and columns, chain combos and explore 50 puzzle levels.
 
 **Full description**
 
@@ -24,12 +28,27 @@ In Levels, explore a map of crystal islands. Each of the 50 challenges has a fix
 
 Play at your own pace with no timer or ads. Return to an unfinished run and adjust music and sound effects separately.
 
+### Local listing assets
+
+- [English listing text](store/google-play/listing-en-US.txt) for the three Play Console text fields
+- [Play icon](art/icons/logo.png) at 512×512 and [feature graphic](store/google-play/feature.png) at 1024×500
+- [Review sheet](store/google-play/preview.png) for local comparison only. Use the four individual 1080×1920 phone images in the order below.
+
+| Order | Screenshot | Player action |
+| --- | --- | --- |
+| 1 | [Endless](store/google-play/phone/01-endless.png) | Preview a column clear before dropping a piece. |
+| 2 | [Level 1](store/google-play/phone/02-level.png) | Plan moves around the starting blocks. |
+| 3 | [Island map](store/google-play/phone/03-map.png) | Choose an unlocked level. |
+| 4 | [Home](store/google-play/phone/04-menu.png) | Choose Endless or Levels. |
+
+These are mobile browser captures. Compare against the installed Android release and replace any that differ before uploading. The support email is intentionally blank pending a public contact.
+
 ## Medium work before testing
 
 | Deliverable | Preparation |
 | --- | --- |
-| Branding | Prepare a 512×512 Play icon and a 1024×500 feature graphic. Prepare Android launcher artwork separately. Check the [asset requirements](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en) before exporting. |
-| Phone screenshots | Capture the actual release UI in portrait. Suggested sequence is a clear preview, a combo, the island map and level progress. Exclude debug panels, browser chrome, notifications and personal data. |
+| Branding | The Play icon and feature graphic are prepared. Prepare Android launcher artwork separately. Check the [asset requirements](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en) before exporting. |
+| Phone screenshots | Verify the four portrait screenshots against the release UI. Exclude debug panels, browser chrome, notifications and personal data. |
 | Privacy | Provide a public, accessible HTTPS privacy page linked from the app and listing. Identify the publisher, support contact, local storage, handling of shared images, retention, deletion and any third-party processing. Check [Play's review guidance](https://support.google.com/googleplay/android-developer/answer/9859455). |
 | App content | Review final permissions, plugins, backup behavior and network activity. Complete the [Data safety form](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en), ads declaration, target audience, content rating and app access accurately. Confirm the game works without login before declaring unrestricted access. |
 
@@ -37,7 +56,7 @@ Play at your own pace with no timer or ads. Return to an unfinished run and adju
 
 Replace the bracketed fields and verify every statement against the signed build before publishing.
 
-> [Publisher] provides Burst Grid. The game stores your scores, unfinished games, level progress and sound settings on your device. You can clear this progress in Android’s app storage settings. [Explain whether Android backup can restore these settings.]
+> santoo dev provides Burst Grid. The game stores your scores, unfinished games, level progress and sound settings on your device. You can clear this progress in Android’s app storage settings. [Explain whether Android backup can restore these settings.]
 >
 > When you choose Share Score, the game creates an image of your latest score and final board. You decide whether to save it or select another app to receive it. That app handles the image under its own privacy practices. [Describe temporary file cleanup and any additional data collection, sharing or retention found during review.]
 >

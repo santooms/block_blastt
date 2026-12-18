@@ -8,6 +8,7 @@ platform.registerOffline()
 const intro=document.querySelector('#intro')
 const clip=intro.querySelector('video')
 let fadeFrame
+let transition=false
 function fade(){
   const remaining=clip.duration-clip.currentTime
   if(remaining<1.5){
@@ -31,8 +32,16 @@ intro.onclick=()=>{
   intro.querySelector('span').hidden=true
   intro.setAttribute('aria-label','Skip intro')
   intro.onclick=start
-  fade()
   clip.play().catch(start)
 }
-clip.onended=clip.onerror=start
-clip.src='./gemini_generated_video_3710bebe.mp4'
+clip.onerror=start
+clip.onended=()=>{
+  if(transition) return start()
+  // Reuse the element authorized by the first tap for mobile playback.
+  transition=true
+  clip.src='./art/video/intro transition.mp4'
+  clip.play().then(()=>{
+    if(intro.isConnected) fade()
+  }).catch(start)
+}
+clip.src='./art/video/intro.mp4'

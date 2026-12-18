@@ -1,8 +1,9 @@
 const scope=self.registration.scope
 const prefix='burst-grid:'+scope+':'
-const cacheName=prefix+'v27.2'
+const cacheName=prefix+'v27.2-launch1'
 const shell=['art/poster.png','art/sky.png','art/scenery.png','art/burst-grid.png','art/endless.png','art/levels.png','art/map.png','art/results.png','art/tiles.png','index.html','style.css','effects.css',
   'art/burst-grid.webp',
+  'manifest.webmanifest','art/icons/logo.png','art/icons/icon-192.png','art/icons/apple-touch-icon.png',
   ...['audio','browser','catalog','effects','engine','levels','main','menu','platform','save','tuning','playtest']
     .map(name=>'src/'+name+'.js')]
 

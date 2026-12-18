@@ -4,8 +4,8 @@
 
 ## Starting point
 
-- Browser preview v27.2 has 50 levels, fivefold scoring and prioritized refills. The last committed gameplay integration is `f8f94d6`. At handoff, later tuning, mobile poster fallback and locked-island feedback are present as local changes. A fresh checkout of that SHA alone will miss them.
-- Inspect `git status --short` and the diff before creating a build branch. Preserve local edits, including the updated tests. Exclude unrelated source media such as `title logoo.mp4` from staging. Use the [runtime inventory](ANDROID.md#local-build).
+- Browser preview v27.2 has 50 levels, fivefold scoring and prioritized refills. Commit `6a60fbd` includes tuning, mobile poster fallback and locked-island feedback. Use the subsequent launch update for both videos, app icons and [listing assets](PLAY_STORE.md#draft-listing).
+- Inspect `git status --short` and the diff before creating a build branch. Preserve local edits, including the updated tests. Exclude unrelated source media such as `art/video/title logo animation.mp4` from staging. Use the [runtime inventory](ANDROID.md#local-build).
 - The last independent S3 sign-off covers v17 at `6c0f5fc` only. Focused checks later covered 50 solutions, save migration, preview isolation, menu and sound interactions, PNG fallback and mute. No full sign-off for v27.2, physical Android acceptance, signed AAB or Play upload is recorded here.
 - [SPEC.md](SPEC.md) separates existing browser behavior from the proposed Android scope. Browser approval does not cover the port. Use [AGENTS.md](AGENTS.md) to select the workflow and [acceptance.md](.agents/acceptance.md) for evidence. Keep routine checks focused.
 
@@ -16,7 +16,7 @@
 | Gameplay | Keep both modes untimed and ad-free. A three-cell double at streak two awards 415. Refill thresholds are 600 and 1,250. Preserve diagonal eligibility and the final on-board attempt before loss. |
 | Campaign | Keep the first 15 levels, old layout replays and pending losses. Extend old saves to 50 flags. Level 15 unlocks 16. Only level 50 completes the campaign. |
 | Presentation | One stationary menu illustration, independent glowing outlines, zooming labels, animated logo and static fallback. Preserve [current tuning](src/tuning.js), including the safe-area correction in [playtest.js](src/playtest.js). |
-| Sound | Music cycles full, half and off on Home and the map. Master mute covers music and effects. The introductory clip has separate audio. A locked tap gives rejection feedback. Scrolling stays silent. |
+| Sound | Music cycles full, half and off on Home and the map. Master mute covers music and effects. The opening sequence has separate audio. A locked tap gives rejection feedback. Scrolling stays silent. |
 | Score image | Share only the latest Endless score and final board. Never include Best. Cancel without saving. Keep the desktop download and the phone poster fallback. Android native sharing remains proposed. |
 
 ## Run the browser preview
