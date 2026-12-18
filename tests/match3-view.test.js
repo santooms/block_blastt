@@ -15,9 +15,12 @@ async function open(t,reduced=false){
   await page.clock.install({time:new Date('2025-01-01T12:00Z')})
   await page.goto(url+'harness.html')
   await page.evaluate(()=>new Promise(done=>{
-    const link=document.createElement('link')
-    link.rel='stylesheet'; link.href='./style.css'; link.onload=done
-    document.head.append(link)
+    let loading=2
+    for(const href of ['./style.css','./src/match3/match3.css']){
+      const link=document.createElement('link')
+      link.rel='stylesheet'; link.href=href; link.onload=()=>--loading||done()
+      document.head.append(link)
+    }
     const box=document.createElement('div')
     box.id='m3host'; box.style.cssText='width:390px;height:700px;container-type:size'
     document.body.append(box)
@@ -27,7 +30,7 @@ async function open(t,reduced=false){
 
 async function mount(page,{rows=null,extra={},values=[],seed=11,reduced=false}={}){
   await page.evaluate(async ({rows,extra,values,seed,reduced})=>{
-    const {mountMatch3}=await import('./src/match3-view.js')
+    const {mountMatch3}=await import('./src/match3/view.js')
     const FAMILIES='fmsng'
     const parse=rows=>rows.join('').split('').map(ch=>({family:FAMILIES.indexOf(ch.toLowerCase()),tier:ch===ch.toUpperCase()?2:1}))
     function lcg(seed){
@@ -82,7 +85,7 @@ test('M3 view deals the injected seed into 56 tokens with a readable HUD',async 
   assert.equal(await left(page),'20')
   assert.equal(await score(page),'0 / 600')
   const expected=await page.evaluate(async()=>{
-    const {fresh}=await import('./src/match3.js')
+    const {fresh}=await import('./src/match3/engine.js')
     function lcg(seed){
       return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32)
     }

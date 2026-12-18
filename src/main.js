@@ -4,7 +4,7 @@ import {SHAPES} from './catalog.js'
 import {fresh,hasMove,preview,place,startLevel,playLevel} from './engine.js'
 import {load,save,loadLevels,saveLevels} from './save.js'
 import {createEffects} from './effects.js'
-import {mountMatch3} from './match3-view.js'
+import {openMatch3,match3Button} from './match3/index.js'
 
 const fmt = n=>n.toLocaleString('en-US')
 const icons={
@@ -192,7 +192,7 @@ export function mount(root,platform){
   let view,drag,fx,reveal,hidden=false,disposed=false
   const uiAudio=platform.createAudio()
   let unlocked=false, grab=null
-  let m3=null, m3Audio=null
+  let m3=null
   function syncAudio(){
     const enabled=unlocked && !hidden && endless.sound
     uiAudio.setSound(enabled)
@@ -272,8 +272,7 @@ export function mount(root,platform){
     cancel()
     silence()
     m3?.dispose()
-    m3Audio?.dispose()
-    m3=m3Audio=null
+    m3=null
     poster=null
     view=name
     root.className=name
@@ -294,16 +293,12 @@ export function mount(root,platform){
     syncAudio()
   }
   function home(){
-    screen('home',menuMarkup(title(),musicButton()+sound(),btn))
+    screen('home',menuMarkup(title(),musicButton()+sound()+match3Button(),btn))
     platform.addPrivacy?.(root)
-    const label=find('.m3-launch img')
-    if(label) label.onerror=()=>label.replaceWith('Match-3')
   }
   function match3(){
     screen('match3',`<section class="m3"><header class="m3-top">${round('home','Home')}<h2>Level 1</h2><div class="m3-tools">${sound()}${round('restart','Restart')}</div></header></section>`)
-    m3Audio=platform.createAudio()
-    m3Audio.setSound(endless.sound)
-    m3=mountMatch3(find('.m3'),{audio:m3Audio,sound:endless.sound,rng:Math.random,reducedMotion:reducedMotion.matches})
+    m3=openMatch3(find('.m3'),{createAudio:platform.createAudio,sound:endless.sound,reducedMotion:reducedMotion.matches})
   }
   function map(){
     const next=campaign.passed.indexOf(false)
@@ -586,7 +581,6 @@ export function mount(root,platform){
         endless={...endless,sound:!endless.sound}
         fx?.setSound(endless.sound)
         m3?.setSound(endless.sound)
-        m3Audio?.setSound(endless.sound)
         syncAudio()
         if(endless.sound) uiAudio.click?.()
         b.outerHTML=sound()
@@ -938,7 +932,6 @@ export function mount(root,platform){
   return ()=>{
     disposed=true
     m3?.dispose()
-    m3Audio?.dispose()
     uiAudio.dispose()
     lifetime.abort()
     unsubscribe()

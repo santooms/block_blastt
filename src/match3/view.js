@@ -1,4 +1,4 @@
-import {fresh,shift,findGroups,release} from './match3.js'
+import {fresh,shift,findGroups,release} from './engine.js'
 const fmt=n=>n.toLocaleString('en-US')
 const COLORS=[
   {light:'#f3c4ff',mid:'#b24dff',dark:'#5a1a9e',ink:'#f6d8ff'}, // 0 violet flame

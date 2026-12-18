@@ -7,13 +7,14 @@ test('M3-18 Match-3 cues are audible, below clipping and silent when muted',asyn
   await page.goto(url+'harness.html')
   const report=await page.evaluate(async()=>{
     const {createAudio}=await import('./src/audio.js')
+    const {match3Cues}=await import('./src/match3/audio.js')
     const rate=48000
     async function render(calls,muted=false){
       const ctx=new OfflineAudioContext(1,rate,rate)
       // Schedule all voices before rendering this isolated mix.
       ctx.resume=async()=>{}
       window.AudioContext=class{constructor(){return ctx}}
-      const s=createAudio()
+      const s=createAudio(match3Cues)
       if(muted) s.setSound(false)
       for(const [name,...args] of calls) s[name](...args)
       const data=(await ctx.startRendering()).getChannelData(0)

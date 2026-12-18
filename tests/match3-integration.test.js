@@ -14,18 +14,24 @@ async function open(t){
   return {page,url}
 }
 
-test('Match-3 is a third Home option that does not overlap Endless or Levels',async t=>{
+test('Match-3 is a round Home button that leaves the logo, Endless and Levels untouched',async t=>{
   const {page}=await open(t)
   async function check(){
     for(const name of ['Endless','Levels','Match-3']) assert.ok(await button(page,name).isVisible(),name+' is visible')
+    const match3=await button(page,'Match-3').boundingBox()
+    for(const selector of ['.endless .mode-label','.levels .mode-label','.menu-logo']){
+      const box=await page.locator(selector).boundingBox()
+      assert.equal(overlap(match3,box),false,'Match-3 overlaps '+selector)
+    }
     const endless=await button(page,'Endless').boundingBox()
     const levels=await button(page,'Levels').boundingBox()
-    const match3=await button(page,'Match-3').boundingBox()
-    assert.equal(overlap(match3,endless),false,'Match-3 overlaps Endless')
-    assert.equal(overlap(match3,levels),false,'Match-3 overlaps Levels')
+    assert.ok(Math.abs(endless.height-levels.height)<1,'Endless and Levels keep equal halves')
   }
   await check()
   await page.setViewportSize({width:360,height:646})
+  await page.clock.runFor(300)
+  await check()
+  await page.setViewportSize({width:1366,height:768})
   await page.clock.runFor(300)
   await check()
 })
@@ -50,13 +56,11 @@ test('Match-3 opens Level 1, restarts, returns Home and leaves saves untouched',
   assert.ok(await page.locator('#board').isVisible())
 })
 
-test('Match-3 label art is served and precached',async t=>{
+test('Match-3 module files are served and precached',async t=>{
   const {page,url}=await browserTest(t,{viewport:{width:390,height:844},serviceWorkers:'block'})
-  const res=await page.request.get(url+'art/match3.png')
+  const res=await page.request.get(url+'src/match3/match3.css')
   assert.equal(res.status(),200)
-  assert.ok((res.headers()['content-type']??'').startsWith('image/png'))
+  assert.ok((res.headers()['content-type']??'').startsWith('text/css'))
   const sw=await (await page.request.get(url+'sw.js')).text()
-  assert.ok(sw.includes("'art/match3.png'"))
-  assert.ok(sw.includes("'match3'"))
-  assert.ok(sw.includes("'match3-view'"))
+  for(const entry of ["'src/match3/match3.css'","'match3/index'","'match3/engine'","'match3/view'","'match3/audio'"]) assert.ok(sw.includes(entry),entry)
 })

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fresh,shift,findGroups,hasLegalMove,release} from '../src/match3.js'
+import {fresh,shift,findGroups,hasLegalMove,release} from '../src/match3/engine.js'
 
 // Letters: f flame 0, m moon 1, s star 2, n note 3, g gold 4. Uppercase = tier 2.
 const FAMILIES='fmsng'

@@ -19,5 +19,5 @@ export function menuMarkup(logo,controls,btn){
   }
   return `<section class="launch"><div class="menu-scene" aria-hidden="true"></div>
     ${logo}<div class="top">${controls}</div>
-    <nav>${mode('endless','Endless')}${mode('levels','Levels')}${btn('match3','<img src="./art/match3.png" alt="" draggable="false">','m3-launch','Match-3')}</nav></section>`
+    <nav>${mode('endless','Endless')}${mode('levels','Levels')}</nav></section>`
 }

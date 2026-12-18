@@ -1,0 +1,26 @@
+# Match-3 mode
+
+A self-contained mode that runs inside Burst Grid and reuses its shared assets. Rules are in [SPEC.md](../../SPEC.md#match-3-mode).
+
+| File | Role |
+| --- | --- |
+| `engine.js` | Pure rules: deal, shift, groups, scoring, upgrades, cascades, refunds, win, loss and shuffles. Randomness is injected. No DOM, clock or audio. |
+| `view.js` | The board screen. It replays the engine's wave records and drives time only through `requestAnimationFrame`. |
+| `audio.js` | `match3Cues({tone,withAudio})`, the Match-3 sound cues. |
+| `index.js` | Host adapter: `match3Button()` and `openMatch3(container,{createAudio,sound,reducedMotion,rng})`. |
+| `match3.css` | All Match-3 styles, including the Home button position. |
+
+## Host contract
+
+Nothing here imports Burst Grid game modules. The host provides:
+
+- a container element, normally `<section class="m3">` with the shared header (Home, the level title, Sound and Restart)
+- `createAudio(extend)`, the shared synth and mixer; Match-3 adds its cues through `extend`
+- the sound setting and the reduced-motion preference
+- lifecycle calls: `pause()` and `resume()` on visibility changes, `setSound(on)`, `restart()` and `dispose()`
+
+Buttons with `data-action="home"` are left to the host, so Home and Android Back work as in the rest of the game.
+
+## Turning it into a separate game
+
+Give `openMatch3` a page with the sky background, `style.css` for the shared buttons, `match3.css`, and any `createAudio(extend)` that provides `tone` and `withAudio`. The engine and its tests (`tests/match3.test.js`) need nothing else.

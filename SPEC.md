@@ -185,7 +185,11 @@ Integration of the owner's Match-3 Gameplay Specification v1.7 (13 pages, kept o
 
 ### Identity
 
-Match-3 is a third mode of Burst Grid, not a separate game. Reuse the sky, the round Home, Sound and Restart buttons, the shared sound setting and the italic `system-ui` HUD style. The board sits in a strong blue frame with a quiet navy checkerboard, as in the owner's mockup. Home shows a third launch button, `button.m3-launch[data-action="match3"][aria-label="Match-3"]`, holding the painted label `art/match3.png`, which matches `art/endless.png` and `art/levels.png`. If the image fails to load, the button shows the text "Match-3". Home stacks the three modes: the menu grid gains a third row at the bottom, only as tall as the Match-3 label, so the three buttons never overlap. Endless keeps its box. Levels gives up only that bottom strip. Their painted labels, contour outlines and beams stay aligned with the scenery.
+Match-3 is a separate mode that lives beside Burst Grid and reuses its shared assets: the sky, the round Home, Sound and Restart buttons, the shared sound setting, synth and mixer, and the italic `system-ui` HUD style. The board sits in a strong blue frame with a quiet navy checkerboard, as in the owner's mockup.
+
+**Home stays exactly as it is.** Do not move, resize or restyle the Burst Grid logo, the Endless and Levels labels, outlines or buttons. Match-3 is reached from a round button, `button.round[data-action="match3"][aria-label="Match-3"]`, with a three-disc icon. It sits under the music button in portrait and beside it on wide screens. The painted label `art/match3.png` is kept in the repository for the planned Home redesign but is not used or shipped yet.
+
+**Code separation.** All Match-3 code lives in `src/match3/`: `engine.js` (rules), `view.js` (screen), `audio.js` (cues), `index.js` (host adapter) and `match3.css` (styles). Nothing in `src/match3/` imports Burst Grid game modules. The host passes shared services in. Burst Grid keeps only a thin set of hooks in `src/main.js`, a one-argument extension point in `createAudio(extend)`, and asset lists in `index.html`, `server.js`, `sw.js` and the stage scripts.
 
 ### Board and turns
 
@@ -238,7 +242,7 @@ The owner removed Overdrive and its three-second free play from this version. Re
 
 ### Shared contract (S1)
 
-- **Engine** `src/match3.js` is pure and deterministic. It never reads the clock, `Math.random` or the DOM, and never mutates its inputs. Cells are row-major indices `row*8+col`. A disc is `{family,tier}`. Families are `0` flame, `1` moon, `2` star, `3` note and `4` gold. To draw a family, compare `rng()*100` with the cumulative weights `[22,44,66,88,100]`.
+- **Engine** `src/match3/engine.js` is pure and deterministic. It never reads the clock, `Math.random` or the DOM, and never mutates its inputs. Cells are row-major indices `row*8+col`. A disc is `{family,tier}`. Families are `0` flame, `1` moon, `2` star, `3` note and `4` gold. To draw a family, compare `rng()*100` with the cumulative weights `[22,44,66,88,100]`.
 - **State** `{version:1,board,score,moves,target:600,phase,secured}`. `phase` is `'playing'`, `'complete'` or `'lost'`.
 - **Exports** `ROWS=7`, `COLS=8`, `TARGET=600`, `MOVES=20`, `WEIGHTS=[22,22,22,22,12]`, `fresh(rng)`, `shift(board,from,to)`, `findGroups(board)`, `hasLegalMove(board)`, and `release(state,from,to,rng)`.
 - **`shift`** returns a new board with the disc at `from` moved to `to` and the crossed discs shifted one cell toward `from`. It returns `null` if `from===to`, if the cells are not in the same row or column, or if either index is outside 0–55. This one function serves drag previews and `hasLegalMove`.
@@ -252,19 +256,20 @@ The owner removed Overdrive and its three-second free play from this version. Re
   - After the last wave: a secured run becomes `'complete'`. An unsecured run with zero moves becomes `'lost'`. Otherwise, if the board has no legal drag, it is shuffled and `shuffled:true`.
 - **Refill order.** Process columns left to right. In each column, after gravity, fill the empty cells from the bottom-most empty cell upward, drawing one family per cell.
 - **Shuffle.** Fisher–Yates using `rng`, repeated until the board has no group and has a legal drag. `fresh` redraws the whole board until both hold.
-- **View** `src/match3-view.js` exports `mountMatch3(container,{audio,sound,rng,reducedMotion,state})` and returns `{pause(),resume(),setSound(on),restart(),dispose()}`. It drives time only through `requestAnimationFrame` and `performance.now()`.
+- **View** `src/match3/view.js` exports `mountMatch3(container,{audio,sound,rng,reducedMotion,state})` and returns `{pause(),resume(),setSound(on),restart(),dispose()}`. It drives time only through `requestAnimationFrame` and `performance.now()`.
   - It starts from the optional engine `state`, otherwise from `fresh(rng)`. Restart, Retry and Replay deal `fresh(rng)`. It uses `rng` only for `fresh` and `release`, in that order of events.
   - HUD text: `.m3-score` reads `"<score> / 600"` with the displayed score, and `.m3-moves` shows the move count with `data-left` set to the actual moves left. Once effects settle, the displayed score equals the state score.
   - Markup: the `.m3` structure in style.css, with `.m3-board[aria-label="Match-3 board"][tabindex="0"]` and tokens `.m3-token[data-cell][data-family][data-tier]`.
   - Panels: the loss panel has the final score, Retry (`data-m3="replay"`) and Home (`data-action="home"`). The win panel has "Level Complete", the total, the target, the surplus, Replay (`data-m3="replay"`), a disabled Next and Home (`data-action="home"`).
   - Keyboard: the focus cell starts at cell 0. Arrows move it, Enter or Space picks up, arrows move the held disc along its row or column, Enter releases and Escape cancels for free.
 - **Saves.** Only Endless saves. Match-3, like Levels, has no save of its own.
+- **Host adapter** `src/match3/index.js` exports `match3Button()` (the Home button markup) and `openMatch3(container,{createAudio,sound,reducedMotion,rng})`. It creates the cue-extended audio, mounts the view and returns `{pause,resume,restart,setSound,dispose}`.
 - **Integration** `src/main.js` opens a `match3` screen for `data-action="match3"`, with a header holding Home, the "Level 1" title, Sound and Restart.
   - Restart uses the existing "Restart?" modal and calls `restart()`.
   - The view is disposed on Home, paused when hidden and resumed when visible. Sound changes are forwarded.
   - Menu music is off during play. Android Back reaches the `data-action="home"` buttons as it does today.
   - Leaving Match-3 discards the run. It never touches `burst-grid.v1` or `burst-grid.levels.v1`.
-- **Audio** `src/audio.js` adds these methods to `createAudio()`: `m3Hover()`, `m3Pickup()`, `m3Thud()`, `m3Pop(family,tier,wave)`, `m3Sweep()`, `m3Arrive()`, `m3Chord()`, `m3Victory()` and `m3Fail()`. They obey `setSound(false)` and the existing mixer, with peaks below 1.
+- **Audio** `src/match3/audio.js` exports `match3Cues({tone,withAudio})`. Passed to `createAudio(match3Cues)`, it adds these methods: `m3Hover()`, `m3Pickup()`, `m3Thud()`, `m3Pop(family,tier,wave)`, `m3Sweep()`, `m3Arrive()`, `m3Chord()`, `m3Victory()` and `m3Fail()`. They obey `setSound(false)` and the existing mixer, with peaks below 1.
 - **Not in v1:** Overdrive and timed free play, move hints, Match-3 saves or records, more boards, sharing and campaign links.
 
 ### Verification before release
