@@ -1,13 +1,23 @@
 # Burst Grid handoff
 
-**Next job** · Prepare the Android port from the browser preview. Start with [light work and owner decisions](ANDROID.md#work-from-light-to-hard). The first milestone is an offline APK on a real phone. The [Play Store worksheet](PLAY_STORE.md) can be prepared in parallel.
+**Next step** · Test the [Android APK](ANDROID.md#device-checks) on a phone and resolve the two browser checks below. The Windows preview is usable locally. Google Play submission and public distribution remain pending.
 
-## Starting point
+## Current builds
 
-- Browser preview v27.2 has 50 levels, fivefold scoring and prioritized refills. Commit `6a60fbd` includes tuning, mobile poster fallback and locked-island feedback. Use the subsequent launch update for both videos, app icons and [listing assets](PLAY_STORE.md#draft-listing).
-- Inspect `git status --short` and the diff before creating a build branch. Preserve local edits, including the updated tests. Exclude unrelated source media such as `art/video/title logo animation.mp4` from staging. Use the [runtime inventory](ANDROID.md#local-build).
-- The last independent S3 sign-off covers v17 at `6c0f5fc` only. Focused checks later covered 50 solutions, save migration, preview isolation, menu and sound interactions, PNG fallback and mute. No full sign-off for v27.2, physical Android acceptance, signed AAB or Play upload is recorded here.
-- [SPEC.md](SPEC.md) separates existing browser behavior from the proposed Android scope. Browser approval does not cover the port. Use [AGENTS.md](AGENTS.md) to select the workflow and [acceptance.md](.agents/acceptance.md) for evidence. Keep routine checks focused.
+| Platform | Source | How to run |
+| --- | --- | --- |
+| Browser v27.2 | Shared entry in [browser.js](src/browser.js) | Run `npm start` and open [localhost](http://127.0.0.1:4173/). Append `?debug` for live tuning. |
+| Android 1.0 (1) | `7f2852f` | See [Android handover](ANDROID.md#release-handover) for the debug APK and signed AAB. |
+| Windows 1.0.0 | `7dad164` | Run `npm.cmd run windows:dev` for live reload or use the [Windows EXE and installer](WINDOWS.md#play). |
+
+These hashes identify the source that produced the binaries. Generated outputs stay outside Git and may disappear after a clean build. Rebuild each packaged target after changing the shared game. Browser storage, development profiles and installed app data are separate.
+
+## Release checks
+
+- **Browser** · The Windows candidate run passed 134 checks and failed the same two cases seen before Windows packaging. [feedback.test.js](tests/feedback.test.js) reports low color variation along the menu’s top edge at 360×646. [playtest.test.js](tests/playtest.test.js) expects the maximum score width to be 1.8 times its opening width. Check that expectation against the supplied 108% starting scale before changing layout or tests. Preserve the supplied defaults and investigate both failures independently.
+- **Android** · The bundle signature and structure were checked. Native sharing now checks for a receiving app before opening the chooser. The rebuilt candidate still needs a real phone, an upgrade check and fresh review. See [Play Store status](PLAY_STORE.md) for account and privacy work.
+- **Windows** · The live window, packaging and standalone navigation were checked. The installer is unsigned and has not been run. Independent review withheld S3 approval. The last verified S3 is v17 at `6c0f5fc`.
+- **Workflow** · Follow [AGENTS.md](AGENTS.md), [SPEC.md](SPEC.md) and the [acceptance checklist](.agents/acceptance.md). Keep routine checks focused. Use the full release workflow for promotion. Never commit signing material or credentials.
 
 ## What to preserve
 
@@ -17,12 +27,8 @@
 | Campaign | Keep the first 15 levels, old layout replays and pending losses. Extend old saves to 50 flags. Level 15 unlocks 16. Only level 50 completes the campaign. |
 | Presentation | One stationary menu illustration, independent glowing outlines, zooming labels, animated logo and static fallback. Preserve [current tuning](src/tuning.js), including the safe-area correction in [playtest.js](src/playtest.js). |
 | Sound | Music cycles full, half and off on Home and the map. Master mute covers music and effects. The opening sequence has separate audio. A locked tap gives rejection feedback. Scrolling stays silent. |
-| Score image | Share only the latest Endless score and final board. Never include Best. Cancel without saving. Keep the desktop download and the phone poster fallback. Android native sharing remains proposed. |
+| Score image | Share only the latest Endless score and final board. Never include Best. Cancel without saving. Keep the desktop download and the phone poster fallback. Android uses a native chooser and file picker. Confirm both on a phone. |
 
 ## Run the browser preview
 
-Run `npm start` for [desktop](http://127.0.0.1:4173/) or [playtest](http://127.0.0.1:4173/?debug). For the same-subnet phone preview, confirm the private address with `ipconfig` and run `npm start -- YOUR_PRIVATE_IPV4`. The last address was [192.168.18.7](http://192.168.18.7:4173/). The PC must stay on. HTTP may lack native sharing and service workers. Local storage is specific to each origin.
-
-## Next handover
-
-Record the selected source snapshot, decisions, completed workload step, evidence and open blockers. Keep the first APK trial separate from store readiness. Use the [device checklist](ANDROID.md#device-checks) and [release record](ANDROID.md#release-handover). Never include signing secrets.
+Run `npm start` for [desktop](http://127.0.0.1:4173/) or [playtest](http://127.0.0.1:4173/?debug). For the same-subnet phone preview, confirm the private address with `ipconfig` and run `npm start -- YOUR_PRIVATE_IPV4`. The PC must stay on. HTTP may lack native sharing and service workers. Local storage is specific to each origin.

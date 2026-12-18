@@ -1,70 +1,53 @@
 # Burst Grid Android handoff
 
-**Android release approved for development.** The local Capacitor project targets API 36. Play submission remains pending. The first useful deliverable is an installable APK that opens offline with the PC switched off. Store submission is a later decision.
+**Local candidate 1.0 (1)** · Built and signed from `7f2852f`. The debug APK and Play bundle are available on the build PC. Device acceptance and Google Play submission are pending.
 
 ## Work from light to hard
 
-Effort is relative for one developer familiar with this repository. Account verification, tester recruitment and Google review are separate calendar dependencies. Start those preparations early.
-
-| Order | Effort | Owner and work | Ready to hand over when |
-| --- | --- | --- | --- |
-| 1 | Light | Owner and developer select the source snapshot, publisher, permanent application ID, support address and intended audience. | The [decision record](#decision-record) identifies the build and unresolved choices. |
-| 2 | Light | Developer checks tool versions, runtime files and asset permissions. Owner checks Play Console eligibility and gathers original branding. | A toolchain and file inventory exists. Record any rights or account gaps before distribution. |
-| 3 | Medium | Developer stages the web game and adds a local Capacitor Android shell. | A debug APK installs and launches both modes offline from a cold start. No PC, URL or development server is required. |
-| 4 | Medium | Developer separates production settings from debug tools, adapts Back, system insets, lifecycle and audio. | The [device checks](#device-checks) pass for launch, play, interruption and resume. |
-| 5 | Hard | Developer implements native PNG sharing, tests upgrades and verifies data handling. | A receiving app can open the correct image. Canceling and upgrading preserve progress. |
-| 6 | Hard | Owner and release engineer sign the bundle, check declarations and run the applicable Play tracks. | The owner has the signed AAB, verification record and tester feedback. Publish only after explicit approval. |
-
-**Stop after step 3 for a first phone trial.** Steps 4–6 are needed to finish the proposed release. Draft the [store listing](PLAY_STORE.md) alongside steps 1–3 and capture screenshots once the UI is stable.
-
-### Planning estimates
-
-These are rough hands-on estimates for one developer with a working Windows setup and a phone available. Re-estimate after the first install. Hardware issues, new artwork, policy changes and external waiting time are excluded.
-
-| Work | Effort | Dependency |
+| Effort | Completed | Next check |
 | --- | --- | --- |
-| Steps 1–2 · Scope and inventory | 1–3 hours | Access to the current working tree and publisher decisions |
-| Step 3 · First offline APK | 3–6 hours | Approved scope, application ID and compatible build tools |
-| Step 4 · Android controls and lifecycle | 4–8 hours | A working device build |
-| Step 5 · Sharing and upgrades | 1–2 days | A receiving app and two builds using the same ID and signing key |
-| Step 6 · Signing and Play setup | 4–8 hours | Owner access, final assets, policy answers and tested release candidate |
-
-Budget roughly **4–9 hours to the first APK** if setup goes smoothly. Track the [closed testing period](PLAY_STORE.md#light-work-to-start-early) separately. For an initial trial, defer release signing, store uploads and native sharing. Keep the existing poster fallback available.
+| Light | Publisher, ID, contact, target ages, pricing, asset permissions and [listing draft](PLAY_STORE.md#draft-listing) recorded. | Confirm Play Console account status and publish the reviewed privacy policy. |
+| Medium | Capacitor shell, staged assets, Android launcher, lifecycle handling, Back navigation and in-app privacy screen built. | Install the APK and run [device checks](#device-checks) 1 and 2. |
+| Hard | Native PNG sharing, file picker, release signing and bundle validation implemented. | Test sharing and upgrades, resolve [verification failures](HANDOFF.md#release-checks), complete independent review and follow applicable Play tracks. |
 
 ## Decision record
 
-| Item | Current state or proposed default |
-| --- | --- |
-| Source | Browser v27.2. Use the launch media update after `6a60fbd`. Review and preserve the working tree before branching. Record the exact implementation base SHA. |
-| App identity | Burst Grid by santoo dev. Approved ID com.santoodev.burstgrid. Support contact mikhaelsanto@gmail.com. Play account type unverified. Use a separate debug ID suffix for side-by-side installs. |
-| Architecture | Proposed Capacitor wrapper with local assets. Keep the existing browser entry, game engine and saves working. No hosted game, login, analytics, advertising or billing in scope. |
-| Versions | Record the chosen Capacitor major, compatible plugins, Node, JDK, Gradle wrapper, Android SDK, minimum supported Android version, version name and increasing version code. Browser cache suffix and Android version code are independent. |
-| Signing | Owner authorized a new Windows-protected local upload key outside Git. Owner must back up both key and password. Record only a certificate fingerprint and custodian in the release record. |
-| Progress | Android has its own local data. Browser or LAN progress does not transfer automatically. Cross-device sync and import are outside this proposal. |
+- **Publisher** · santoo dev, mikhaelsanto@gmail.com. The owner approved free distribution in all available countries for ages 6 and up. See [Play Store preparation](PLAY_STORE.md) for age bands and review requirements.
+- **Identity** · Release ID `com.santoodev.burstgrid` and debug ID `com.santoodev.burstgrid.debug`. The two installations have separate saves. A browser session also has its own storage.
+- **Toolchain** · Node 22, Capacitor core, CLI and Android 8.3.10, App plugin 8.1.2, JDK 21, Gradle 8.14.3, minimum API 24 and target/compile API 36. See [package.json](package.json), [Gradle settings](android/variables.gradle) and [app build](android/app/build.gradle).
 
 ## Implementation contract
 
-Follow [AGENTS.md](AGENTS.md) for the actual scope. For the Android release, the owner approved the [Android criteria](SPEC.md#proposed-android-release). Plan fresh assignments and independent checks for that release. Existing v27 tasks and evidence describe the browser preview.
-
 ### Local build
 
-- Verify the machine again. Earlier inspection found Java, ADB and Android SDK platform 30. Android Studio was absent from the default Windows location. Check other installations before installing anything. Resolve compatible tooling using [Capacitor setup](https://capacitorjs.com/docs/getting-started) and [Google Play target requirements](https://developer.android.com/google/play/requirements/target-sdk). Plan for Android 16 API 36 or newer for phone submission and recheck at upload.
-- Add a reproducible staging command that builds a dedicated `www/` directory. Set Capacitor's `webDir` to that directory. Include [index.html](index.html), [style.css](style.css), [effects.css](effects.css), the relative module graph, the images and icons listed in [sw.js](sw.js), [manifest](manifest.webmanifest), [intro](art/video/intro.mp4) and [transition](art/video/intro%20transition.mp4). Bundle both clips for Android even though the web cache omits them. Use [logo.png](art/icons/logo.png) as the launcher source and check the lettering under Android icon masks. Preserve paths and case.
-- Keep tests, reference media, other MP4s, server scripts, credentials and repository metadata out of the package. Stage only imported modules. Resolve any native plugin imports during staging. Disable browser worker registration in Android and omit development server overrides in release builds.
-- Keep [main.js](src/main.js) as the shared coordinator and [platform.js](src/platform.js) as the browser adapter. Select native services at startup. Move default layout application out of [playtest.js](src/playtest.js) before excluding the panel. Retain [tuning.js](src/tuning.js) and safe-area limits.
-- After dependencies and configuration exist, run the staging command, then `npx cap add android` once and `npx cap sync android` after web changes. From the generated Android directory run `.\gradlew.bat assembleDebug` in PowerShell. Record the actual APK path and checksum. These commands are for future work.
+Run from the repository root. On the original Windows workstation, select the isolated toolchain in the current PowerShell session.
+
+```powershell
+$tools = Join-Path $env:LOCALAPPDATA 'BurstGridBuild'
+$env:JAVA_HOME = Join-Path $tools 'jdk'
+$env:ANDROID_HOME = Join-Path $tools 'sdk'
+$env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+$env:Path = "$tools\node_modules\node\bin;$env:JAVA_HOME\bin;$env:Path"
+node --version
+node mobile/stage.mjs
+node node_modules/@capacitor/cli/bin/capacitor sync android
+Push-Location android
+try { .\gradlew.bat assembleDebug } finally { Pop-Location }
+```
+
+On a fresh checkout, use Node 22 and run `npm ci` before staging. With Node 22 active for npm, `npm run android:sync` performs both staging and sync. The Android directory already exists. Run sync again after web changes. Stop if staging or sync fails.
+
+[stage.mjs](mobile/stage.mjs) recreates `www/` from the shared entry and an explicit asset list. It embeds both intro videos, the manifest and icons. The app applies the saved tuning defaults and omits the browser worker and F2 panel. Exclude source footage, tests and credentials. Windows uses [separate staging](desktop/stage.mjs).
 
 ### Native behavior
 
-- Back closes the poster or cancels restart first. In play, save the committed run and return Home. On the map return Home. At Home allow normal Android exit. Preserve the existing finished-results Home behavior. Avoid duplicate Back and visibility listeners.
-- On background or interruption cancel drags, save committed state and silence the intro and game. On resume restore the current view and preferences without replaying moves or cues. Verify system bars, display cutouts, rotation and reduced motion.
-- Keep the app ID and local WebView origin stable between updates. Test existing storage keys from the [README](README.md#ui-contract). Never clear app data as an upgrade strategy.
-- Reuse the 1024×1536 PNG produced in [main.js](src/main.js) for Endless results. Write a temporary PNG in app cache and pass the file through [Capacitor Share](https://capacitorjs.com/docs/apis/share). Give the recipient temporary read access. Share only after a tap. Do not upload the board, share a LAN link or require a download first.
-- Respect the existing shared, canceled and unavailable outcomes. On dismissal return to results without saving. If sharing fails, show the poster and offer explicit saving through an Android file picker. Avoid broad storage permissions. Clean stale cache files on a later launch so the recipient can finish reading.
+[platform.js](mobile/platform.js) connects pause, resume, Back, privacy and sharing to the game. [MainActivity](android/app/src/main/java/com/santoodev/burstgrid/MainActivity.java) handles display insets. The [manifest](android/app/src/main/AndroidManifest.xml) disables backup and scopes PNG receiver discovery.
+
+[ScorePoster](android/app/src/main/java/com/santoodev/burstgrid/ScorePoster.java) shares a cached PNG through a FileProvider with temporary read access. Without a compatible receiver the player can preview the image and save it using the system file picker. Chooser dismissal preserves results. Cached PNGs older than one day are removed on plugin load. Check the [privacy text](mobile/privacy.html) whenever this behavior changes.
 
 ## Device checks
 
-For the first APK, verify offline startup and one move in each mode. Check the rest of items 1–2 after step 4, then items 3–4 after step 5. Record build ID, phone, Android version, WebView version, outcome and any reproduction steps. The release still follows the [acceptance checklist](.agents/acceptance.md).
+Record build ID, phone, Android version, WebView version, observed result and reproduction steps. Begin with a cold launch and one move in each mode.
 
 1. Install on a real device and launch in airplane mode. Play and skip the intro. Open Endless, place a piece, rotate mid-drag and resume after backgrounding. Confirm one committed move and no duplicate sound.
 2. Open the map, scroll past locked stages, tap a lock, play a level and resume it. Verify full, half, off and master mute. Confirm no debug controls in a release build.
@@ -73,4 +56,13 @@ For the first APK, verify offline startup and one move in each mode. Check the r
 
 ## Release handover
 
-Keep the APK for direct device trials and generate the signed release AAB for Play using [Android Studio's release workflow](https://developer.android.com/build/build-for-release). Record source SHA, app ID, version code and name, target SDK, output paths, SHA-256 hashes, signing certificate fingerprint, device evidence, known issues and track. Keep private keys and passwords outside the checkout. If a release regresses, halt rollout, preserve saves and ship a corrected build with a higher version code.
+The local handover folder is `android/app/build/outputs/BurstGrid-1.0/`. It contains these copies, the listing folder and `RELEASE.txt`. A clean build can remove it. A normal rebuild writes to `android/app/build/outputs/apk/debug/` and `android/app/build/outputs/bundle/release/` without refreshing those copies.
+
+| File | SHA-256 at 7f2852f |
+| --- | --- |
+| `BurstGrid-test.apk` | `F410B34F246F862097E77D455F9ABE8512BA60885F312BC580CE4D8A0E1235B6` |
+| `BurstGrid-1.0.aab` | `F9DD43B40ACBEED3A9A4881FAF186BEA8DA0511BF8BFA80E80D2B318394D0310` |
+
+The owner’s upload key is outside Git under `%LOCALAPPDATA%\BurstGridSigning`. Protect the keystore and its password with separate recoverable backups. The Windows-protected password file depends on the original account. Never print or commit private signing material.
+
+For a signed build, supply `BURST_KEYSTORE` and `BURST_PASSWORD` to Gradle from secure storage for that process only. Run `.\gradlew.bat bundleRelease` from `android/`. Without both variables the output can be unsigned. Verify with jarsigner and bundletool and compare the upload certificate SHA-256 with `6D06A5D6EF3B4497409DA2B78255A7BED0423276483A5E6B00060FE813E89B1F`. Record fresh checksums, source revision and device evidence for every new build. Increase the version code before another Play upload. Halt a faulty rollout and ship a corrected build preserving existing saves.

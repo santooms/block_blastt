@@ -1,6 +1,6 @@
 # Burst Grid
 
-An ad-free, untimed browser puzzle with two modes. In **Endless**, place three fixed pieces per deal and clear rows and columns to build a score. In **Levels**, solve 50 fixed challenges on a scrollable crystal-island map. Runs and sound preferences are stored locally.
+An ad-free, untimed puzzle for browsers, Android and Windows with two modes. In **Endless**, place three fixed pieces per deal and clear rows and columns to build a score. In **Levels**, solve 50 fixed challenges on a scrollable crystal-island map. Runs and sound preferences are stored locally.
 
 For private-network preview, run `npm start -- YOUR_PRIVATE_IPV4` and open the displayed address on the same subnet. The HTTP preview can download the PNG directly and does not provide the HTTPS offline experience.
 
@@ -12,17 +12,17 @@ Run `npm run windows:dev` for live reload or `npm run windows:build` for the off
 
 ## Android and Google Play
 
-Start with the [workload plan](ANDROID.md#work-from-light-to-hard), then review the [proposed Android scope](SPEC.md#proposed-android-release). The first milestone is an offline APK. The [Play Store worksheet](PLAY_STORE.md) covers listing copy, privacy, testing and submission. Android packaging is pending.
+Android 1.0 (1) has a local debug APK and signed Play bundle. See [builds and phone checks](ANDROID.md) and [Play Store progress](PLAY_STORE.md). The game has not been submitted to Google Play.
 
 ## Run locally
 
-Use Node.js and npm. The phone build was verified with Node 20.18. Start the local server with `npm start` and open [Burst Grid](http://127.0.0.1:4173/). The game uses bundled assets and browser ES modules. It needs no build step. A service worker caches the game after installation on localhost or HTTPS, including when hosted under a subdirectory. Both opening videos are optional and outside the offline cache. If either cannot load, the game opens the menu.
+Use Node.js and npm. The browser preview ran with Node 20.18. Use Node 22 for Capacitor. Start the local server with `npm start` and open [Burst Grid](http://127.0.0.1:4173/). The game uses bundled assets and browser ES modules. It needs no build step. A service worker caches the game after installation on localhost or HTTPS, including when hosted under a subdirectory. Both opening videos are optional and outside the offline cache. If either cannot load, the game opens the menu.
 
 For development, run `npm ci` and use installed Chrome or install Chromium with `npx playwright install chromium`. Run `npm run lint` for syntax checks and `npm test` for the suite. See [engineering rules](AGENTS.md) and the [acceptance checklist](.agents/acceptance.md) for candidate verification and promotion.
 
 ## Live playtest controls
 
-After the intro, press **F2** to open or hide the panel. On a phone, append **?debug** to the game URL, for example [local playtest](http://127.0.0.1:4173/?debug). That opens the panel automatically and leaves a **Tune** button when hidden. Drag the **Playtest** title with a mouse or finger to reposition the panel. Use **⇄** to switch sides or **Hide** to uncover the board.
+The panel is available in the browser and Windows development window only. After the intro, press **F2** to open or hide the panel. On a phone, append **?debug** to the game URL, for example [local playtest](http://127.0.0.1:4173/?debug). That opens the panel automatically and leaves a **Tune** button when hidden. Drag the **Playtest** title with a mouse or finger to reposition the panel. Use **⇄** to switch sides or **Hide** to uncover the board.
 
 Choose **UI layout** and pick a visible element to tune its scale, X and Y offsets and opacity. The list updates as you navigate. **Reset item** restores just that element. **Save JSON** includes layout overrides.
 
@@ -64,8 +64,8 @@ Level IDs are one-based. The `LEVELS` array and board coordinates are zero-based
 | Separate mode labels | [art/endless.png](art/endless.png) and [art/levels.png](art/levels.png) |
 | Scenery without lettering | [art/scenery.png](art/scenery.png) |
 
-On HTTPS or localhost, use the browser’s install or Add to Home Screen action where available. Windows and phone web app shortcuts use the supplied logo. Native packaging is tracked in [ANDROID.md](ANDROID.md).
+On HTTPS or localhost, use the browser’s install or Add to Home Screen action where available. Windows and phone web app shortcuts use the supplied logo. For standalone builds see [Android](ANDROID.md) and [Windows](WINDOWS.md).
 
 The original [art/menu.png](art/menu.png) is retained for reference. Position the three foreground images independently in [style.css](style.css). The WebP loops silently at 12 fps. Keep its transparent margins for the sparks. The original green-screen MP4 is unnecessary at runtime.
 
-When changing asset paths, update [server.js](server.js) and the offline shell in [sw.js](sw.js). Bump the cache suffix for changed shell content. Restart the preview server after changing its routes.
+When changing runtime asset paths, check [server.js](server.js), the browser shell in [sw.js](sw.js), [Android staging](mobile/stage.mjs) and [Windows staging](desktop/stage.mjs). Bump the cache suffix for changed shell content. Restart the preview server after changing its routes.

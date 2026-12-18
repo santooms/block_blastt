@@ -1,6 +1,6 @@
 # Burst Grid
 
-**Browser preview v27.2** · Original v27 gameplay approved at Checkpoint 1. [Android requirements](#proposed-android-release) approved at Checkpoint 1.
+**Browser v27.2 · Android 1.0 (1) · Windows 1.0.0**. The owner approved the browser gameplay, [Android requirements](#android-release) and [Windows scope](#windows-desktop-preview). These are local previews. See the [handoff](HANDOFF.md) for outstanding verification.
 
 ## Windows desktop preview
 
@@ -42,7 +42,7 @@ These criteria include the subsequent tuning, poster fallback and locked-stage u
 
 Exercise scoring examples, threshold boundaries, tied and blocked deals, all 50 solutions, legacy migration and level 15/50 transitions. Inspect menu edges and outlines at rest and during interaction, test audio state persistence, hover and mute, and compare game state before and after previews. Run the full independent verification and review workflow in AGENTS.md.
 
-The latest gameplay integration is `f8f94d6` with subsequent local preview changes. The most recent independently verified build is v17 at `6c0f5fc`, tagged `S3-verified-1797526238735`. Later changes are documented here separately from the historical test results. See the [handoff](HANDOFF.md), [acceptance checklist](.agents/acceptance.md) and [setup instructions](README.md).
+The latest independent S3 sign-off remains v17 at `6c0f5fc`. The [acceptance checklist](.agents/acceptance.md) covers each platform. Keep local packaging results separate from release approval.
 
 ## Product intent
 
@@ -87,7 +87,7 @@ AC1–AC6 and AC12 describe Endless. Levels share placement, clearing, effects a
 - **AC14** Show a scrollable crystal-island map with a checkmark for each passed stage, locks for unavailable stages and a glowing selected stage. Start with level 1 unlocked. Show only the level number and line progress as objectives. Results are pass or fail. Offer retry and map on results, plus next level on wins except the final stage, which celebrates campaign completion. Allow unlimited free retries and replay of unlocked stages. Keep high score sharing exclusive to Endless. The map has Home and sound controls, a moving dotted route and a Play Level or Resume button. There are no mode tabs. Use native touch scrolling, mouse grab and wheel momentum. A drag must not launch a stage. Hovering or keyboard-focusing an unlocked stage lifts its face and crystal base with a ring, jet and spark burst. Keep locked stages still on hover. On a locked tap or click, flash the face, shake briefly unless reduced motion is enabled and play a short rejection sound unless muted. Keep the hit area fixed and ignore scroll gestures. Selecting another unlocked stage replaces the single active challenge.
 - **AC15** Save campaign progress separately under burst-grid.levels.v1 as {version:1,passed,active}, with passed an array of 50 booleans in level order (expand legacy arrays of 15 with false entries) and active null or {id,moves,layout?,pending?} using a 1-based stage ID and ordered [slot,row,col] placements. Restore by replaying legal moves. Discard invalid runs without losing saved passes. Switching modes preserves each run and shares the sound preference. Level play never changes Endless scores. New active runs for levels 1–5 include `layout: 3` with a pair replacing the old single cell. Replay layout 2 using its original single-cell tray. Replay unmarked early runs with `originalLevels` so old moves stay legal. Persist unfinished challenges including those awaiting a final attempt as active. After a win or loss, clear the active run and retain earned passes.
 
-### Browser first and future mobile ports
+### Shared runtime and platform behavior
 
 - **AC16** Fill the visible browser viewport edge to edge from launch. Use dynamic viewport sizing with a fallback and viewport-fit=cover. Keep the square board centered within available play space and controls inside all safe-area insets. No page scrolling during play. Only the map scrolls internally. Support portrait and landscape without locking orientation. Recalculate layout, pointer mapping and canvas backing resolution on resize, rotation or pixel density changes. Cancel an interrupted drag without committing it. Browser chrome may remain visible. Do not force immersive fullscreen.
 
@@ -124,13 +124,13 @@ AC1–AC6 and AC12 describe Endless. Levels share placement, clearing, effects a
 
 ## Non-goals
 
-The current release targets browsers. Android packaging and Google Play delivery are a separate proposed project. iOS, cloud saves and gameplay redesign are outside that scope.
+The browser, Android and Windows share one game. iOS, cross-device save sync, automatic desktop distribution and gameplay redesign are outside this scope.
 
 No ads, sharing during play, automatic posts, social integrations, analytics, accounts, leaderboards, external services, purchases, revives, power-ups, undo, rotation controls, timers, installation prompts or copied branding, artwork and sounds.
 
 ## Architecture and interfaces
 
-Use static HTML, CSS and browser ES modules with Node tooling. The pure engine owns all legal moves. The UI owns transient pointer state and calls the engine only on release. Render the committed state first and animate from the returned event on an independent overlay. Persistence stores only committed state. The service worker caches the app shell separately from player data.
+Use static HTML, CSS and browser ES modules with Node tooling. The pure engine owns all legal moves. The UI owns transient pointer state and calls the engine only on release. Render the committed state first and animate from the returned event on an independent overlay. Persistence stores only committed state. Only the browser registers the service worker. Android and Windows embed their assets. Each runtime stores progress separately.
 
 - Coordinates are zero-based [row,column] from top left. Board is 64 row-major integers, 0 empty and 1–6 palette indices. A piece is {shape,color} with a catalog ID and palette index. Each catalog entry is a normalized list of occupied offsets. Retain the single cell for old saves and replays. Include straight lengths 2–5, 2×2 and 3×3 squares, 2×3 rectangle, three-cell corner, four-cell L, T and zigzag. Include both slopes of 2- and 3-cell diagonals. Include unique quarter turns and mirrors as separate fixed entries.
 - Endless state is `{version:1,board,tray,score,best,streak,over,sound}`. The UI saves optional pending: true for AC25 and adds optional `newRecord: true` when this run exceeds the saved best. Results require both that flag and score equality with best for the record celebration. Tray holds three pieces or nulls with at least one piece. Scores and streak are nonnegative safe integers, best ≥ score, over and sound are booleans. Storage key is burst-grid.v1.
@@ -143,7 +143,7 @@ Use static HTML, CSS and browser ES modules with Node tooling. The pure engine o
 
 - src/engine.js exports `startLevel(id,legacy=false,layout=legacy?1:3)` to create a run and `playLevel(run,slot,row,col)` returning {run,event} or null on invalid play. Run extends the base game state with id, legacy, layout, moves (placement history), lines, target and status (playing, won, lost). Use originalLevels for layout 1, layoutTwo for 2 and LEVELS for 3. Use fixed trays even if blocked. src/save.js exports loadLevels(storage) and saveLevels(storage,data) for structural storage. UI handles replay validation.
 
-## Proposed Android release
+## Android release
 
 **Status** · Owner approved AND1–AND6, com.santoodev.burstgrid, local upload key generation and Google Play distribution. Free in all available countries. Intended for children ages 6 and up, teens and adults. Review Families compliance and actual age suitability before filing. Follow the [light-to-hard work plan](ANDROID.md) and keep the browser contracts above intact.
 
@@ -170,7 +170,9 @@ Use static HTML, CSS and browser ES modules with Node tooling. The pure engine o
 | Diagonals S3 | 6c0f5fc passed 82 of 82 and independent review. |
 | Focused changes | `cd1c004` adjusted music and clear rewards. `d29ab94` separated the artwork. `f0e2a4f` added the movie. `d3cb868` enlarged the mode art. `631a2b8` added the looping logo. |
 | v25 | `2483552` changed launch controls, single tiles, diagonal eligibility and campaign replay. No test run for this savepoint. |
-| v27.2 | Browser integration at `f8f94d6` plus local tuning, poster and locked-island changes. Focused checks only. |
+| v27.2 | `6a60fbd` includes tuning, sharing and locked-island feedback. `5b6cd47` adds the two-part intro, icons and listing previews. |
+| Android 1.0 (1) | `7f2852f` generated the local debug APK and signed bundle. Device and Play checks remain open. |
+| Windows 1.0.0 | `7dad164` generated the unsigned portable EXE and per-user installer. The verification run passed 134 checks and failed two. |
 | Human Checkpoint 2 | Pending feedback on the updated physical-phone experience. |
 
 The first browser cycle completed Human Checkpoint 2 at `checkpoint-2-87b26e9` with 64 tests. Keep this tag for historical comparison. The newer S3 tag identifies the phone build.

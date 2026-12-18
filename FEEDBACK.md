@@ -1,6 +1,6 @@
 # Burst Grid · Mobile feedback tuning
 
-These settings describe the v27.2 browser preview. [Tuning defaults](src/tuning.js) apply on launch and reset. Mobile costs are estimates. See [AC8 and AC9](SPEC.md#look-impact-and-sound) for gameplay feedback and [AC25–28](SPEC.md#board-feedback-and-piece-selection) for blocked boards, dealing and the board reveal.
+The browser, Android and Windows use the same presentation defaults. Live controls are available in the browser and Windows development window. [Tuning defaults](src/tuning.js) apply on launch and reset. Mobile costs are estimates. See [AC8 and AC9](SPEC.md#look-impact-and-sound) for gameplay feedback and [AC25–28](SPEC.md#board-feedback-and-piece-selection) for blocked boards, dealing and the board reveal.
 
 | Technique | Previous behavior and opportunity | Implemented setting and expected result | Estimated mobile impact |
 | --- | --- | --- | --- |
@@ -19,7 +19,7 @@ These settings describe the v27.2 browser preview. [Tuning defaults](src/tuning.
 
 ## Timing and audio
 
-- The opening movie starts on input and fades its own audio over the last 1.5 seconds. Its audio is separate from game settings. The menu and map use the Grieg theme at full volume, half volume or off. An unlocked island gives a short hover cue. A locked tap flashes the face and plays a rejection sound. Mute suppresses both cues and reduced motion suppresses the shake. Gameplay has effects only.
+- Tap to play the three-second intro followed by the ten-second transition. Only the transition fades over its final 1.5 seconds. Its audio is separate from game settings. The menu and map use the Grieg theme at full volume, half volume or off. An unlocked island gives a short hover cue. A locked tap flashes the face and plays a rejection sound. Mute suppresses both cues and reduced motion suppresses the shake. Gameplay has effects only.
 - The 1.2-second board fill and reveal runs on a fresh start or retry. Pickup interrupts it. Resume and reduced motion skip it.
 - A placement sprays tile-colored droplets. A first single clear shows Good! and a first multi-line clear shows Great! Streaks of 2–4 show Great! and streaks of 5 or more show Amazing! Keep the actual multiplier and award visible.
 
@@ -27,6 +27,6 @@ Use **Motion** or **Particles** in the [playtest panel](README.md#live-playtest-
 
 ## Verification and tuning on a phone
 
-The earlier 22 focused Chrome checks covered the v13 settings. They do not establish v27.2 or Android performance. Check physical speaker balance, haptics, the movie fade and sustained frame pacing on a device.
+Use the [handoff](HANDOFF.md) for recent results and the two unresolved visual checks. Browser captures cannot establish physical Android performance. Check physical speaker balance, haptics, the movie fade and sustained frame pacing on a device.
 
 Compare a non-clear, first single, consecutive singles and simultaneous clears. Try grabbing the next piece immediately. If the kick feels excessive, lower the 7 px cap first. If bursts stutter on a lower-end device, profile the canvas before reducing the shard budget further.

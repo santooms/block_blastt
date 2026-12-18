@@ -1,11 +1,11 @@
 # Burst Grid Play Store preparation
 
-Draft for the publisher. No account changes, uploads or submissions have been made as part of this handoff. Use the [Android plan](ANDROID.md) for engineering dependencies.
+**Local preparation only.** Personal developer registration was started. The owner reported waiting for review. Check the latest status in [Play Console](https://play.google.com/console/) before creating an entry. No app upload, testing track or production submission is confirmed. The [signed Android candidate](ANDROID.md#release-handover) is available locally.
 
 ## Light work to start early
 
 - Owner confirmed distribution rights for all bundled assets. Approved application ID com.santoodev.burstgrid. Free in all available countries. English listing, Games / Puzzle.
-- Check [Play Console registration](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en). New registration has a one-time US$25 fee. The owner handles payment and any identity or device verification requested by Google.
+- Check the existing [developer registration](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en), requested identity and device checks, and trader declaration. Confirm the account’s actual commercial status with the owner. A free price alone does not establish it.
 - Check account-specific testing eligibility early. For personal accounts created after November 13, 2023, plan for at least 12 testers continuously opted into a closed test for 14 days before applying for production access. Internal testing alone does not fulfill this requirement. Recruit early and collect actual feedback. See [Google's testing rules](https://support.google.com/googleplay/android-developer/answer/14151465).
 
 ## Draft listing
@@ -54,13 +54,9 @@ These are mobile browser captures. Compare against the installed Android release
 
 ## Privacy copy for owner review
 
-Replace the bracketed fields and verify every statement against the signed build before publishing.
+The Android Home screen opens the [in-app policy](mobile/privacy.html). The local handover folder contains a standalone `listing/privacy.html` copy. Review it against the final build, publish the approved policy at a public HTTPS URL, and enter that URL in Play Console. No hosted URL has been recorded.
 
-> santoo dev provides Burst Grid. The game stores your scores, unfinished games, level progress and sound settings on your device. You can clear this progress in Android’s app storage settings. [Explain whether Android backup can restore these settings.]
->
-> When you choose Share Score, the game creates an image of your latest score and final board. You decide whether to save it or select another app to receive it. That app handles the image under its own privacy practices. [Describe temporary file cleanup and any additional data collection, sharing or retention found during review.]
->
-> For privacy questions, contact mikhaelsanto@gmail.com. Effective [date].
+The current manifest disables backup and requests vibration. The signed bundle has no Internet permission. Scores, level progress and preferences are local. Sharing gives the chosen recipient temporary read access to a PNG. The native plugin removes cached posters older than one day when it loads. Explicitly saved files are managed separately. Recheck the merged permissions and SDK behavior before completing Data safety.
 
 ## Hard work and external dependencies
 
