@@ -18,7 +18,7 @@ test('Windows uses loopback for development and embedded assets for per-user ins
 test('Windows staging ships the shared game and only its offline runtime assets',()=>{
   execFileSync(process.execPath,['desktop/stage.mjs'])
   const dir='desktop/dist/'
-  const assets=['style.css','effects.css','manifest.webmanifest','art/video/intro.mp4',
+  const assets=['style.css','effects.css','src/match3/match3.css','manifest.webmanifest','art/video/intro.mp4',
     'art/video/intro transition.mp4',...Array.from(text('sw.js').matchAll(/'(art\/[^']+)'/g),m=>m[1])]
   const files=readdirSync(dir,{recursive:true,withFileTypes:true}).filter(f=>!f.isDirectory())
   assert.equal(files.length,assets.length+2,'unexpected files in production package')
