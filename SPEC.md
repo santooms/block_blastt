@@ -178,3 +178,25 @@ Use static HTML, CSS and browser ES modules with Node tooling. The pure engine o
 The first browser cycle completed Human Checkpoint 2 at `checkpoint-2-87b26e9` with 64 tests. Keep this tag for historical comparison. The newer S3 tag identifies the phone build. After the 2026-12-18 authorship rewrite, every hash in this table was updated to its rewritten commit. The local `checkpoint-2-*` and `S3-verified-*` tags were moved to the matching commits and keep their original names.
 
 See [AGENTS.md](AGENTS.md) for engineering rules and the [acceptance checklist](.agents/acceptance.md) for review. The [kickoff plan](.agents/kickoff-tasks.json) describes completed scopes. The phone feedback assignments are complete. Use [workflow selection](AGENTS.md#choose-the-workflow-by-scope) for future changes. Define fresh assignments only for full pipeline work.
+
+## Match-3 mode (Checkpoint 1 approved)
+
+Integration for Match-3 Game Spec v1.7. Add a third home menu option, **Match-3**, with one replayable introductory board. The existing Endless and Levels rules, saves, unlocks, scores and replay formats stay intact. Keep the public interaction preview unchanged.
+
+### Board and turns
+
+- M3-01. Start at 0 / 600 with 20 moves. Fill eight columns and seven rows with tier 1 discs. Use injected randomness with weights of 22 each for violet flames, orange moons, lime stars and cyan notes, plus 12 for gold logos. Reject starting matches and ensure a legal drag. If stuck later, shuffle for free while preserving tiers, checking both conditions again.
+- M3-02. Pick up anywhere in a cell. Allow a drag of any distance in the starting row or column. Insert at the destination and shift crossed pieces one cell toward the origin. Recompute each preview from the initial board. Off-axis travel restores neighbors and keeps the source gap open. Allow switching axes during the gesture. A tap, cancellation or drop outside the board is free. An invalid placement returns in 140 ms with a low thud.
+- M3-03. Charge one move on a valid release. Resolve all horizontal and vertical runs of at least three of one family, including displaced matches. Merge intersecting runs and pay each cell once. Tier 1 pays 10 and tier 2 pays 20 with no wave multiplier. A group of four or more scoring discs pays in full and leaves one tier 2 disc. Prefer the drop cell in the first wave, then an intersection, then the lowest, leftmost matched cell. Gravity preserves column order. Refill from above and resolve all cascades for free.
+- M3-04. Each distinct gold group refunds one move in regular play, including cascades. Gold has one tier. At zero moves finish all waves before deciding the result. Reaching the target wins, otherwise a refund resumes play. Fail only below target with no moves remaining. Offer Retry.
+
+### Overdrive and feedback
+
+- M3-05. Secure victory once when the score reaches 600. Play a rising chord, sweep the full bar in gold and show a checkmark. After the winning cascades settle and input resumes, replace Moves with a three-second countdown. Allow free turns with flat tier values and 30 points per gold group. The clock runs through normal refills and pauses for game pauses or forced shuffles. Accept releases strictly before expiry and finish their cascades. Cancel uncommitted drags at zero. Show Level Complete, total, surplus, Replay and Home.
+- M3-06. Place the chromatic score bar and Moves above a quiet navy grid. Clamp fill to the score fraction and scroll its color independently. At 3 moves use amber, at 2 pulse, at 1 show an enlarged numeral with a double red outline and no warning text or sound. Recompute on refunds.
+- M3-07. Use circular tokens with a full square hit area. On hover or touch, show two translucent bands across the entire row and column, locked to the origin during dragging. Give the held token a pearly rim with a curved upper-left glint (90 ms in, 100 ms out). Preview actual matches only. No automatic or manual move suggestions. Tier 2 uses asymmetric clusters of wisps, crescents, stars or notes.
+- M3-08. Launch score symbols 150 ms after a clear. Fly upward for 850 ms with a gentle lift, curved glide and soft arrival. Gold refunds travel to Moves in 470 ms. Pulse each destination once per wave. Keep refill and input independent of these effects. Record each reward exactly once even when animations are skipped. Use a wet pickup, distinct family pops, bubbling flight and arrival cues. Honor existing mute, reduced motion and input accessibility settings.
+
+### Verification before release
+
+Test with seeded refills and an injected clock. Cover multi-cell shifts, axis changes, rejection, intersection scoring, tier placement, no-move reshuffles, zero-move recovery, simultaneous victory and refund, expiry during drag and expiry during cascade. Verify hover and touch on narrow and wide layouts, audio on and muted, reduced motion, offline loading and both existing game modes. Follow the full pipeline in AGENTS.md and .agents/acceptance.md.
