@@ -1,0 +1,62 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {browserTest,skipIntro} from '../fixtures.js'
+
+const button=(page,name)=>page.getByRole('button',{name,exact:true})
+const overlap=(a,b)=>a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y+a.height
+
+async function open(t){
+  const {page,url}=await browserTest(t,{viewport:{width:390,height:844},serviceWorkers:'block'})
+  page.setDefaultTimeout(2500)
+  await page.clock.install({time:new Date('2025-01-01T12:00Z')})
+  await page.goto(url)
+  await skipIntro(page)
+  return {page,url}
+}
+
+test('Match-3 is a third Home option that does not overlap Endless or Levels',async t=>{
+  const {page}=await open(t)
+  async function check(){
+    for(const name of ['Endless','Levels','Match-3']) assert.ok(await button(page,name).isVisible(),name+' is visible')
+    const endless=await button(page,'Endless').boundingBox()
+    const levels=await button(page,'Levels').boundingBox()
+    const match3=await button(page,'Match-3').boundingBox()
+    assert.equal(overlap(match3,endless),false,'Match-3 overlaps Endless')
+    assert.equal(overlap(match3,levels),false,'Match-3 overlaps Levels')
+  }
+  await check()
+  await page.setViewportSize({width:360,height:646})
+  await page.clock.runFor(300)
+  await check()
+})
+
+test('Match-3 opens Level 1, restarts, returns Home and leaves saves untouched',async t=>{
+  const {page}=await open(t)
+  const before=await page.evaluate(()=>[localStorage.getItem('burst-grid.v1'),localStorage.getItem('burst-grid.levels.v1')])
+  await button(page,'Match-3').click()
+  assert.ok(await page.getByText('Level 1',{exact:true}).first().isVisible())
+  assert.ok(await page.getByLabel('Match-3 board').isVisible())
+  assert.equal(await page.locator('.m3-token').count(),56)
+  await button(page,'Restart').click()
+  assert.ok(await page.getByText('Restart?',{exact:true}).first().isVisible())
+  await page.locator('.shade').getByRole('button',{name:'Restart',exact:true}).click()
+  assert.equal(await page.locator('.m3-token').count(),56)
+  assert.equal(await page.locator('.m3-moves').getAttribute('data-left'),'20')
+  await button(page,'Home').click()
+  assert.ok(await button(page,'Endless').isVisible())
+  const after=await page.evaluate(()=>[localStorage.getItem('burst-grid.v1'),localStorage.getItem('burst-grid.levels.v1')])
+  assert.deepEqual(after,before)
+  await button(page,'Endless').click()
+  assert.ok(await page.locator('#board').isVisible())
+})
+
+test('Match-3 label art is served and precached',async t=>{
+  const {page,url}=await browserTest(t,{viewport:{width:390,height:844},serviceWorkers:'block'})
+  const res=await page.request.get(url+'art/match3.png')
+  assert.equal(res.status(),200)
+  assert.ok((res.headers()['content-type']??'').startsWith('image/png'))
+  const sw=await (await page.request.get(url+'sw.js')).text()
+  assert.ok(sw.includes("'art/match3.png'"))
+  assert.ok(sw.includes("'match3'"))
+  assert.ok(sw.includes("'match3-view'"))
+})
