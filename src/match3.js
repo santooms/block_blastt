@@ -5,6 +5,7 @@ export const COLS=8
 export const TARGET=600
 export const MOVES=20
 export const OVERDRIVE_MS=3000
+export const GOLD_BONUS=30
 export const WEIGHTS=Object.freeze([22,22,22,22,12])
 
 const pending=name=>{throw Error('match3.'+name+' is not implemented')}

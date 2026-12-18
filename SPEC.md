@@ -181,54 +181,100 @@ See [AGENTS.md](AGENTS.md) for engineering rules and the [acceptance checklist](
 
 ## Match-3 mode (Checkpoint 1 approved)
 
-Integration for Match-3 Game Spec v1.7. Add a third home menu option, **Match-3**, with one replayable introductory board. The existing Endless and Levels rules, saves, unlocks, scores and replay formats stay intact. Keep the public interaction preview unchanged.
+Integration of the owner's Match-3 Gameplay Specification v1.7 (13 pages, kept outside the repository). Add a third Home option, **Match-3**, with one replayable board titled **Level 1**. The existing Endless and Levels rules, saves, unlocks, scores and replay formats stay intact. Keep the public interaction preview unchanged. Where v1.7 gives exact values, they are prototype settings and are reproduced here.
+
+### Identity
+
+Match-3 is a third mode of Burst Grid, not a separate game. Reuse the sky, the round Home, Sound and Restart buttons, the shared sound setting and the italic `system-ui` HUD style. The board sits in a strong blue frame with a quiet navy checkerboard, as in the owner's mockup. Home shows a third launch button, `button.m3-launch[data-action="match3"][aria-label="Match-3"]`, holding the painted label `art/match3.png`, which matches `art/endless.png` and `art/levels.png`. If the image fails to load, the button shows the text "Match-3". It sits in the dark band between the two existing modes and does not move or resize their hit areas.
 
 ### Board and turns
 
-- M3-01. Start at 0 / 600 with 20 moves. Fill eight columns and seven rows with tier 1 discs. Use injected randomness with weights of 22 each for violet flames, orange moons, lime stars and cyan notes, plus 12 for gold logos. Reject starting matches and ensure a legal drag. If stuck later, shuffle for free while preserving tiers, checking both conditions again.
-- M3-02. Pick up anywhere in a cell. Allow a drag of any distance in the starting row or column. Insert at the destination and shift crossed pieces one cell toward the origin. Recompute each preview from the initial board. Off-axis travel restores neighbors and keeps the source gap open. Allow switching axes during the gesture. A tap, cancellation or drop outside the board is free. An invalid placement returns in 140 ms with a low thud.
-- M3-03. Charge one move on a valid release. Resolve all horizontal and vertical runs of at least three of one family, including displaced matches. Merge intersecting runs and pay each cell once. Tier 1 pays 10 and tier 2 pays 20 with no wave multiplier. A group of four or more scoring discs pays in full and leaves one tier 2 disc. Prefer the drop cell in the first wave, then an intersection, then the lowest, leftmost matched cell. Gravity preserves column order. Refill from above and resolve all cascades for free.
-- M3-04. Each distinct gold group refunds one move in regular play, including cascades. Gold has one tier. At zero moves finish all waves before deciding the result. Reaching the target wins, otherwise a refund resumes play. Fail only below target with no moves remaining. Offer Retry.
+- M3-01. **Deal.** 8 columns × 7 rows (56 cells). Start at 0 / 600 with 20 moves. Families and weights: violet flame 22, orange moon 22, lime star 22, cyan note 22, gold logo 12. All tiles spawn at tier 1. Use injected randomness. Reject boards with a starting match and require at least one legal drag.
+- M3-02. **Drag.** Pick up anywhere in a cell's square, including its corners. A press lifts the disc 5%. A tap without travel is free. The held disc follows the pointer freely. While the pointer is in the origin's row or column, preview the insertion there. The destination snaps at cell midpoints and each preview is rebuilt from the saved board. Outside both lanes, keep the origin gap and restore the neighbors. The player may enter the other lane directly. Returning to the origin clears the preview. Displaced neighbors ease into their slots in 85 ms with a fast start and gentle finish, and retarget from their current position when the direction changes.
+- M3-03. **Insert and validate.** Inserting moves the held disc to the destination and shifts each crossed disc one cell toward the origin. Highlight every qualifying line in the preview. A nonmatching drop restores the saved board in 140 ms with a soft low thud. A release outside the grid, an off-lane release, cancellation or losing focus restores the board silently. None of these cost a move, score or refill.
+- M3-04. **Commit.** A valid release locks input and, in regular play, spends one move. Lines are horizontal or vertical runs of three or more of one family, regardless of tier, including runs formed by displaced discs. Diagonals and separated groups do not qualify. Same-family runs that share a cell merge into one group and the shared cell counts once. Parallel runs without a shared cell are separate groups. All groups in a wave resolve together.
+- M3-05. **Score.** Flat scoring with no wave multiplier: tier 1 pays 10 and tier 2 pays 20 per cell. Gold pays no points in regular play. Each distinct gold group adds one move instead, including in cascades. A gold-only turn spends one move and returns it, and both changes are shown separately. Score the original discs before creating upgrades.
+- M3-06. **Upgrade.** A non-gold group of four or more cells pays every cell and leaves one tier 2 disc of its family. In wave 1, place it on the drop cell if it is in the group, otherwise on an intersection cell, otherwise on the lowest then leftmost cell of the group. In later waves, use an intersection, otherwise the lowest then leftmost cell. Tier 2 is the cap. Gold is always tier 1 and never upgrades.
+- M3-07. **Cascades.** After clearing and upgrading, surviving discs fall straight down keeping their order. Replacements spawn from above as tier 1 discs. Scan again after settling. Each further wave is free.
+- M3-08. **Result check.** Check the target after each wave. When a wave takes the total to 600 or more, latch the win once. Finish the remaining waves of that turn. Below the target, wait for every wave and refund before checking moves. If moves remain, play continues. At zero moves below target, the round fails. The failure screen shows the final score and Retry. Example: at 500 / 600 with one move, a turn clears three violet tier 1 and one violet tier 2 for 50 points, then the next wave clears three lime tier 1 for 30 points and a gold group for one move. Play resumes at 580 / 600 with one move. Starting at 520 would reach 600 and unlock Overdrive without the logo.
+- M3-09. **Shuffle.** If play continues and the settled board has no legal drag, shuffle for free. Keep every disc's family and tier, and reject boards with a match or without a legal drag.
 
-### Overdrive and feedback
+### Overdrive and results
 
-- M3-05. Secure victory once when the score reaches 600. Play a rising chord, sweep the full bar in gold and show a checkmark. After the winning cascades settle and input resumes, replace Moves with a three-second countdown. Allow free turns with flat tier values and 30 points per gold group. The clock runs through normal refills and pauses for game pauses or forced shuffles. Accept releases strictly before expiry and finish their cascades. Cancel uncommitted drags at zero. Show Level Complete, total, surplus, Replay and Home.
-- M3-06. Place the chromatic score bar and Moves above a quiet navy grid. Clamp fill to the score fraction and scroll its color independently. At 3 moves use amber, at 2 pulse, at 1 show an enlarged numeral with a double red outline and no warning text or sound. Recompute on refunds.
-- M3-07. Use circular tokens with a full square hit area. On hover or touch, show two translucent bands across the entire row and column, locked to the origin during dragging. Give the held token a pearly rim with a curved upper-left glint (90 ms in, 100 ms out). Preview actual matches only. No automatic or manual move suggestions. Tier 2 uses asymmetric clusters of wisps, crescents, stars or notes.
-- M3-08. Launch score symbols 150 ms after a clear. Fly upward for 850 ms with a gentle lift, curved glide and soft arrival. Gold refunds travel to Moves in 470 ms. Pulse each destination once per wave. Keep refill and input independent of these effects. Record each reward exactly once even when animations are skipped. Use a wet pickup, distinct family pops, bubbling flight and arrival cues. Honor existing mute, reduced motion and input accessibility settings.
+- M3-10. **Clear cue.** When the win latches, play a rising chord with a bright bell finish. Sweep a gold highlight across the full bar, reveal a checkmark and clear any low-move warning. The board stays visible.
+- M3-11. **Countdown.** After the winning turn's cascades settle and the board accepts input, replace Moves with a three-second timer. Show 3, 2, 1 above the board edge and pulse each digit with a soft tick. This happens even if the winning turn used the final move.
+- M3-12. **Free play.** While time remains, valid drags are unlimited and cost no moves. Normal input locks apply during cascades. The clock runs through refills and pauses only while the game is paused, hidden or force-shuffling. Tier values stay the same. Each gold group pays a flat 30 points and refunds no move. The bar stays full while the score rolls above target.
+- M3-13. **Expiry.** Accept a valid release made strictly before zero. At zero, cancel any uncommitted drag silently and stop new input. Finish every cascade from accepted releases and count all points before showing the result.
+- M3-14. **Level Complete.** Play the victory flourish. Show the final score, the target and the points above target. Offer Replay, Next and Home. Next is shown disabled until more Match-3 levels exist. Example: a player reaches 620 / 600, the winning cascade adds 40 and two triples in Overdrive add 60, so the result shows 720 total and 120 above target.
+
+### Interface and motion
+
+- M3-15. **HUD.** Under the "Level 1" title, the score bar and Moves sit side by side. The bar fill is a rainbow gradient clipped to exactly min(displayed score / target, 1), so 300 / 600 is 50%. The gradient loops violet, cyan, lime, yellow and orange over six seconds, even while the value holds still. The empty track is dark, and the centered white "score / target" digits are outlined.
+- M3-16. **Low moves.** At 3, briefly enlarge the number and make its frame amber. At 2, pulse the border once per second. At 1, keep only the numeral, slightly enlarged, with a pulsing double red border. No text or sound. At 0, show "Resolving…" until rewards settle. Recompute after every refund. Red is reserved for this warning.
+- M3-17. **Tokens.** Square cells with discs 88% of the cell width and open corners. Each disc has one soft glint, a tinted relief symbol and a shadow. The board stays still when idle. Tier 1 shows one large emblem. Tier 2 keeps the same disc and colour and shows a cluster with one dominant shape and two accents. Flame: a diagonal main flame with a wisp high left and one low right. Moon: three crescents in a loose triangle, the largest low left. Star: a broad star with two smaller stars stepping up the right edge. Note: the beamed pair with one small note above left and one below right. Gold shows a gold monogram until the final logo exists. The upgrade appears with accents 45 ms apart and a small settling bounce, finished within 220 ms. Reduced motion shows the whole cluster at once. Clusters must be identifiable at 40 px.
+- M3-18. **Selection.** Hovering or touching a token lights its entire row and column with translucent cool-white bands at 14% opacity and a fine pale edge. The bands sit beneath the tokens, overlap brightly at the start cell and are clipped to the board. On press, they anchor to the origin for the whole drag. They clear on release or cancel. Hover resumes only on pointer movement, and the bands hide during cascades. A hovered token gets a fine pearly rim that fades in over 90 ms and out over 100 ms. At a 40 px disc that is a 1 px stroke, a soft 2 px halo and a brighter curved glint upper left. While held, the rim moves with the disc and the bands stay at the origin. Reduced motion switches the rim instantly. There are never move suggestions. Ten seconds on an untouched board shows no arrow or hint.
+- M3-19. **Clear timing.** From a valid release:
+  - 0–90 ms: brighten the matched rims together. Squeeze to 90%, spring to 112%, then collapse. The family sound starts at the squeeze, and an upgraded emblem stays visible through the burst.
+  - 90–230 ms: show a small point value at each paid cell, a flash and one miniature symbol per cell, plus one +1 label per gold group. Neighboring pops stagger by 25 ms.
+  - 150–1,000 ms: launch the symbols at 150 ms. Score symbols glide into the bar's leading edge in 850 ms: a gentle lift for 150 ms, a shallow upward curve to 700 ms, then an ease-in with a shrinking tail and the arrival tone. Trips near the top row use a smaller arc. In regular play, gold refunds arc to Moves in 470 ms. In Overdrive, gold takes the score route.
+  - 180–540 ms: the refill overlaps the flights. Each disc falls for 100 ms plus 30 ms per row, then settles with a short bounce. Scan after the last disc settles, never waiting for decorative tails.
+  - On arrival, pulse the destination once per wave and roll the digits and fill together over 240 ms.
+- M3-20. **State over effects.** Rewards are credited in game state, wave by wave, exactly once. The display may count up behind the real score, but points are never awarded on particle arrival. The next drag unlocks as soon as the board settles, even while earlier symbols are in flight. Skipping or disabling effects must leave every outcome identical. Reduced motion uses static outlines and short fades.
+
+### Sound
+
+- M3-21. Use one main sound per group, all synthesized and subject to the shared mute and mixer:
+  - Pickup: a soft sine plip rising from 420 to 760 Hz in 65 ms, without duplicates.
+  - Hover tick: quiet, after 100 ms of dwell.
+  - Invalid drop: a muted 180 to 70 Hz "bup" in 120 ms, synced to the snap-back.
+  - Flame: a warm low pop with an airy flare and a quick crackle.
+  - Moon: a hollow marimba knock with a curved pitch slide and glassy decay.
+  - Star: a bright bell ping with two tiny high sparkles.
+  - Note: two plucked notes a third apart.
+  - Gold: an ascending three-note chime whose last note syncs to the refund or bonus.
+  - Tier 2 adds a softer octave layer. Consecutive waves rise one semitone each, up to +3.
+  - A soft bubbling sweep follows each score flight for 850 ms. At most two sweeps play at once, and the gold chime has priority.
+  - Also: score arrival, clear chord, timer tick, a victory flourish and a heavier descending failure flourish.
+  - Every outcome must still read clearly with audio muted.
 
 ### Shared contract (S1)
 
-These definitions settle the open points in M3-01 to M3-08. Builders and the S2 test writer must follow them.
-
-- **Identity.** Match-3 is a third mode of Burst Grid, not a separate game. It reuses the sky, the round Home and Sound buttons, the shared sound setting and the `system-ui` italic HUD style. Home shows a third launch button, `button.m3-launch[data-action="match3"][aria-label="Match-3"]`, holding the painted label `art/match3.png`, which matches `art/endless.png` and `art/levels.png`. If the image fails to load, the button falls back to the text "Match-3". It sits in the dark band between the two existing modes and does not move or resize the Endless and Levels hit areas.
-- **Engine.** `src/match3.js` is pure and deterministic. It never reads the clock, `Math.random` or the DOM. Cells are row-major indices `row*8+col` on 8 columns and 7 rows. A disc is `{family,tier}`. Families are `0` flame, `1` moon, `2` star, `3` note and `4` gold, with weights `[22,22,22,22,12]`. Gold is always tier 1. Draw a family with `rng()*100` against the cumulative weights.
-- **State.** `{version:1,board,score,moves,target:600,phase,secured,remaining}`. `phase` is `'playing'`, `'overdrive'`, `'complete'` or `'lost'`. `remaining` is `null` until overdrive, then the countdown in milliseconds starting at 3000.
-- **Exports.** `ROWS=7`, `COLS=8`, `TARGET=600`, `MOVES=20`, `OVERDRIVE_MS=3000`, `WEIGHTS`, `fresh(rng)`, `shift(board,from,to)`, `findGroups(board)`, `hasLegalMove(board)`, `release(state,from,to,rng)` and `tick(state,ms)`. None of them mutate their inputs.
-- **`shift`.** Returns the board after moving the disc at `from` to `to` and sliding each crossed disc one cell toward `from`. It returns `null` when `from===to`, when the cells are not in the same row or column, or when either index is off the board.
-- **`findGroups`.** Returns runs of three or more of one family in a row or column, regardless of tier. Runs that share a cell merge into one group. Each group is `{family,cells,intersections}`, with `cells` sorted ascending and `intersections` listing the cells in both a horizontal and a vertical run.
-- **`hasLegalMove`.** True when some `shift` along a row or column produces at least one group.
-- **`release`.** An invalid release returns `{valid:false,state}` with the same state object and charges nothing. Invalid means `shift` returned `null`, the result has no group, `phase` is `'complete'` or `'lost'`, or `phase` is `'overdrive'` and `remaining<=0`. A valid release returns `{valid:true,state,waves,secured,shuffled}`. In `'playing'` it charges one move before resolving.
-- **Waves.** Each wave is `{groups,points,refunds,board}`, where `board` is the state after clearing, gravity and refill. Each group is `{family,cells,points,gold,created}`.
-  - In regular play, tier 1 cells pay 10 and tier 2 cells pay 20, with no wave multiplier.
-  - Every gold group refunds one move in regular play.
-  - A non-gold group of four or more cells leaves one tier 2 disc of its family. `created` is that cell, otherwise `null`. The cell is the drop cell `to` if it is in the group during wave 1, otherwise the lowest then leftmost intersection, otherwise the lowest then leftmost cell.
-  - Gravity keeps column order. Refills enter from the top as tier 1 discs drawn from `rng`, filling each column from the bottom row of the gap upward.
-- **Victory and loss.** `secured` becomes true, once, the first time the score reaches 600, even partway through a wave. The release result's `secured` is true only on that release. When all waves finish:
-  - With `secured`, a `'playing'` run moves to `'overdrive'` with `remaining=3000`, whatever moves are left.
-  - Otherwise, with zero moves the run is `'lost'`. A refund in the same release keeps it `'playing'`.
-- **Overdrive scoring.** Moves are not charged or refunded. Tier 1 cells pay 10 and tier 2 cells pay 20. Each gold group pays 30 in total instead of per cell. Tier 2 creation is unchanged.
-- **Shuffle.** After the waves, if `hasLegalMove` is false, shuffle the discs with `rng`, keeping each disc's tier, until the board has no group and has a legal move. Report `shuffled:true`. `fresh` uses the same checks. It redraws the whole board until both hold.
-- **`tick`.** In `'overdrive'` it lowers `remaining` by `ms`, never below 0, and sets `'complete'` at 0. In every other phase it returns the same state object. The view owns pauses. It does not call `tick` while the game is hidden, paused or showing a forced shuffle.
-- **View.** `src/match3-view.js` exports `mountMatch3(container,{audio,sound,rng,reducedMotion})`. It returns `{pause(),resume(),setSound(on),dispose()}` and uses `requestAnimationFrame` and `performance.now()` only, never `setTimeout` for game rules.
-  - It renders the `.m3` markup classes in style.css: `.m3-hud`, `.m3-fill` with `--gap`, `.m3-moves[data-left]`, `.m3-board[aria-label="Match-3 board"][tabindex="0"]` and `.m3-token[data-cell][data-family][data-tier]`.
-  - It shows "Moves" or, in overdrive, the countdown in whole seconds, plus `.m3-panel` results. A loss shows Retry and Home, completion shows "Level Complete", total, surplus `score-600`, Replay and Home.
-  - Home buttons use `data-action="home"` so the shared click handler and Android Back reach them. Replay and Retry use `data-m3="replay"` and are handled by the view.
-  - Keyboard access: arrows move a focus cell, Enter or Space picks up and releases, arrows move the held disc along its row or column, and Escape cancels for free.
-- **Integration.** `src/main.js` mounts the view for `data-action="match3"` on a `match3` screen with its own Home and Sound buttons. It disposes the view on Home, pauses it when hidden, resumes it when visible and forwards sound changes. Menu music stays off during play, as in Endless and Levels. There is no Match-3 save in v1. Leaving discards the run and never touches `burst-grid.v1` or `burst-grid.levels.v1`.
-- **Audio.** `src/audio.js` adds `m3Pickup()`, `m3Thud()`, `m3Pop(family)`, `m3Fly()`, `m3Arrive()` and `m3Chord()` to the object returned by `createAudio()`. They obey `setSound(false)` and the existing mixer, with peaks below 1.
-- **Not in v1.** Move hints, Match-3 saves or records, more boards, sharing and campaign links.
+- **Engine** `src/match3.js` is pure and deterministic. It never reads the clock, `Math.random` or the DOM, and never mutates its inputs. Cells are row-major indices `row*8+col`. A disc is `{family,tier}`. Families are `0` flame, `1` moon, `2` star, `3` note and `4` gold. To draw a family, compare `rng()*100` with the cumulative weights `[22,44,66,88,100]`.
+- **State** `{version:1,board,score,moves,target:600,phase,secured,remaining}`. `phase` is `'playing'`, `'overdrive'`, `'complete'` or `'lost'`. `remaining` is `null` until overdrive and then a countdown in milliseconds from 3000.
+- **Exports** `ROWS=7`, `COLS=8`, `TARGET=600`, `MOVES=20`, `OVERDRIVE_MS=3000`, `GOLD_BONUS=30`, `WEIGHTS=[22,22,22,22,12]`, `fresh(rng)`, `shift(board,from,to)`, `findGroups(board)`, `hasLegalMove(board)`, `release(state,from,to,rng)` and `tick(state,ms)`.
+- **`shift`** returns a new board with the disc at `from` moved to `to` and the crossed discs shifted one cell toward `from`. It returns `null` if `from===to`, if the cells are not in the same row or column, or if either index is outside 0–55. This one function serves drag previews and `hasLegalMove`.
+- **`findGroups(board)`** returns the merged groups `{family,cells,intersections}`, sorted by their smallest cell, with `cells` ascending. `intersections` lists the cells that are in both a horizontal and a vertical run of the group.
+- **`hasLegalMove(board)`** is true when some `shift` between two cells of one row or one column yields at least one group.
+- **`release(state,from,to,rng)`**
+  - An invalid release returns `{valid:false,state}` with the same state object. Invalid means `phase` is `'complete'` or `'lost'`, or `phase` is `'overdrive'` with `remaining<=0`, or `shift` returns `null`, or the shifted board has no group.
+  - A valid release returns `{valid:true,state,waves,secured,shuffled}`. In `'playing'` it subtracts one move before wave 1.
+  - Each wave is `{groups,points,refunds,board}`. Each group is `{family,cells,points,gold,created}`. `created` is the upgrade cell or `null`. `board` is the board after clearing, upgrading, gravity and refill.
+  - `secured` is true only on the release that first latches the win.
+  - After the last wave: a secured `'playing'` run becomes `'overdrive'` with `remaining=3000`. An unsecured run with zero moves becomes `'lost'`. Otherwise, if the board has no legal drag, it is shuffled and `shuffled:true`.
+- **Refill order.** Process columns left to right. In each column, after gravity, fill the empty cells from the bottom-most empty cell upward, drawing one family per cell.
+- **Shuffle.** Fisher–Yates using `rng`, repeated until the board has no group and has a legal drag. `fresh` redraws the whole board until both hold.
+- **`tick(state,ms)`** in `'overdrive'` returns a new state with `remaining` lowered by `ms`, never below 0, and `phase:'complete'` at 0. In every other phase it returns the same object. The view stops calling it while the game is paused, hidden, resolving a forced shuffle or showing a modal.
+- **View** `src/match3-view.js` exports `mountMatch3(container,{audio,sound,rng,reducedMotion})` and returns `{pause(),resume(),setSound(on),restart(),dispose()}`. It drives time only through `requestAnimationFrame` and `performance.now()`.
+  - Markup: the `.m3` structure in style.css, with `.m3-board[aria-label="Match-3 board"][tabindex="0"]` and tokens `.m3-token[data-cell][data-family][data-tier]`.
+  - Panels: the loss panel has the final score, Retry (`data-m3="replay"`) and Home (`data-action="home"`). The win panel has "Level Complete", the total, the target, the surplus, Replay (`data-m3="replay"`), a disabled Next and Home (`data-action="home"`).
+  - Keyboard: arrows move a focus cell, Enter or Space picks up, arrows move the held disc along its row or column, Enter releases and Escape cancels for free.
+- **Integration** `src/main.js` opens a `match3` screen for `data-action="match3"`, with a header holding Home, the "Level 1" title, Sound and Restart.
+  - Restart uses the existing "Restart?" modal and calls `restart()`.
+  - The view is disposed on Home, paused when hidden and resumed when visible. Sound changes are forwarded.
+  - Menu music is off during play. Android Back reaches the `data-action="home"` buttons as it does today.
+  - There is no Match-3 save in v1. Leaving discards the run and never touches `burst-grid.v1` or `burst-grid.levels.v1`.
+- **Audio** `src/audio.js` adds these methods to `createAudio()`: `m3Hover()`, `m3Pickup()`, `m3Thud()`, `m3Pop(family,tier,wave)`, `m3Sweep()`, `m3Arrive()`, `m3Chord()`, `m3Tick()`, `m3Victory()` and `m3Fail()`. They obey `setSound(false)` and the existing mixer, with peaks below 1.
+- **Not in v1:** move hints, Match-3 saves or records, more boards, sharing and campaign links.
 
 ### Verification before release
 
-Test with seeded refills and an injected clock. Cover multi-cell shifts, axis changes, rejection, intersection scoring, tier placement, no-move reshuffles, zero-move recovery, simultaneous victory and refund, expiry during drag and expiry during cascade. Verify hover and touch on narrow and wide layouts, audio on and muted, reduced motion, offline loading and both existing game modes. Follow the full pipeline in AGENTS.md and .agents/acceptance.md.
+Test with seeded refills and an injected clock. Cover:
+
+- multi-cell shifts both ways, off-lane recovery, axis changes, rejection and free cancellation
+- intersection scoring and tier placement in waves 1 and 2
+- gold-only turns, zero-move refunds and the 500 → 580 example
+- no-move reshuffles, simultaneous victory and refund, and the 720-point Overdrive example
+- a release just before expiry, expiry during a drag and expiry during a cascade
+- the same outcome with effects on, reduced and skipped
+
+Verify hover and touch at narrow and wide layouts, audio on and muted, reduced motion, the ten-second no-hint check, offline loading and both existing modes. Follow the full pipeline in AGENTS.md and .agents/acceptance.md.
