@@ -4,3 +4,8 @@ __pycache__/
 *.pyc
 .env
 *.db
+/www/
+/art/video/title logo animation.mp4
+*.jks
+*.keystore
+*.p12

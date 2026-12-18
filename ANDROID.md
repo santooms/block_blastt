@@ -1,6 +1,6 @@
 # Burst Grid Android handoff
 
-**Proposed work, awaiting owner approval.** The current product is a browser game. There is no Android project, signed bundle or Play release in this checkout. The first useful deliverable is an installable APK that opens offline with the PC switched off. Store submission is a later decision.
+**Android release approved for development.** The local Capacitor project targets API 36. Play submission remains pending. The first useful deliverable is an installable APK that opens offline with the PC switched off. Store submission is a later decision.
 
 ## Work from light to hard
 
@@ -36,15 +36,15 @@ Budget roughly **4–9 hours to the first APK** if setup goes smoothly. Track th
 | Item | Current state or proposed default |
 | --- | --- |
 | Source | Browser v27.2. Use the launch media update after `6a60fbd`. Review and preserve the working tree before branching. Record the exact implementation base SHA. |
-| App identity | Burst Grid by santoo dev. Confirm a unique application ID and Play account type. Support email remains blank for now. Use a separate debug ID suffix for side-by-side installs. |
+| App identity | Burst Grid by santoo dev. Approved ID com.santoodev.burstgrid. Support contact mikhaelsanto@gmail.com. Play account type unverified. Use a separate debug ID suffix for side-by-side installs. |
 | Architecture | Proposed Capacitor wrapper with local assets. Keep the existing browser entry, game engine and saves working. No hosted game, login, analytics, advertising or billing in scope. |
 | Versions | Record the chosen Capacitor major, compatible plugins, Node, JDK, Gradle wrapper, Android SDK, minimum supported Android version, version name and increasing version code. Browser cache suffix and Android version code are independent. |
-| Signing | Owner chooses the upload key custodian and secure backup location. Record only a certificate fingerprint and custodian in the release record. |
+| Signing | Owner authorized a new Windows-protected local upload key outside Git. Owner must back up both key and password. Record only a certificate fingerprint and custodian in the release record. |
 | Progress | Android has its own local data. Browser or LAN progress does not transfer automatically. Cross-device sync and import are outside this proposal. |
 
 ## Implementation contract
 
-Follow [AGENTS.md](AGENTS.md) for the actual scope. For the Android release, obtain approval of the [proposed Android criteria](SPEC.md#proposed-android-release) before coding. Plan fresh assignments and independent checks for that release. Existing v27 tasks and evidence describe the browser preview.
+Follow [AGENTS.md](AGENTS.md) for the actual scope. For the Android release, the owner approved the [Android criteria](SPEC.md#proposed-android-release). Plan fresh assignments and independent checks for that release. Existing v27 tasks and evidence describe the browser preview.
 
 ### Local build
 

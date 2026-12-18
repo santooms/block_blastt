@@ -4,7 +4,7 @@ Draft for the publisher. No account changes, uploads or submissions have been ma
 
 ## Light work to start early
 
-- Supply the support email and confirm the application ID, target audience, countries, languages and pricing. The proposed category is Games / Puzzle. Verify ownership or distribution permission for the artwork, video, audio, fonts and store graphics.
+- Owner confirmed distribution rights for all bundled assets. Approved application ID com.santoodev.burstgrid. Free in all available countries. English listing, Games / Puzzle.
 - Check [Play Console registration](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en). New registration has a one-time US$25 fee. The owner handles payment and any identity or device verification requested by Google.
 - Check account-specific testing eligibility early. For personal accounts created after November 13, 2023, plan for at least 12 testers continuously opted into a closed test for 14 days before applying for production access. Internal testing alone does not fulfill this requirement. Recruit early and collect actual feedback. See [Google's testing rules](https://support.google.com/googleplay/android-developer/answer/14151465).
 
@@ -12,7 +12,7 @@ Draft for the publisher. No account changes, uploads or submissions have been ma
 
 **Publisher**  santoo dev
 
-**Support email**
+**Support email**  mikhaelsanto@gmail.com
 
 **Name**  Burst Grid
 
@@ -41,7 +41,7 @@ Play at your own pace with no timer or ads. Return to an unfinished run and adju
 | 3 | [Island map](store/google-play/phone/03-map.png) | Choose an unlocked level. |
 | 4 | [Home](store/google-play/phone/04-menu.png) | Choose Endless or Levels. |
 
-These are mobile browser captures. Compare against the installed Android release and replace any that differ before uploading. The support email is intentionally blank pending a public contact.
+These are mobile browser captures. Compare against the installed Android release and replace any that differ before uploading. The publisher selected all age bands, including 5 and under, 6–8, 9–12, 13–15, 16–17 and 18+. Before declaring them, check preschool comprehension, drag accuracy, external sharing, the intro and all SDKs against the [Families policy](https://support.google.com/googleplay/android-developer/answer/9893335) and [target audience guidance](https://support.google.com/googleplay/android-developer/answer/9285070). Kids tab placement is subject to Google review.
 
 ## Medium work before testing
 
@@ -60,7 +60,7 @@ Replace the bracketed fields and verify every statement against the signed build
 >
 > When you choose Share Score, the game creates an image of your latest score and final board. You decide whether to save it or select another app to receive it. That app handles the image under its own privacy practices. [Describe temporary file cleanup and any additional data collection, sharing or retention found during review.]
 >
-> For privacy questions, contact [support email]. Effective [date].
+> For privacy questions, contact mikhaelsanto@gmail.com. Effective [date].
 
 ## Hard work and external dependencies
 

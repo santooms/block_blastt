@@ -1,9 +1,71 @@
 {
-  "shared_contracts": "Approved v27 section of SPEC.md supersedes v26. Preserve unrelated behavior and assets. Only assigned files. No test edits by builders. Audio exposes hover() and menu(active, volume=1) with 0.5 for half. Accessible names Music on, Music half, Music off. Motion and Particles offer Preview placement, Preview clear, Preview combo. The app root accepts a playtest-preview CustomEvent with detail placement, clear, combo or cancel. Menu renders .menu-scene and .mode-outline within each .mode. CSS uses --scenery for the combined scene. Default layout applies without opening the panel. Use existing offline modules.",
+  "shared_contracts": "Approved AND1–AND6. npm run android:stage emits www/index.html and a bundled app.js including Capacitor App listeners. Android uses a ScorePoster plugin with share and save methods. No test edits by builders.",
   "tasks": [
-    {"id":"rules","allowed_files":["src/engine.js","src/save.js","src/levels.js"],"objective":"Scoring, deals, campaign and migration","test_cmd":"npm test -- tests/engine.test.js tests/save.test.js"},
-    {"id":"menu","allowed_files":["style.css","src/menu.js"],"objective":"Continuous menu, responsive highlights and labels, half-volume icon styling","test_cmd":"npm test -- tests/mobile.test.js"},
-    {"id":"feedback","allowed_files":["src/audio.js","src/playtest.js","src/tuning.js","src/effects.js"],"objective":"Audio adapter, preview controls and tuning defaults","test_cmd":"npm test -- tests/impact.test.js tests/effects.test.js"},
-    {"id":"integration","allowed_files":["src/main.js","src/browser.js","sw.js","README.md","HANDOFF.md"],"objective":"Connect campaign, preview, menu and audio to browser UI and cache","test_cmd":"npm test -- tests/offline.test.js"}
+    {
+      "id": "mobile",
+      "allowed_files": [
+        "mobile/stage.mjs",
+        "mobile/platform.js",
+        "src/browser.js",
+        "src/main.js",
+        "src/playtest.js",
+        "src/platform.js",
+        "mobile/privacy.html"
+      ],
+      "objective": "Offline release entry, defaults, privacy, Back, share and lifecycle",
+      "test_cmd": "node --test tests/android.test.js"
+    },
+    {
+      "id": "native",
+      "allowed_files": [
+        "android/app/src/main/java/com/santoodev/burstgrid/ScorePoster.java",
+        "android/app/src/main/java/com/santoodev/burstgrid/MainActivity.java",
+        "android/app/src/main/res/xml/file_paths.xml",
+        "android/app/src/main/AndroidManifest.xml",
+        "android/app/build.gradle",
+        "capacitor.config.json"
+      ],
+      "objective": "Native sharing, safe area, offline manifest and signing",
+      "test_cmd": "node --test tests/android.test.js"
+    },
+    {
+      "id": "branding",
+      "allowed_files": [
+        "android/app/src/main/res/drawable/ic_launcher_background.xml",
+        "android/app/src/main/res/drawable/splash.png",
+        "android/app/src/main/res/drawable-land-hdpi/splash.png",
+        "android/app/src/main/res/drawable-land-mdpi/splash.png",
+        "android/app/src/main/res/drawable-land-xhdpi/splash.png",
+        "android/app/src/main/res/drawable-land-xxhdpi/splash.png",
+        "android/app/src/main/res/drawable-land-xxxhdpi/splash.png",
+        "android/app/src/main/res/drawable-port-hdpi/splash.png",
+        "android/app/src/main/res/drawable-port-mdpi/splash.png",
+        "android/app/src/main/res/drawable-port-xhdpi/splash.png",
+        "android/app/src/main/res/drawable-port-xxhdpi/splash.png",
+        "android/app/src/main/res/drawable-port-xxxhdpi/splash.png",
+        "android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml",
+        "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+        "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+        "android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
+        "android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png",
+        "android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png",
+        "android/app/src/main/res/mipmap-mdpi/ic_launcher.png",
+        "android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png",
+        "android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png",
+        "android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+        "android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png",
+        "android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png",
+        "android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+        "android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png",
+        "android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png",
+        "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+        "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png",
+        "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png",
+        "android/app/src/main/res/values/ic_launcher_background.xml",
+        "android/app/src/main/res/values/styles.xml"
+      ],
+      "objective": "Replace Android template launcher and splash resources",
+      "test_cmd": "node --test tests/android.test.js"
+    }
   ]
 }

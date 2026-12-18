@@ -5,9 +5,18 @@
   "scripts": {
     "start": "node server.js",
     "lint": "node check.js",
-    "test": "node --test --test-reporter=tap --test-concurrency=1"
+    "test": "node --test --test-reporter=tap --test-concurrency=1",
+    "android:stage": "node mobile/stage.mjs",
+    "android:sync": "npm run android:stage && cap sync android"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.3.10",
+    "esbuild": "0.25.12",
     "playwright": "^1.51.0"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.3.10",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.3.10"
   }
 }

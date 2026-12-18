@@ -1,6 +1,6 @@
 # Burst Grid
 
-**Browser preview v27.2** · Original v27 gameplay approved at Checkpoint 1. [Android proposal](#proposed-android-release) pending.
+**Browser preview v27.2** · Original v27 gameplay approved at Checkpoint 1. [Android requirements](#proposed-android-release) approved at Checkpoint 1.
 
 ## Browser requirements for v27.2
 
@@ -136,7 +136,7 @@ Use static HTML, CSS and browser ES modules with Node tooling. The pure engine o
 
 ## Proposed Android release
 
-**Status** · Planning only. The owner has not approved implementation, signing or distribution. Follow the [light-to-hard work plan](ANDROID.md) and keep the browser contracts above intact.
+**Status** · Owner approved AND1–AND6, com.santoodev.burstgrid, local upload key generation and Google Play distribution. Free in all available countries. Intended for children including ages 5 and under, teens and adults. Review Families compliance and actual age suitability before filing. Follow the [light-to-hard work plan](ANDROID.md) and keep the browser contracts above intact.
 
 | ID | Acceptance condition |
 | --- | --- |
