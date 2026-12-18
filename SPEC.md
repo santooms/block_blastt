@@ -2,6 +2,15 @@
 
 **Browser preview v27.2** · Original v27 gameplay approved at Checkpoint 1. [Android requirements](#proposed-android-release) approved at Checkpoint 1.
 
+## Windows desktop preview
+
+| ID | Acceptance condition |
+| --- | --- |
+| WIN1 | Launch a resizable Tauri 2 window on Windows x64 using the supplied logo and shared game. Preserve intro, skip, both modes, local saves, audio settings and score image export. |
+| WIN2 | Development runs on loopback and reloads when shared game files change. Keep playtest controls available here. |
+| WIN3 | Build a standalone executable and per-user installer. Embed the game for offline play with WebView2 installed. Exclude developer tools, unrelated media and secrets. Keep the installed version independent of source edits. |
+| WIN4 | Document development, build and manual upgrade steps. Leave distribution, code signing and a hosted update service for separate configuration. Preserve existing browser and Android behavior. |
+
 ## Browser requirements for v27.2
 
 These criteria include the subsequent tuning, poster fallback and locked-stage updates. Retain the other requirements, including immediate input, reduced motion, offline support and legacy replay.

@@ -1,0 +1,42 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Burst Grid",
+  "version": "1.0.0",
+  "identifier": "com.santoodev.burstgrid",
+  "build": {
+    "beforeDevCommand": "node desktop/stage.mjs --dev",
+    "devUrl": "http://127.0.0.1:4187",
+    "beforeBuildCommand": "npm run windows:stage",
+    "frontendDist": "../desktop/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Burst Grid",
+        "width": 500,
+        "height": 820,
+        "minWidth": 320,
+        "minHeight": 480,
+        "center": true,
+        "resizable": true,
+        "backgroundColor": "#000520"
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "publisher": "santoo dev",
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

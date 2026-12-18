@@ -7,10 +7,14 @@
     "lint": "node check.js",
     "test": "node --test --test-reporter=tap --test-concurrency=1",
     "android:stage": "node mobile/stage.mjs",
-    "android:sync": "npm run android:stage && cap sync android"
+    "android:sync": "npm run android:stage && cap sync android",
+    "windows:stage": "node desktop/stage.mjs",
+    "windows:dev": "node desktop/tauri.mjs dev",
+    "windows:build": "node desktop/tauri.mjs build"
   },
   "devDependencies": {
     "@capacitor/cli": "8.3.10",
+    "@tauri-apps/cli": "2.13.1",
     "esbuild": "0.25.12",
     "playwright": "^1.51.0"
   },

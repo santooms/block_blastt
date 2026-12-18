@@ -66,6 +66,23 @@
       ],
       "objective": "Replace Android template launcher and splash resources",
       "test_cmd": "node --test tests/android.test.js"
+    },
+    {
+      "id": "windows",
+      "allowed_files": [
+        "desktop/stage.mjs",
+        "desktop/tauri.mjs",
+        "src-tauri/src/main.rs",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/build.rs",
+        "src-tauri/Cargo.toml",
+        "src-tauri/Cargo.lock",
+        "src/browser.js",
+        "WINDOWS.md",
+        "README.md"
+      ],
+      "objective": "WIN1–WIN4 local Windows preview, offline production staging and loopback live reload. npm run windows:stage emits desktop/dist/index.html plus app.js and unchanged runtime assets. No F2 in production.",
+      "test_cmd": "node --test tests/windows.test.js"
     }
   ]
 }

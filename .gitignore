@@ -9,3 +9,7 @@ __pycache__/
 *.jks
 *.keystore
 *.p12
+/src-tauri/target/
+/src-tauri/gen/
+/desktop/dist/
+/desktop/dev/
