@@ -4,7 +4,11 @@ An ad-free, untimed browser puzzle with two modes. In **Endless**, place three f
 
 For private-network preview, run `npm start -- YOUR_PRIVATE_IPV4` and open the displayed address on the same subnet. The HTTP preview can download the PNG directly and does not provide the HTTPS offline experience.
 
-**Current preview** — v26 adds the playtest panel to v25 at `2483552`. The last independently verified release was v17 at `6c0f5fc` (82 tests passed). Later changes have partial checks only. See the [handoff](HANDOFF.md) for what remains to verify and the [spec](SPEC.md) for current rules.
+**Current browser preview** · v27.2. See the [handoff](HANDOFF.md) for local changes and verification status. The last independent release sign-off applies to v17.
+
+## Android and Google Play
+
+Start with the [workload plan](ANDROID.md#work-from-light-to-hard), then review the [proposed Android scope](SPEC.md#proposed-android-release). The first milestone is an offline APK. The [Play Store worksheet](PLAY_STORE.md) covers listing copy, privacy, testing and submission. Android packaging is pending.
 
 ## Run locally
 
@@ -28,9 +32,9 @@ Other groups include Audio, Motion, Lighting, Scale and Particles. Music plays o
 - New games have no single-cell pieces. At 600 points and above, a fresh Endless tray can include one two- or three-cell diagonal in either direction. It must be able to clear a line immediately or be the only type of piece that fits. The game checks this when dealing, so later moves can change what fits.
 - A placement earns five points per cell plus `50 × lines² × streak`. A valid move without a clear resets the streak. When no piece fits, try dropping one on the board to confirm the loss. Dropping it outside the board keeps your attempt. A first single clear earns **Good!**, multi-line clears and streaks of 2–4 earn **Great!**, and streaks of 5 or more earn **Amazing!**.
 - Home preserves unfinished games. Leaving finished Endless results through Home prepares a fresh run with your best intact. Reloading first keeps the results available through Endless.
-- Endless results offer **Share Score** for direct download on wide, fine-pointer screens. Narrow screens or a coarse primary pointer get **Share Score** via native file sharing with automatic same-tap download if unavailable. Canceling the sheet skips the download. [AC12](SPEC.md#continuity-and-offline-use) defines the common latest-score image.
+- Endless results offer **Share Score** for direct download on wide, fine-pointer screens. Narrow screens or a coarse primary pointer get **Share Score** via native file sharing when supported. Otherwise press and hold the poster for browser options or tap **Save image**. Canceling the sheet skips the download. [AC12](SPEC.md#continuity-and-offline-use) defines the common latest-score image.
 - Existing 15-level saves carry forward. The first five levels open with interlocking pieces. Levels have line targets and unlimited retries. Drag, swipe or use the mouse wheel to browse the map. Resume continues the one active challenge. Choosing a different unlocked level replaces it.
-- The music note cycles through full volume, half volume and off on Home and the map. Hovering an unlocked stage or focusing it with the keyboard gives a short sound cue. Gameplay has effects only. The speaker mutes game music and effects. The opening video has its own audio. Music starts after an interaction in the menu or map. The system reduced-motion preference limits animation. Touch controls give immediate press feedback and a brief burst on activation.
+- The music note cycles through full volume, half volume and off on Home and the map. Hovering an unlocked stage or focusing it with the keyboard gives a short sound cue. Tapping a locked stage flashes its lock and plays a rejection sound. Gameplay has effects only. The speaker mutes game music and effects. The opening video has its own audio. Music starts after an interaction in the menu or map. The system reduced-motion preference limits animation. Touch controls give immediate press feedback and a brief burst on activation.
 
 ## UI contract
 

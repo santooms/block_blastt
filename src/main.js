@@ -475,6 +475,27 @@ export function mount(root,platform){
     else modal(`<h2>${final?'Campaign complete!':win?'Level passed!':'Level failed'}</h2>
       ${win&&!final?btn('next','Next level'):''}${btn('retry','Retry')}${btn('levels','Map','action alt')}${homeButton}`)
   }
+  function showPoster(blob){
+    const dialog=document.createElement('dialog')
+    dialog.className='score-poster'
+    dialog.setAttribute('aria-label','Share score image')
+    dialog.innerHTML=`<img alt="Final score ${fmt(endless.score)} and final board">
+      <p>Press and hold the image for sharing options.</p>
+      <div><button class="action">Save image</button><button class="action alt">Close</button></div>`
+    const url=URL.createObjectURL(blob)
+    dialog.querySelector('img').src=url
+    dialog.querySelector('button').onclick=()=>platform.savePng(blob)
+    dialog.querySelector('.alt').onclick=()=>dialog.close()
+    function cleanup(){
+      URL.revokeObjectURL(url)
+      dialog.remove()
+      lifetime.signal.removeEventListener('abort',cleanup)
+    }
+    dialog.onclose=cleanup
+    lifetime.signal.addEventListener('abort',cleanup,{once:true})
+    root.append(dialog)
+    dialog.showModal()
+  }
   async function share(button){
     const snapshot=endless
     button.disabled=true
@@ -483,7 +504,7 @@ export function mount(root,platform){
       if(!blob||!button.isConnected) return
       if(button.dataset.action==='download') return platform.savePng(blob)
       const result=await platform.sharePng(blob).catch(()=>'unavailable')
-      if(result==='unavailable' && button.isConnected) platform.savePng(blob)
+      if(result==='unavailable' && button.isConnected) showPoster(blob)
     }finally{button.disabled=false}
   }
   // Exercise the real scoring and effect paths on an isolated example board.
@@ -508,6 +529,18 @@ export function mount(root,platform){
   listen(root,'pointerdown',unlock)
   listen(window,'keydown',unlock)
   listen(root,'click',e=>{
+    // Disabled stage buttons pass pointer events to their island. Native
+    // scrolling and captured map drags do not click the island.
+    const locked=e.target.closest('.island')?.querySelector('button:disabled .face')
+    if(locked && !hidden){
+      if(endless.sound)uiAudio.locked?.()
+      for(const a of locked.getAnimations())if(a.id==='locked')a.cancel()
+      const flash={color:'#fff',backgroundColor:'#b31c49',boxShadow:'0 0 0 3px #ffb29d,0 0 24px #ff344e',filter:'brightness(1.35)'}
+      const shifts=reducedMotion.matches?[0,0,0]:[0,-5,4,-3,2,0]
+      locked.animate(shifts.map((x,i)=>i && i<shifts.length-1
+        ? {...flash,translate:x+'px 0'} : {}),{id:'locked',duration:330,easing:'ease-out'})
+      return
+    }
     const b=e.target.closest('button')
     if(!b || b.disabled) return
     if(b.closest('.shade') && reveal?.playState==='running' && notice) return

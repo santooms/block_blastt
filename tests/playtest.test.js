@@ -86,7 +86,7 @@ test('UI layout follows the screen and isolates element overrides',async t=>{
   const tap=name=>page.getByRole('button',{name,exact:true}).tap()
   const targets=()=>picker.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value))
   assert.deepEqual(await targets(),['logo','endless','levels','menuSound','menuMusic'])
-  assert.equal(await slider('Y offset').inputValue(),'-21')
+  assert.equal(await slider('Y offset').inputValue(),'-87')
   await slider('Scale').press('Home')
   const logo=page.locator('.menu-logo')
   assert.equal(await logo.evaluate(el=>getComputedStyle(el).scale),'0.4')

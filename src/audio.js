@@ -266,6 +266,13 @@ export function createAudio(){
     },
     cancelIntro:stop,
     cancelPreview:stop,
+    locked(){
+      withAudio(now=>{
+        // Short latch click and a low, quickly damped buzz.
+        tone(930,now,.042,.13,180,'triangle')
+        tone(154,now+.012,.19,.12,76,'sawtooth')
+      })
+    },
     hover(){
       withAudio(now=>{
         tone(1120,now,.1,.083,2280)

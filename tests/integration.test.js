@@ -184,9 +184,16 @@ test('AC12 phone PNG uses only the latest score, cancellation and fallback prese
   assert.ok(score && challenge && score[1]<challenge[1] && challenge[1]<height,text)
   assert.equal(downloads.length,0)
   assert.ok(!await button(page,'Save image').isVisible())
-  const download=page.waitForEvent('download',{timeout:15000}).catch(()=>null)
   await click(page,'Share Score')
-  assert.equal((await download)?.suggestedFilename(),'burst-grid.png','failed native share must download on the same tap')
+  const poster=page.getByRole('dialog',{name:'Share score image'})
+  const image=poster.locator('img')
+  await image.evaluate(el=>el.decode())
+  assert.deepEqual(await image.evaluate(el=>[el.naturalWidth,el.naturalHeight]),[width,height])
+  assert.equal(downloads.length,0)
+  const download=page.waitForEvent('download',{timeout:15000})
+  await button(page,'Save image').click()
+  assert.equal((await download).suggestedFilename(),'burst-grid.png')
+  await button(page,'Close').click()
   assert.equal(downloads.length,1)
   assert.equal(await page.evaluate(()=>calls.length),2)
   assert.ok(await button(page,'Share Score').isVisible())
@@ -199,14 +206,18 @@ test('AC12 phone PNG uses only the latest score, cancellation and fallback prese
   assert.ok(fresh.board.every(x=>x===0))
 })
 
-test('AC12 unsupported native sharing downloads on the first phone tap',async t=>{
+test('AC12 unsupported native sharing opens the poster without downloading',async t=>{
   const run={...state(),over:true,tray:[null,{shape:'box',color:3},null],
     board:Array.from({length:64},(_,i)=>(i+(i>>3))%2)}
   const page=await launch(t,run,()=>Object.defineProperty(navigator,'share',{value:undefined}))
   await click(page,'Endless')
-  const download=page.waitForEvent('download',{timeout:15000}).catch(()=>null)
+  const downloads=[]
+  page.on('download',file=>downloads.push(file))
   await click(page,'Share Score')
-  assert.equal((await download)?.suggestedFilename(),'burst-grid.png')
+  await page.locator('.score-poster img').evaluate(img=>img.decode())
+  assert.ok(await button(page,'Save image').isVisible())
+  await click(page,'Close')
+  assert.equal(downloads.length,0)
   assert.ok(await button(page,'Share Score').isEnabled())
   assert.deepEqual(await saved(page),run)
 })

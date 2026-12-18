@@ -72,9 +72,11 @@ function applyLayout(sheet,layout){
   sheet.textContent=Object.entries(layout).map(([key,{scale,x,y,opacity}])=>{
     const selector=elements[key][1]
     const horizontal=selector.endsWith('.mode-label')?`calc(-50% + ${x}px)`:`${x}px`
+    const vertical=key==='logo' || selector.startsWith('.play ')
+      ? `max(${y}px,var(--min-offset,-200px))` : `${y}px`
     const size=['score','title','islands'].includes(key)?'--layout-scale':'scale'
     return `#app ${selector}{
-      translate:${horizontal} ${y}px;
+      translate:${horizontal} ${vertical};
       ${size}:${scale/100};
       opacity:${opacity/100}!important
     }`
@@ -300,6 +302,23 @@ function panel(app,keepButton,sheet){
 }
 
 export function installPlaytest(app){
+  // Use the unshifted parent so changing a slider never changes its own limit.
+  let anchor
+  function fitHeader(){
+    const next=app.querySelector('.launch h1,.play header')
+    if(next!==anchor){
+      if(anchor)bounds.unobserve(anchor)
+      anchor=next
+      if(anchor)bounds.observe(anchor)
+    }
+    if(!anchor)return
+    const safeTop=parseFloat(getComputedStyle(app).paddingTop)
+    anchor.style.setProperty('--min-offset',Math.min(0,safeTop-anchor.getBoundingClientRect().top)+'px')
+  }
+  const bounds=new ResizeObserver(fitHeader)
+  bounds.observe(app)
+  new MutationObserver(fitHeader).observe(app,{attributeFilter:['class']})
+  fitHeader()
   const sheet=document.createElement('style')
   document.head.append(sheet)
   applyLayout(sheet,initialLayout)

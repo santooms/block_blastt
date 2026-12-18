@@ -1,6 +1,6 @@
 # Burst Grid acceptance checklist
 
-[The specification](../SPEC.md) covers v25 at `2483552`. The last full verification applies to v17 at `6c0f5fc`. See the [handoff](../HANDOFF.md) for outstanding checks.
+[The specification](../SPEC.md) covers browser v27.2 and the proposed Android port. The last full verification applies to v17 at `6c0f5fc`. See the [handoff](../HANDOFF.md) for outstanding checks.
 
 ## Focused checks
 
@@ -13,8 +13,8 @@ Use [workflow selection](../AGENTS.md#choose-the-workflow-by-scope) first. For r
 | AC1–AC6 | Empty start, partial and fresh trays, blocked pieces, one remaining legal fit, off-board and interrupted drags, crossing clears, exact awards, no moves and restart cancellation. Exclude single cells from new deals. Preserve legacy saved trays. Verify the last reachable row with touch. |
 | AC7–AC9, AC21–AC24 | Compare idle and active menu, buttons, map, tray, board edge, previews and results. Check a single clear, simultaneous clears, consecutive clears through ×6, reset and rapid input. Watch the rolling score, out-of-moves banner, tally, slam and record crown. Check ties, mute, reduced motion and cleanup. |
 | AC10–AC11, AC19–AC20 | Check the pulsing start prompt, sound on the first tap, skip on the second and the final 1.5-second fade. Verify that Home bypasses the movie and an unavailable MP4 still opens the menu. Reload an unfinished game and a finished loss. Dismiss the latter via Home and re-enter Endless. Check best and sound retention, malformed saves, unavailable storage, hide and resume, and an offline reload from a subpath with the current shell. |
-| AC12 | Keep both stats on screen. With final 57 and best 266 both posters must challenge 57 and omit 266. Inspect the actual PNGs for seams, clipping, large numbers and final board fidelity. Exercise native sharing, cancellation, unsupported sharing and same-tap download without sending anything externally. |
-| AC13–AC15 | Check new layout 3 pairs for levels 1–5 and replay unmarked and layout 2 saves. Test solutions and replay for every stage, target precedence, retained passes and independent saves. Verify no map tabs, touch scrolling, mouse inertia, stable unlocked hover and focus bursts, still locked islands, level victory, failure and final campaign celebration. |
+| AC12 | Keep both stats on screen. With final 57 and best 266 both posters must challenge 57 and omit 266. Inspect the actual PNGs for seams, clipping, large numbers and final board fidelity. Exercise native sharing, cancellation, the unsupported sharing poster and explicit Save image without sending anything externally. |
+| AC13–AC15 | Check new layout 3 pairs for levels 1–5 and replay unmarked and layout 2 saves. Test solutions and replay for every stage, target precedence, retained passes and independent saves. Verify no map tabs, touch scrolling, mouse inertia, stable unlocked hover and focus bursts, locked tap feedback and silent scrolling, level victory, failure and final campaign celebration. |
 | AC16–AC18 | Check 360×640, 390×844, 844×390 and 1366×768, including 1× and 3× density, safe areas, rotation during drag, keyboard access, deterministic Node replay and unavailable device services. Distinguish emulation from physical-device testing. |
 
 ## Full pipeline evidence
@@ -33,13 +33,19 @@ The v17 release passed 82 tests. Record actual counts for each future candidate.
 
 - Compare the 320×568, 360×646, 390×844, 412×915, 430×932, 768×1024 and landscape captures. Check the speaker, 2:3 menu art, pressed labels, square grid and unobstructed digits in 345. Check long scores and rotation.
 - Exercise fast taps and held presses on both modes, sound, Home, stage selection, tray pickup, restart, cancel, replay and sharing. Look for one activation, immediate feedback and no stale overlay. Scrolling must not start a level. Repeat with reduced motion.
-- Verify the 3+2+3 opening, 119/120 diagonal threshold and 249/250 change in fit assistance. Check both slopes and lengths. On an open board without a possible clear expect no diagonal. Check a clearable gap, a diagonal-only rescue and an isolated hole where no shape fits. Limit diagonals to one per new tray. Preserve partial trays.
-- Compare identical game states through desktop download, mobile sharing and same-tap download. Verify the same latest-only 1024×1536 poster. Check both a supported file-sharing path and the private HTTP fallback.
+- Verify the 3+2+3 opening, 599/600 diagonal threshold and 1,249/1,250 change in fit assistance. Check both slopes and lengths. On an open board without a possible clear expect no diagonal. Check a clearable gap, a diagonal-only rescue and an isolated hole where no shape fits. Limit diagonals to one per new tray. Preserve partial trays.
+- Compare identical game states through desktop download, mobile sharing and explicit poster saving. Verify the same latest-only 1024×1536 poster. Check both a supported file-sharing path and the private HTTP fallback.
 - Inspect the offline audio renders. The current mix test requires menu RMS above 0.105, strongest 20 ms RMS of at least 0.05 per cue, at most 4× variation across cues, peaks below 1 including transitions and silent mute. Preserve the impact test for multi-line bass and debris. Device speakers still need a listening check.
 
 - Check all four menu edges at rest and on hover. Confirm independent mode labels, 107.5% default scenery scale, looping transparent title and static fallback. Check one-tap Share Score and cancellation without download.
 - Check AC25–28 on mobile. Try an unplayable piece, cancel off-board, resume a pending loss and confirm it with an on-board drop. Check interruptible board fill, placement splatter, Good! on the first single, Great! on doubles and streaks 2–4, then Amazing! from 5. Compare single-line impact through ×6 with simultaneous clears. Check mute, music only on Home and map, and reduced motion.
 
-## Approved v27 integration
+## Browser v27.2 integration
 
-Apply the v27 overrides in SPEC.md to the corresponding checks above. Verify fivefold scoring, 600 and 1,250 boundaries, helpful refills, all 50 solutions, legacy saves, 15 to 16 and final completion. Capture continuous menu hover, half volume, island feedback and debug previews. Confirm saved state is unchanged by preview. Current builder contracts are in tasks.json.
+Verify fivefold scoring, 600 and 1,250 boundaries, helpful refills, all 50 solutions, legacy saves, 15 to 16 and final completion. Capture continuous menu hover, half volume, island feedback and debug previews. Confirm saved state is unchanged by preview. Current builder contracts are in tasks.json.
+
+## Android work by scope
+
+- **Light** · Review the [handoff](../HANDOFF.md), source snapshot, toolchain, ID, asset permissions and [listing draft](../PLAY_STORE.md). Documentation changes need diff, link and consistency checks only.
+- **Medium** · For the first APK, record offline launch, both modes, Back, rotation, mute and resume on a phone. Reuse the [device checklist](../ANDROID.md#device-checks).
+- **Hard** · Verify native file sharing and cancellation, same-signature upgrade, debug exclusion and the signed bundle against [AND1–AND6](../SPEC.md#proposed-android-release). Follow the full pipeline for a release. Record Play testing and owner sign-off separately from technical verification.

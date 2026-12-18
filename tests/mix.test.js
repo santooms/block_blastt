@@ -145,9 +145,14 @@ test('island hover voices play once per entry on unlocked stages and respect mut
   const before=await count()
   await locked.hover()
   assert.equal(await count(),before)
+  await locked.click()
+  const rejected=await count()
+  assert.ok(rejected>before)
+  assert.ok(await locked.locator('.face').evaluate(el=>el.getAnimations().some(a=>a.id==='locked')))
+  assert.equal(await page.locator('#board').count(),0)
   await open.hover()
   const after=await count()
-  assert.ok(after>before)
+  assert.ok(after>rejected)
   await page.mouse.move(...await open.evaluate(el=>{
     const b=el.getBoundingClientRect()
     return [b.x+b.width*.55,b.y+b.height*.5]
@@ -155,6 +160,7 @@ test('island hover voices play once per entry on unlocked stages and respect mut
   assert.equal(await count(),after)
   await page.getByRole('button',{name:'Sound on'}).click()
   const muted=await count()
+  await locked.click()
   await open.hover()
   assert.equal(await count(),muted)
 })
