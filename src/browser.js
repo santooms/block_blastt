@@ -4,7 +4,7 @@ import {createPlatform} from './platform.js'
 
 // The Android bundler injects the native adapter and removes the browser-only branch.
 const platform=import.meta.android?createAndroidPlatform():createPlatform()
-platform.registerOffline?.()
+if(!import.meta.desktop) platform.registerOffline?.()
 
 const intro=document.querySelector('#intro')
 const clip=intro.querySelector('video')
@@ -27,7 +27,7 @@ function start(){
   clip.load()
   const app=document.querySelector('#app')
   mount(app,platform)
-  if(import.meta.android) installLayout(app)
+  if(import.meta.android || import.meta.desktopRelease) installLayout(app)
   else installPlaytest(app)
 }
 platform.connect?.(start)

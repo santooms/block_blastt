@@ -6,6 +6,10 @@ For private-network preview, run `npm start -- YOUR_PRIVATE_IPV4` and open the d
 
 **Current browser preview** · v27.2. See the [handoff](HANDOFF.md) for local changes and verification status. The last independent release sign-off applies to v17.
 
+## Windows
+
+Run `npm run windows:dev` for live reload or `npm run windows:build` for the offline EXE and installer. See [Windows setup and updates](WINDOWS.md).
+
 ## Android and Google Play
 
 Start with the [workload plan](ANDROID.md#work-from-light-to-hard), then review the [proposed Android scope](SPEC.md#proposed-android-release). The first milestone is an offline APK. The [Play Store worksheet](PLAY_STORE.md) covers listing copy, privacy, testing and submission. Android packaging is pending.
