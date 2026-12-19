@@ -8,7 +8,7 @@ const outdir=dev?'desktop/dev':'desktop/dist'
 const assets=[
   'style.css','effects.css','src/match3/match3.css','manifest.webmanifest','art/video/intro.mp4','art/video/intro transition.mp4',
   'art/poster.png','art/sky.png','art/scenery.png','art/burst-grid.png','art/burst-grid.webp',
-  'art/endless.png','art/levels.png','art/map.png','art/results.png','art/tiles.png',
+  'art/endless.png','art/levels.png','art/map.png','art/results.png','art/tiles.png','art/match3-discs.png',
   'art/icons/logo.png','art/icons/icon-192.png','art/icons/apple-touch-icon.png'
 ]
 // Use copy entries so changes to CSS, videos and artwork trigger the same reload as JS.

@@ -1,30 +1,16 @@
 import {fresh,shift,findGroups,release} from './engine.js'
 const fmt=n=>n.toLocaleString('en-US')
-const COLORS=[
-  {light:'#f3c4ff',mid:'#b24dff',dark:'#5a1a9e',ink:'#f6d8ff'}, // 0 violet flame
-  {light:'#ffd6a8',mid:'#ff7a1a',dark:'#a33a00',ink:'#ffe2c2'}, // 1 orange moon
-  {light:'#e8ffb4',mid:'#79d41e',dark:'#2e7800',ink:'#e4ffc0'}, // 2 lime star
-  {light:'#cdf8ff',mid:'#1ec3f0',dark:'#006c9e',ink:'#d6f7ff'}, // 3 cyan note
-  {light:'#fff6b8',mid:'#ffc61a',dark:'#a86a00',ink:'#fff4cc'}  // 4 gold logo
-]
+// Sampled face colors for the flying SVG emblems. Board art is in match3-discs.png.
+const FLIGHT_COLORS=['#a52ffc','#fc8600','#8dea01','#01daf9','#ffc200']
 const PATHS=[
   'M12 2c1 3.5 5 6 5 11a5 5 0 0 1-10 0c0-2.5 1.3-4 2.5-5.3.2 1.7 1 2.8 2.2 3.3C11 8.7 11.2 5 12 2z',
   'M15.5 3.2A9 9 0 1 0 20.8 15 7.2 7.2 0 0 1 15.5 3.2z',
   'M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z',
   'M9 5l11-2.5v11.6a3 3 0 1 1-2-2.8V6.9L11 8.5v8.6a3 3 0 1 1-2-2.8z'
 ]
-function glyph(family,tier){
+function flightGlyph(family){
   if(family===4) return '<svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17.5" text-anchor="middle" font-size="16" font-weight="900" font-style="italic" font-family="system-ui,sans-serif">B</text></svg>'
-  const d=PATHS[family]
-  const use=(x,y,k,r=0)=>`<path transform="translate(${x} ${y}) rotate(${r} 12 12) scale(${k})" d="${d}"/>`
-  if(tier===1) return `<svg viewBox="0 0 24 24" aria-hidden="true">${use(0,0,1)}</svg>`
-  const clusters=[
-    use(3,2,.75,-25)+use(0,0,.28)+use(16,15,.28),   // flame: diagonal main, wisp high left, wisp low right
-    use(0,7,.62)+use(12,1,.34)+use(15,9,.3),        // moon: large low left, two smaller above and right
-    use(0,6,.7)+use(15,7,.3)+use(17,0,.26),         // star: broad star, two small stars up the right edge
-    use(3,3,.7)+use(0,0,.3)+use(16,16,.3)           // note: beamed pair, small note above left and below right
-  ]
-  return `<svg viewBox="0 0 24 24" aria-hidden="true">${clusters[family]}</svg>`
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[family]}"/></svg>`
 }
 
 export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedMotion=false,state:initial}={}){
@@ -34,7 +20,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     <div class="m3-track"><div class="m3-fill"></div><span class="m3-score"></span><i class="m3-check" hidden>✓</i></div>
     <div class="m3-moves" data-left=""><span class="m3-moves-label">Moves</span> <b></b></div>
   </div>
-  <div class="m3-frame"><div class="m3-board" aria-label="Match-3 board" tabindex="0" role="application">
+  <div class="m3-frame well"><div class="m3-board" aria-label="Match-3 board" tabindex="0" role="application">
     <div class="m3-lane m3-row" hidden></div><div class="m3-lane m3-col" hidden></div>
   </div></div>
   <div class="m3-note" aria-live="polite"></div>`
@@ -112,22 +98,19 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
 
   function place(el,cell){
     el.dataset.cell=cell
+    el.style.setProperty('--m3-phase',(-5.6+(cell%8)*.12).toFixed(2)+'s')
     el.style.left=((cell%8)+.5)*12.5+'%'
     el.style.top=(Math.floor(cell/8)+.5)*100/7+'%'
   }
   function paint(el,disc){
     el.dataset.family=disc.family
     el.dataset.tier=disc.tier
-    const c=COLORS[disc.family]
-    el.style.setProperty('--light',c.light)
-    el.style.setProperty('--mid',c.mid)
-    el.style.setProperty('--dark',c.dark)
-    el.style.color=c.ink
-    el.innerHTML=glyph(disc.family,disc.tier)
+    el.style.backgroundPosition=`${disc.family*25}% ${disc.tier===2?100:0}%`
   }
   function token(disc,cell){
     const el=document.createElement('div')
     el.className='m3-token'
+    el.innerHTML='<span class="m3-gloss" aria-hidden="true"></span>'
     paint(el,disc)
     place(el,cell)
     board.append(el)
@@ -401,8 +384,8 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     }
     const f=document.createElement('div')
     f.className='m3-fly'
-    f.innerHTML=glyph(group.family,1)
-    f.style.color=COLORS[group.family].mid
+    f.innerHTML=flightGlyph(group.family)
+    f.style.color=FLIGHT_COLORS[group.family]
     f.style.left=x+'px'
     f.style.top=y+'px'
     play.append(f)

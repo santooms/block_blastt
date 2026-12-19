@@ -1,4 +1,4 @@
-/* Match-3 mode. Shares the sky, round buttons and fonts with Burst Grid; everything else lives here. */
+/* Match-3 shares the sky, controls, title, result dialogs and board lighting. */
 .m3{width:min(100cqw,79cqh,740px);container-type:inline-size;font-family:system-ui,sans-serif;text-align:center;position:relative}
 .m3-play{position:relative}
 #app.match3 .m3{display:grid;gap:2cqw}
@@ -7,8 +7,8 @@
 .m3-top .m3-tools{display:flex;gap:2cqw}
 .m3-top .level-title{top:auto;font-size:8cqw}
 .m3-top .round{width:clamp(32px,9cqw,54px);font-size:clamp(16px,4.2cqw,25px)}
-.m3-hud,.m3-frame{background:#051643;border:1px solid #45c8ff;box-shadow:inset 0 0 1.5cqw #0b59c7,0 .6cqw 1.5cqw #00166499;border-radius:3cqw}
-.m3-hud{padding:1.7cqw 2cqw;margin-bottom:2cqw;font-size:4cqw;font-style:italic;line-height:6cqw;text-shadow:0 .25cqw .3cqw #001546,0 0 .6cqw #01083b}
+.m3-hud{background:#051643;border:1px solid #45c8ff;box-shadow:inset 0 0 1.5cqw #0b59c7,0 .6cqw 1.5cqw #00166499;border-radius:3cqw}
+.m3-hud{padding:1.7cqw 2cqw;margin-bottom:calc(2cqw + 10px);font-size:4cqw;font-style:italic;line-height:6cqw;text-shadow:0 .25cqw .3cqw #001546,0 0 .6cqw #01083b}
 .m3-track{width:68%;height:6.4cqw;display:grid;place-items:center;position:relative;overflow:hidden;background:#020d32;border-radius:4cqw;box-shadow:inset 0 0 1cqw #1e6ed2}
 .m3-fill{position:absolute;inset:0;clip-path:inset(0 var(--gap,100%) 0 0 round 4cqw);transition:clip-path 240ms;background:linear-gradient(#fff5,transparent 45%,#07105933),linear-gradient(90deg,#ad50ff,#22e3ff,#8dea22,#ffcf21,#ff8823,#ad50ff);background-size:100%,200%;animation:m3-flow 6s linear infinite}
 @keyframes m3-flow{to{background-position:0,200%}}
@@ -25,14 +25,22 @@
 .m3-moves.safe{outline:none!important;animation:none!important;font-size:inherit!important}
 @keyframes m3-pulse{50%{box-shadow:0 0 2cqw #ff7431;scale:1.05}}
 @keyframes m3-grow{50%{scale:1.12}}
-.m3-frame{padding:1.2cqw}
+.m3-frame.well{width:auto;aspect-ratio:auto;padding:1.2cqw}
+@media(prefers-reduced-motion:no-preference){
+  .m3-gloss{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
+  .m3-gloss:before{
+    content:'';position:absolute;inset:0;
+    background:linear-gradient(115deg,transparent 23%,#fff4 39%,#fffd 48%,#fff6 54%,transparent 70%);
+    animation:polish 8s ease-in-out var(--m3-phase) infinite
+  }
+}
 .m3-board{position:relative;aspect-ratio:8/7;border-radius:2cqw;overflow:hidden;cursor:grab;touch-action:none;background:conic-gradient(#102d62 25%,#0b2151 0 50%,#102d62 0 75%,#0b2151 0) 0 0/25% 28.57143%}
 .m3-board:focus-visible{outline:2px solid #afeaff}
 .m3-lane{position:absolute;background:#e5f5ff24;box-shadow:inset 0 0 0 1px #e4f4ff40;pointer-events:none}
 .m3-row{width:100%;height:calc(100% / 7)}.m3-col{width:12.5%;height:100%}
 .m3-token{position:absolute;pointer-events:none;translate:-50% -50%;width:11%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
-  background:radial-gradient(ellipse 12% 5% at 28% 17%,#fffd,transparent),radial-gradient(circle at 50% 43%,transparent 55%,#fff5 64%,transparent 71%),radial-gradient(circle at 44% 20%,var(--light),var(--mid) 55%,var(--dark) 80%);
-  box-shadow:inset 0 .35cqw .45cqw #fffa,inset 0 -.55cqw .9cqw #0e00534d,0 .55cqw .7cqw #01082999;
+  background:transparent url('../../art/match3-discs.png') no-repeat 0 0 / 500% 200%;
+  box-shadow:0 .38cqw .48cqw #00031e99;
   transition:left 85ms cubic-bezier(.2,.9,.3,1),top 85ms cubic-bezier(.2,.9,.3,1),scale 90ms}
 .m3-token:after{content:"";position:absolute;inset:0;border-radius:inherit;opacity:0;transition:opacity 100ms;box-shadow:inset 0 0 0 1px #fff, inset .42cqw .42cqw .6cqw #fff9,0 0 .55cqw #d8f7ff}
 .m3-token.lit:after{opacity:1;transition-duration:90ms}
@@ -42,7 +50,7 @@
 .m3-token.pop{animation:m3-pop 180ms ease-out forwards}
 @keyframes m3-pop{0%{scale:1;filter:brightness(1.45)}25%{scale:.9}50%{scale:1.12}100%{scale:.2;opacity:0}}
 .m3-board.returning .m3-token{transition-duration:140ms}
-.m3-token svg,.m3-fly svg{width:76%;height:76%;fill:currentColor;stroke:none;filter:drop-shadow(0 .3cqw .2cqw #1b0e4755)}
+.m3-fly svg{width:76%;height:76%;fill:currentColor;stroke:none;filter:drop-shadow(0 .3cqw .2cqw #1b0e4755)}
 .m3-fly,.m3-award{position:absolute;pointer-events:none;z-index:4;translate:-50% -50%;width:4.7cqw;filter:drop-shadow(0 0 .65cqw currentColor)}
 .m3-award{font-size:3.6cqw;text-shadow:0 2px 4px #000;filter:none;width:auto;color:#fff}
 .m3-note{font-size:3.4cqw;line-height:6cqw;height:6cqw;margin-top:2cqw;text-shadow:0 2px 2px #092477;color:#e0f7ff}

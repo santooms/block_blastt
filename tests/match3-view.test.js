@@ -126,6 +126,38 @@ test('Fresh deals rise bottom up, pause and replay without delaying input',async
   await page.mouse.up()
 })
 
+test('M3-14 uses the painted sheet, staggered gloss and shared edge lights',async t=>{
+  const page=await open(t)
+  await mount(page,{rows:['FMSNfmsn',...A.slice(1)]})
+  const lighting=()=>page.evaluate(()=>{
+    const css=(selector,pseudo)=>getComputedStyle(document.querySelector(selector),pseudo)
+    const gloss=i=>css(`[data-cell="${i}"] .m3-gloss`,'::before')
+    return [css('.m3-frame.well','::before').animationName,gloss(0).animationName,
+      gloss(0).animationDelay,gloss(1).animationDelay,gloss(8).animationDelay]
+  })
+  const sheet=await page.evaluate(async()=>{
+    const positions=Array.from({length:9},(_,i)=>{
+      const cell=i===8?27:i
+      const style=getComputedStyle(document.querySelector(`.m3-token[data-cell="${cell}"]`))
+      return [style.backgroundPositionX,style.backgroundPositionY,style.backgroundSize,style.backgroundImage]
+    })
+    const img=new Image()
+    img.src=new URL('./art/match3-discs.png',location.href).href
+    await img.decode()
+    return {width:img.naturalWidth,height:img.naturalHeight,positions,url:img.src}
+  })
+  assert.deepEqual([sheet.width,sheet.height],[640,256])
+  const expected=[['0%','100%'],['25%','100%'],['50%','100%'],['75%','100%'],
+    ['0%','0%'],['25%','0%'],['50%','0%'],['75%','0%'],['100%','0%']]
+  assert.deepEqual(sheet.positions,expected.map(pos=>[...pos,'500% 200%',`url("${sheet.url}")`]))
+  assert.deepEqual(await lighting(),['edge-run','polish','-5.6s','-5.48s','-5.6s'])
+  await page.mouse.move(...await centre(page,0))
+  assert.equal(await page.locator('.m3-token.lit .m3-gloss').count(),1)
+  assert.equal(await page.locator('.m3-col').isVisible(),true)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  assert.deepEqual((await lighting()).slice(0,2),['none','none'])
+})
+
 test('M3-03 M3-04 a valid drag spends one move and scores',async t=>{
   const page=await open(t)
   await mount(page,{rows:A,extra:{},values:[0.95,0.3,0.7],seed:11})
