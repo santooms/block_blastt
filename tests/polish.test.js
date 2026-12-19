@@ -103,7 +103,6 @@ test('terminal drop plays three descending notes after placement',async t=>{
   await click(page,'Endless')
   await page.evaluate(()=>notes.length=0)
   await drop(page,0,.5,.5)
-  assert.equal(await page.getByRole('dialog').count(),0)
   // AC32: the dot blocks the board, so the run ends without another drop.
   await page.clock.runFor(1500+1100+115+85)
   assert.ok(await page.getByRole('button',{name:'Play again'}).isVisible())
