@@ -72,6 +72,8 @@ test('only the right T fits and its clear reopens the blocked tray',async t=>{
   assert.equal(await page.locator('.ghost').count(),0)
   assert.equal(await save(),before)
   assert.equal(await page.locator('[data-slot="1"] .gem').count(),4)
+  const scoreSize=()=>page.locator('#score').evaluate(el=>getComputedStyle(el).fontSize)
+  const size=await scoreSize()
   const strip=await page.locator('#score i').evaluateHandle(el=>
     el.getAnimations({subtree:true}).find(a=>a.animationName==='score-slide'))
   await drop(page,2,3.5,5)
@@ -93,6 +95,7 @@ test('only the right T fits and its clear reopens the blocked tray',async t=>{
     return slides.length===1 && slides[0]!==strip && slides[0].effect.getTiming().iterations===1 &&
       getComputedStyle(ink).visibility==='visible'
   },strip))
+  assert.equal(await scoreSize(),size,'scoring must not shrink the Endless score')
 })
 
 test('terminal drop plays three descending notes after placement',async t=>{

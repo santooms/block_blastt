@@ -149,7 +149,7 @@ strong{display:block;position:absolute;left:50%;transform:translateX(-50%) skew(
 #score{background:linear-gradient(90deg,#ffab91,#fff596,#92ffcc,#9eedff,#c6bcff,#ff94c3,#ffab91,#fff596,#92ffcc,#9eedff,#c6bcff,#ff94c3,#ffab91);background-size:200% 100%;background-clip:text;color:transparent;-webkit-text-stroke:.06em #010735;paint-order:stroke fill}
 @media (prefers-reduced-motion:no-preference){
   #score.masked:not(.rolling){background:none;animation:none}
-  #score.masked i{position:absolute;inset:0;mask:var(--digits) center/100% 100%}
+  #score.masked i{position:absolute;inset:0;overflow:hidden;mask:var(--digits) center/100% 100%}
   #score.masked.rolling i{visibility:hidden}
   #score.masked i::before{
     content:"";position:absolute;inset:0;width:400%;
