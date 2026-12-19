@@ -172,15 +172,15 @@ test('M3-03 M3-04 a valid drag spends one move and scores',async t=>{
   assert.ok(!played.includes('m3Pop'))
 })
 
-test('M3-03 a nonmatching drop snaps back with a thud and costs nothing',async t=>{
+test('M3-03 a nonmatching drop snaps back with the Burst Grid return sound and costs nothing',async t=>{
   const page=await open(t)
   await mount(page,{rows:A})
   await drag(page,29,28)
   assert.equal(await left(page),'20')
   assert.equal(await score(page),'0 / 600')
   await expectFamilies(page,A)
-  assert.ok((await cues(page)).includes('m3Thud'))
-  assert.ok(!(await cues(page)).includes('returnPiece'))
+  assert.ok((await cues(page)).includes('returnPiece'))
+  assert.ok(!(await cues(page)).includes('m3Thud'))
 })
 
 test('M3-02 a tap is free and silent',async t=>{

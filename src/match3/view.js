@@ -231,7 +231,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     }
     const result=release(state,hold.origin,dest,rng)
     if(!result.valid){
-      cue('m3Thud')
+      cue('returnPiece')
       board.classList.add('returning')
       cancelDrag()
       after(140,()=>board.classList.remove('returning'))
