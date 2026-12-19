@@ -389,7 +389,7 @@ export function mount(root,platform){
     if(!total) return
     const finish=find('.finish')
     finish.classList.add('settled')
-    for(const effect of finish.getAnimations({subtree:true})) effect.cancel()
+    for(const effect of total.getAnimations()) effect.cancel()
     for(const coin of finish.querySelectorAll('.coin')) coin.remove()
     total.textContent=fmt(endless.score)
     if(endless.newRecord===true && endless.score===endless.best) crown(total.parentElement)
