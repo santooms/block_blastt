@@ -154,6 +154,7 @@ function restoreCampaign(data){
   // Unmarked runs keep the data they were played on (AC36).
   const layout=active.layout??(active.id<=5?1:active.id<=15?3:4)
   let run=startLevel(active.id,layout===1,layout)
+  if(!run) return null
   for(const move of active.moves){
     run=playLevel(run,...move)?.run
     if(!run) return null

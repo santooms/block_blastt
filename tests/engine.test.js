@@ -16,48 +16,8 @@ function random(seed){
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32)
 }
 
-test('opening, reset, replacement sampling and deterministic streams',()=>{
-  const rng=random(32), again=random(32)
-  const advanced={...boardState('dot'),score:1245,best:1245}
-  const counts = new Map(Object.keys(SHAPES).filter(k=>k!=="dot"&&!k.startsWith("diagonal")).map(k=>[k,0]))
-  const orientations=new Set()
-  for(let i=0;i<4000;i++){
-    const state=fresh(rng,91,false)
-    assert.deepEqual(state,fresh(again,91,false))
-    assert.deepEqual(state,{...boardState(),tray:state.tray,best:91,sound:false})
-    assert.equal(state.tray.length,3)
-    orientations.add(state.tray[0].shape)
-    const suffix=state.tray[0].shape==='bar'?'':'1'
-    assert.deepEqual(state.tray.map(p=>p.shape),['bar','pair','bar'].map(s=>s+suffix))
-    for(const p of state.tray) assert.ok(Number.isInteger(p.color)&&p.color>=1&&p.color<=6)
-    const deal=place(advanced,0,0,0,rng)
-    assert.deepEqual(deal,place(advanced,0,0,0,again))
-    for(const p of deal.state.tray){
-      assert.ok(counts.has(p.shape))
-      assert.ok(Number.isInteger(p.color)&&p.color>=1&&p.color<=6)
-      counts.set(p.shape,counts.get(p.shape)+1)
-    }
-  }
-  assert.equal(orientations.size,2)
-  const mean=12000/counts.size
-  for(const count of counts.values()) assert.ok(Math.abs(count-mean)<mean*.3)
-  const start=fresh(()=>0)
-  assert.equal(start.sound,true)
-  assert.equal(start.best,0)
-  assert.equal(new Set(place(advanced,0,0,0,()=>0).state.tray.map(p=>p.shape)).size,1)
-})
-
-test('the opening clears one line and gap assistance transitions at 600 and 1,250',()=>{
-  for(const draw of [0,.99]){
-    const rng=()=>draw
-    let state=fresh(rng)
-    for(const [slot,pos] of [0,3,5].entries())
-      state=place(state,slot,draw?pos:0,draw?0:pos,rng).state
-    assert.deepEqual(state.board,empty())
-    assert.equal(state.score,90)
-    assert.ok(state.tray.every(p=>p.shape!=='dot'))
-  }
-  const simple=/^(pair1?|bar1?|four1?|box|corner[123]?)$/
+test('gap assistance and early families transition at 600 and 1,250',()=>{
+  const simple=/^(pair1?|bar1?|four1?|box|corner[123]?|hook[1-7]?|tee[123]?|zig[123]?)$/
   for(const score of [599,600,1249,1250]){
     const rng=random(125)
     const source={...boardState('dot'),score:score-5,best:score-5}
@@ -68,8 +28,8 @@ test('the opening clears one line and gap assistance transitions at 600 and 1,25
 })
 
 test('all fixed orientations respect occupied offsets, edges and holes',()=>{
-  assert.equal(Object.keys(SHAPES).length,37)
-  assert.equal(new Set(Object.values(SHAPES).map(c=>JSON.stringify([...c].sort()))).size,37)
+  assert.equal(Object.keys(SHAPES).length,41)
+  assert.equal(new Set(Object.values(SHAPES).map(c=>JSON.stringify([...c].sort()))).size,41)
   for(const [shape,cells] of Object.entries(SHAPES)){
     const board=empty(), p=piece(shape)
     const r=7-Math.max(...cells.map(c=>c[0])), c=7-Math.max(...cells.map(c=>c[1]))

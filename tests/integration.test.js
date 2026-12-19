@@ -119,7 +119,7 @@ test('AC13–15/19/20 map, replay validation, mode isolation, resume and unlock'
   await drag(page,1,6.5,2.5,false)
   await background(page)
   await page.mouse.up()
-  assert.deepEqual((await saved(page,levels)).active,{id:1,layout:3,moves:[[0,6,0]]})
+  assert.deepEqual((await saved(page,levels)).active,{id:1,layout:4,moves:[[0,6,0]]})
   await click(page,'Sound on')
   await click(page,'Home')
   await click(page,'Endless')
@@ -255,8 +255,9 @@ for(const id of [15,50])test('AC14/15 resume and finish campaign stage '+id,asyn
   assert.ok(last)
   const passed=Array.from({length:id},(_,i)=>i<id-1)
   const {page,url}=await browserTest(t,{serviceWorkers:'block',reducedMotion:'reduce'})
+  const active=id<=15?{id,moves:run.moves,layout:4}:{id,moves:run.moves}
   await page.addInitScript(data=>localStorage.setItem('burst-grid.levels.v1',JSON.stringify(data)),
-    {version:1,passed,active:{id,moves:run.moves}})
+    {version:1,passed,active})
   await page.goto(url)
   await skipIntro(page)
   await click(page,'Levels')
