@@ -231,10 +231,10 @@ The owner removed Overdrive and its three-second free play from this version. Re
   - Hover tick: quiet, played instantly when the pointer enters a new cell.
   - Deal: the shared Burst Grid `intro()`, cancelled with `cancelIntro()` when input skips the deal.
   - Invalid drop: a muted 180 to 70 Hz "bup" in 120 ms, synced to the snap-back. An outside drop is silent.
-  - Every wave: the shared Burst Grid blast (crack, debris and low thump), a placement thunk on the first wave, growing with group count, upgrades, refunds and cascade depth.
+  - Every wave: the shared Burst Grid blast (crack, debris and low thump), a placement thunk on the first wave, growing with group count, upgrades, refunds and cascade depth. Keep the wave centred in mono. Use the largest merged group, counting each cell once. Above three cells, add a sharper crack and a fifth and octave at four, a higher bell at five, a fuller chord at six and a top octave at seven or more. Size adds no bass.
   - On top, each distinct colour in the wave adds its own signature. None of them falls in pitch. Flame: a fast rising flare. Moon: a rounded upward knock with a long glass harmonic. Star: three high sparkles. Note: a separated plucked major third. Hourglass: a rising reward chime.
   - A refund adds a bright ping when the +1 reaches Moves.
-  - The fifth wave of one turn's chain also plays the ultimate sound once: a huge hit, a rising charge, a bright power-chord stab and a shimmering tail.
+  - On the fifth wave only, the same blast and colour signatures carry a short rising cadence that resolves into a major chord. It starts on the hit without a second blast, swell or pause.
   - Tier 2 adds a softer octave layer. Consecutive waves rise one semitone each, up to +3.
   - Each wave shows Burst Grid's praise label with the same classes and animation: "Good!" for a single group in the first wave, "Great!" for other waves up to the third, "Amazing!" from the fourth wave. Reduced motion shows no label.
   - A soft bubbling sweep follows each score flight for 850 ms. At most two sweeps play at once, and the gold chime has priority.
@@ -270,7 +270,7 @@ The owner removed Overdrive and its three-second free play from this version. Re
   - The view is disposed on Home, paused when hidden and resumed when visible. Sound changes are forwarded.
   - Menu music is off during play. Android Back reaches the `data-action="home"` buttons as it does today.
   - Leaving Match-3 discards the run. It never touches `burst-grid.v1` or `burst-grid.levels.v1`.
-- **Audio** `src/match3/audio.js` exports `match3Cues({tone,withAudio,blast,effect})`. `effect(pcm,at,level,rate)` plays a cached stereo buffer through the shared effects bus. Passed to `createAudio(match3Cues)`, it adds these methods: `m3Hover()`, `m3Pickup()`, `m3Thud()`, `m3Wave(wave,groups,families,special,tier2)`, `m3Bonus(wave)`, `m3Ultimate()`, `m3Sweep()`, `m3Arrive()`, `m3Chord()`, `m3Victory()` and `m3Fail()`. They obey `setSound(false)` and the existing mixer, with peaks below 1.
+- **Audio** `src/match3/audio.js` exports `match3Cues({tone,withAudio,blast,effect})`. `effect(pcm,at,level,rate)` plays a cached stereo buffer through the shared effects bus. Passed to `createAudio(match3Cues)`, it adds these methods: `m3Hover()`, `m3Pickup()`, `m3Thud()`, `m3Wave(wave,groups,families,special,tier2,largest=3)`, `m3Bonus(wave)`, `m3Sweep()`, `m3Arrive()`, `m3Chord()`, `m3Victory()` and `m3Fail()`. They obey `setSound(false)` and the existing mixer, with peaks below 1.
 - **Not in v1:** Overdrive and timed free play, move hints, Match-3 saves or records, more boards, sharing and campaign links.
 
 ### Verification before release

@@ -25,7 +25,7 @@ export function match3Cues({tone,withAudio,blast,effect}){
     m3Thud(){
       withAudio(now=>tone(180,now,.12,.22,70))
     },
-    m3Wave(wave=0,groups=1,families=[0],special=false,tier2=[]){
+    m3Wave(wave=0,groups=1,families=[0],special=false,tier2=[],largest=3){
       withAudio(now=>{
         const w=Math.max(wave,0)
         const k=rise(w)
@@ -46,24 +46,43 @@ export function match3Cues({tone,withAudio,blast,effect}){
             tone(2*hz*k,hit+dt,.16,.042*gain,2*hz*k,'sine')
           }
         }
-      })
-    },
-    // Fifth chain wave: the ultimate. A huge hit, a rising charge, a bright power-chord stab and a shimmering tail.
-    m3Ultimate(){
-      withAudio(now=>{
-        blast(now,6,8)
-        tone(55,now,.9,.3,30,'sine')
-        tone(110,now,.5,.16,55,'triangle')
-        tone(220,now+.05,.42,.05,1760,'sawtooth')
-        tone(330,now+.05,.42,.05,2640,'triangle')
-        const stab=now+.47
-        tone(65,stab,.7,.24,41,'sine')
-        ;[262,330,392,523].forEach(hz=>tone(hz,stab,.75,.09,hz*1.01,'triangle'))
-        ;[1047,1568,2093].forEach((hz,i)=>tone(hz,stab+i*.04,.95,.07))
-        for(let i=0;i<10;i++){
-          const at=stab+.1+i*.07
-          const hz=3000+1200*Math.abs(Math.sin(i*1.7))
-          tone(hz,at,.3,.035-i*.002)
+        // Keep the shared thump independent of size. Layer short tile cracks
+        // and an ascending C major voicing once per wave, even for mixed clears.
+        const size=Math.min(7,Math.max(3,largest))
+        // Balance the placement delay, the dry cascade and the final chord separately.
+        const levels=w===0?[1,1,.84,1.05,.93]
+          :w===1?[1,.94,1.14,.92,1]
+          :w===4?[1,2.02,1.43,1.22,1.4]
+          :w===2?[1,.96,.97,.80,.95]
+          :[1,1.15,.99,.82,.95]
+        let scale=levels[size-3]
+        const note=(hz,dt,length,level,type='triangle')=>tone(hz*k,hit+dt,length,level*scale,hz*k,type)
+        if(size>=4){
+          tone(2100,hit+.032,.063,.13+(size-4)*.03,670,'triangle')
+          const delay=w===2?.05:0
+          note(784,.052+delay,.32,.20)
+          note(1047,.071+delay,.32,.17,'sine')
+        }
+        if(size>=5){
+          note(1318,.129,.38,.24,'sine')
+          note(1568,.152,.36,.18)
+        }
+        if(size>=6){
+          tone(2900,hit+.086,.054,.18,900,'triangle')
+          note(1047,.187,.47,.29)
+          note(1568,.199,.44,.25,'sine')
+        }
+        if(size>=7){
+          note(2093,.245,.48,.31,'sine')
+          note(2637,.257,.41,.22)
+        }
+        // The fifth wave answers the colour with a dominant-to-tonic cadence.
+        if(w===4){
+          scale=1
+          note(784,.024,.31,.14)
+          note(1047,.113,.46,.15)
+          note(1318,.123,.4,.108,'sine')
+          note(1568,.137,.38,.10)
         }
       })
     },
