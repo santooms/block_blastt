@@ -33,10 +33,10 @@ test('M3-18 Match-3 cues are audible, below clipping and silent when muted',asyn
       return {peak,active,rms:Math.sqrt(total/data.length)}
     }
     const cues=[
-      ['m3Hover'],['m3Pickup'],
+      ['m3Hover'],['m3Pickup'],['m3Thud'],
       ['m3Wave',0,1,[0],false,[]],['m3Wave',0,1,[1],false,[]],['m3Wave',0,1,[2],false,[]],
       ['m3Wave',0,1,[3],false,[]],['m3Wave',0,1,[4],true,[]],['m3Wave',3,6,[0,1,2,3,4],true,[0,1,2,3]],
-      ['m3Bonus',0],['m3Bonus',3],
+      ['m3Bonus',0],['m3Bonus',3],['m3Ultimate'],
       ['m3Sweep'],['m3Arrive'],['m3Chord'],['m3Victory'],['m3Fail']
     ]
     const out={}

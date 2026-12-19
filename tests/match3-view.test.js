@@ -171,14 +171,15 @@ test('M3-03 M3-04 a valid drag spends one move and scores',async t=>{
   assert.ok(!played.includes('m3Pop'))
 })
 
-test('M3-03 a nonmatching drop snaps back with the Burst Grid return sound and costs nothing',async t=>{
+test('M3-03 a nonmatching drop snaps back with a thud and costs nothing',async t=>{
   const page=await open(t)
   await mount(page,{rows:A})
   await drag(page,29,28)
   assert.equal(await left(page),'20')
   assert.equal(await score(page),'0 / 600')
   await expectFamilies(page,A)
-  assert.ok((await cues(page)).includes('returnPiece'))
+  assert.ok((await cues(page)).includes('m3Thud'))
+  assert.ok(!(await cues(page)).includes('returnPiece'))
 })
 
 test('M3-02 a tap is free and silent',async t=>{
@@ -191,10 +192,10 @@ test('M3-02 a tap is free and silent',async t=>{
   await page.clock.runFor(3000)
   assert.equal(await left(page),'20')
   await expectFamilies(page,A)
-  assert.ok(!(await cues(page)).includes('returnPiece'))
+  assert.ok(!(await cues(page)).includes('m3Thud'))
 })
 
-test('M3-03 a drop outside the board is free and plays the return sound',async t=>{
+test('M3-03 a drop outside the board is free and silent',async t=>{
   const page=await open(t)
   await mount(page,{rows:A})
   const [x,y]=await centre(page,29)
@@ -206,11 +207,14 @@ test('M3-03 a drop outside the board is free and plays the return sound',async t
   await page.clock.runFor(3000)
   assert.equal(await left(page),'20')
   await expectFamilies(page,A)
-  assert.equal((await cues(page)).filter(name=>name==='returnPiece').length,1)
+  assert.ok(!(await cues(page)).includes('m3Thud'))
+  assert.ok(!(await cues(page)).includes('returnPiece'))
 })
 
 test('M3-01 the live deal plays the shared intro and a press cancels it',async t=>{
   const page=await open(t)
+  // Hold the clock so the 1,100 ms deal is still running when the press lands.
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
   await mount(page,{rows:null,values:[],seed:5})
   assert.deepEqual(await cues(page),['intro'])
   const [x,y]=await centre(page,29)

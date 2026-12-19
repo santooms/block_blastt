@@ -195,7 +195,7 @@ Match-3 is a separate mode that lives beside Burst Grid and reuses its shared as
 
 - M3-01. **Deal.** 8 columns × 7 rows (56 cells). Start at 0 / 600 with 20 moves. Families and weights: violet flame 22, orange moon 22, lime star 22, cyan note 22, pink hourglass (gold) 12. All tiles spawn at tier 1. Use injected randomness. Reject boards with a starting match and require at least one legal drag. On first open, Replay, Retry and confirmed Restart, the actual deal rises bottom-up with slight overshoot, holds briefly and settles top-down within 1,100 ms. The deal plays the shared Burst Grid `intro()` sound. Input can reveal it immediately and then calls `cancelIntro()`. Reduced motion skips the wave and its sound. An injected existing state renders directly.
 - M3-02. **Drag.** Pick up anywhere in a cell's square, including its corners. A press lifts the disc 5%. A tap without travel is free. The held disc follows the pointer freely. While the pointer is in the origin's row or column, preview the insertion there. The destination snaps at cell midpoints and each preview is rebuilt from the saved board. Outside both lanes, keep the origin gap and restore the neighbors. The player may enter the other lane directly. Returning to the origin clears the preview. Displaced neighbors ease into their slots in 85 ms with a fast start and gentle finish, and retarget from their current position when the direction changes.
-- M3-03. **Insert and validate.** Inserting moves the held disc to the destination and shifts each crossed disc one cell toward the origin. Highlight every qualifying line in the preview. A nonmatching drop restores the saved board in 140 ms with the shared Burst Grid `returnPiece()` sound. A release outside the grid restores the board with the same sound. A tap, an off-lane release, cancellation or losing focus restores the board silently. None of these cost a move, score or refill.
+- M3-03. **Insert and validate.** Inserting moves the held disc to the destination and shifts each crossed disc one cell toward the origin. Highlight every qualifying line in the preview. A nonmatching drop restores the saved board in 140 ms with a soft low thud. A release outside the grid, a tap, an off-lane release, cancellation or losing focus restores the board silently. None of these cost a move, score or refill.
 - M3-04. **Commit.** A valid release locks input and, in regular play, spends one move. Lines are horizontal or vertical runs of three or more of one family, regardless of tier, including runs formed by displaced discs. Diagonals and separated groups do not qualify. Same-family runs that share a cell merge into one group and the shared cell counts once. Parallel runs without a shared cell are separate groups. All groups in a wave resolve together.
 - M3-05. **Score.** Flat scoring with no wave multiplier: tier 1 pays 10 and tier 2 pays 20 per cell. Gold pays no points. Each distinct gold group adds one move instead, including in cascades. A gold-only turn spends one move and returns it, and both changes are shown separately. Score the original discs before creating upgrades.
 - M3-06. **Upgrade.** A non-gold group of four or more cells pays every cell and leaves one tier 2 disc of its family. In wave 1, place it on the drop cell if it is in the group, otherwise on an intersection cell, otherwise on the lowest then leftmost cell of the group. In later waves, use an intersection, otherwise the lowest then leftmost cell. Tier 2 is the cap. Gold is always tier 1 and never upgrades.
@@ -207,7 +207,7 @@ Match-3 is a separate mode that lives beside Burst Grid and reuses its shared as
 
 The owner removed Overdrive and its three-second free play from this version. Reaching the target ends the level.
 
-- M3-10. **Clear cue.** When the win latches, play a rising chord with a bright bell finish. Sweep a gold highlight across the full bar, reveal a checkmark and clear any low-move warning. The board stays visible while the winning turn's cascades finish. Input stays locked.
+- M3-10. **Clear cue.** When the win latches, play a jackpot: a fast rising bell run, a bright "ting ting! ting ting!" and a shower of coin pings. Sweep a gold highlight across the full bar, reveal a checkmark and clear any low-move warning. The board stays visible while the winning turn's cascades finish. Input stays locked.
 - M3-11. **LEVEL PASSED!** After the winning turn settles, play the victory flourish. Use Burst Grid’s won dialog, gold title, glow, rays and stacked buttons. Show only the heading "LEVEL PASSED!", Replay, disabled Next and Home. No numbers or statistics appear in the dialog. The HUD retains the final total and goal.
 
 ### Interface and motion
@@ -228,12 +228,13 @@ The owner removed Overdrive and its three-second free play from this version. Re
 
 - M3-18. Use one explosive sound per wave, all synthesized and subject to the shared mute and mixer:
   - Pickup: a soft sine plip rising from 420 to 760 Hz in 65 ms, without duplicates.
-  - Hover: Burst Grid's hover chirp, shorter and about half as loud, played instantly when the pointer enters a new cell.
+  - Hover tick: quiet, played instantly when the pointer enters a new cell.
   - Deal: the shared Burst Grid `intro()`, cancelled with `cancelIntro()` when input skips the deal.
-  - Invalid or outside drop: the shared Burst Grid `returnPiece()`, synced to the snap-back.
+  - Invalid drop: a muted 180 to 70 Hz "bup" in 120 ms, synced to the snap-back. An outside drop is silent.
   - Every wave: the shared Burst Grid blast (crack, debris and low thump), a placement thunk on the first wave, growing with group count, upgrades, refunds and cascade depth.
   - On top, each distinct colour in the wave adds its own signature. None of them falls in pitch. Flame: a fast rising flare. Moon: a rounded upward knock with a long glass harmonic. Star: three high sparkles. Note: a separated plucked major third. Hourglass: a rising reward chime.
   - A refund adds a bright ping when the +1 reaches Moves.
+  - The fifth wave of one turn's chain also plays the ultimate sound once: a huge hit, a rising charge, a bright power-chord stab and a shimmering tail.
   - Tier 2 adds a softer octave layer. Consecutive waves rise one semitone each, up to +3.
   - Each wave shows Burst Grid's praise label with the same classes and animation: "Good!" for a single group in the first wave, "Great!" for other waves up to the third, "Amazing!" from the fourth wave. Reduced motion shows no label.
   - A soft bubbling sweep follows each score flight for 850 ms. At most two sweeps play at once, and the gold chime has priority.
@@ -269,7 +270,7 @@ The owner removed Overdrive and its three-second free play from this version. Re
   - The view is disposed on Home, paused when hidden and resumed when visible. Sound changes are forwarded.
   - Menu music is off during play. Android Back reaches the `data-action="home"` buttons as it does today.
   - Leaving Match-3 discards the run. It never touches `burst-grid.v1` or `burst-grid.levels.v1`.
-- **Audio** `src/match3/audio.js` exports `match3Cues({tone,withAudio,blast})`. Passed to `createAudio(match3Cues)`, it adds these methods: `m3Hover()`, `m3Pickup()`, `m3Wave(wave,groups,families,special,tier2)`, `m3Bonus(wave)`, `m3Sweep()`, `m3Arrive()`, `m3Chord()`, `m3Victory()` and `m3Fail()`. They obey `setSound(false)` and the existing mixer, with peaks below 1.
+- **Audio** `src/match3/audio.js` exports `match3Cues({tone,withAudio,blast})`. Passed to `createAudio(match3Cues)`, it adds these methods: `m3Hover()`, `m3Pickup()`, `m3Thud()`, `m3Wave(wave,groups,families,special,tier2)`, `m3Bonus(wave)`, `m3Ultimate()`, `m3Sweep()`, `m3Arrive()`, `m3Chord()`, `m3Victory()` and `m3Fail()`. They obey `setSound(false)` and the existing mixer, with peaks below 1.
 - **Not in v1:** Overdrive and timed free play, move hints, Match-3 saves or records, more boards, sharing and campaign links.
 
 ### Verification before release

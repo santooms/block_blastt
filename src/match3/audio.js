@@ -11,18 +11,17 @@ export function match3Cues({tone,withAudio,blast}){
   let sweeps=[]
   const rise=wave=>2**(Math.min(Math.max(wave,0),3)/12)
   return {
-    // Burst Grid's hover chirp, shorter and about half as loud, played the moment a new cell is entered.
     m3Hover(){
-      withAudio(now=>{
-        tone(1120,now,.06,.042,2280)
-        tone(3240,now,.04,.012,1880,'triangle')
-      })
+      withAudio(now=>tone(2400,now,.035,.06,2150,'triangle'))
     },
     m3Pickup(){
       withAudio(now=>{
         tone(420,now,.065,.17,760)
         tone(1520,now+.012,.045,.035,1820)
       })
+    },
+    m3Thud(){
+      withAudio(now=>tone(180,now,.12,.22,70))
     },
     m3Wave(wave=0,groups=1,families=[0],special=false,tier2=[]){
       withAudio(now=>{
@@ -47,6 +46,25 @@ export function match3Cues({tone,withAudio,blast}){
         }
       })
     },
+    // Fifth chain wave: the ultimate. A huge hit, a rising charge, a bright power-chord stab and a shimmering tail.
+    m3Ultimate(){
+      withAudio(now=>{
+        blast(now,6,8)
+        tone(55,now,.9,.3,30,'sine')
+        tone(110,now,.5,.16,55,'triangle')
+        tone(220,now+.05,.42,.05,1760,'sawtooth')
+        tone(330,now+.05,.42,.05,2640,'triangle')
+        const stab=now+.47
+        tone(65,stab,.7,.24,41,'sine')
+        ;[262,330,392,523].forEach(hz=>tone(hz,stab,.75,.09,hz*1.01,'triangle'))
+        ;[1047,1568,2093].forEach((hz,i)=>tone(hz,stab+i*.04,.95,.07))
+        for(let i=0;i<10;i++){
+          const at=stab+.1+i*.07
+          const hz=3000+1200*Math.abs(Math.sin(i*1.7))
+          tone(hz,at,.3,.035-i*.002)
+        }
+      })
+    },
     m3Bonus(wave=0){
       withAudio(now=>{
         const k=rise(wave)
@@ -67,10 +85,24 @@ export function match3Cues({tone,withAudio,blast}){
         tone(1568,now+.03,.1,.05)
       })
     },
+    // Goal reached: a jackpot. A fast bell run up, a bright "ting ting! ting ting!" and a shower of coins.
     m3Chord(){
       withAudio(now=>{
-        [523,659,784,1047].forEach((hz,i)=>tone(hz,now+i*.06,.6,.12,hz*1.02))
-        tone(2093,now+.3,.5,.08)
+        tone(131,now,.32,.16,196,'triangle')
+        ;[1047,1319,1568,2093].forEach((hz,i)=>{
+          tone(hz,now+i*.05,.2,.1)
+          tone(hz*2.76,now+i*.05,.06,.025)
+        })
+        ;[[.24,2093],[.34,2637],[.52,2093],[.62,2637]].forEach(([at,hz])=>{
+          tone(hz,now+at,.34,.12)
+          tone(hz*2.76,now+at,.08,.03)
+        })
+        for(let i=0;i<14;i++){
+          const at=now+.3+i*.05+.012*Math.sin(i*5.3)
+          const hz=2300+650*Math.sin(i*2.41)
+          tone(hz,at,.26,.045)
+          tone(hz*2.38,at,.09,.018)
+        }
       })
     },
     m3Victory(){

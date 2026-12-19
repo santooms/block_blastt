@@ -226,13 +226,12 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   function finish(dest,outside){
     if(!hold)return
     if(dest===null||outside){
-      if(outside) cue('returnPiece')
       cancelDrag()
       return
     }
     const result=release(state,hold.origin,dest,rng)
     if(!result.valid){
-      cue('returnPiece')
+      cue('m3Thud')
       board.classList.add('returning')
       cancelDrag()
       after(140,()=>board.classList.remove('returning'))
@@ -533,6 +532,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     const special=wave.refunds>0||tier2.length>0||wave.groups.some(group=>group.created!==null)
     cue('m3Wave',index,wave.groups.length,families,special,tier2)
     praise(index,wave.groups.length)
+    if(index===4) cue('m3Ultimate')
     wave.groups.forEach((group,g)=>{
       group.cells.forEach((cell,k)=>{
         if(cell!==group.created) elements[cell].classList.add('pop')
