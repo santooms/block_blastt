@@ -13,3 +13,4 @@ __pycache__/
 /src-tauri/gen/
 /desktop/dist/
 /desktop/dev/
+/.work/
