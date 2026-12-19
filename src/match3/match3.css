@@ -50,6 +50,12 @@
 .m3-token.pop{animation:m3-pop 180ms ease-out forwards}
 @keyframes m3-pop{0%{scale:1;filter:brightness(1.45)}25%{scale:.9}50%{scale:1.12}100%{scale:.2;opacity:0}}
 .m3-board.returning .m3-token{transition-duration:140ms}
+/* The extra-move hourglass is not a disc: follow its silhouette instead of a round rim. */
+.m3-token[data-family="4"]{border-radius:0;box-shadow:none;filter:drop-shadow(0 .38cqw .48cqw #00031e99)}
+.m3-token[data-family="4"] .m3-gloss,.m3-token[data-family="4"]:after{display:none}
+.m3-token[data-family="4"].lit{filter:drop-shadow(0 .38cqw .48cqw #00031e99) drop-shadow(0 0 .55cqw #d8f7ff) brightness(1.12)}
+.m3-token[data-family="4"].held{filter:drop-shadow(0 .6cqw .65cqw #030730aa)}
+.m3-token[data-family="4"].valid{outline:none;filter:drop-shadow(0 0 .3cqw #fff) drop-shadow(0 0 .3cqw #fff) brightness(1.2)}
 .m3-fly svg{width:76%;height:76%;fill:currentColor;stroke:none;filter:drop-shadow(0 .3cqw .2cqw #1b0e4755)}
 .m3-fly,.m3-award{position:absolute;pointer-events:none;z-index:4;translate:-50% -50%;width:4.7cqw;filter:drop-shadow(0 0 .65cqw currentColor)}
 .m3-fly.m3-score-flight{width:8cqw;opacity:0;will-change:transform,opacity}

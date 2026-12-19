@@ -167,20 +167,21 @@ test('M3-03 M3-04 a valid drag spends one move and scores',async t=>{
   assert.equal(await page.locator('.m3-token[data-cell="18"]').getAttribute('data-family'),'4')
   const played=await cues(page)
   assert.ok(played.includes('m3Pickup'))
-  assert.ok(played.includes('m3Pop'))
+  assert.ok(played.includes('m3Wave'))
+  assert.ok(!played.includes('m3Pop'))
 })
 
-test('M3-03 a nonmatching drop snaps back with a thud and costs nothing',async t=>{
+test('M3-03 a nonmatching drop snaps back with the Burst Grid return sound and costs nothing',async t=>{
   const page=await open(t)
   await mount(page,{rows:A})
   await drag(page,29,28)
   assert.equal(await left(page),'20')
   assert.equal(await score(page),'0 / 600')
   await expectFamilies(page,A)
-  assert.ok((await cues(page)).includes('m3Thud'))
+  assert.ok((await cues(page)).includes('returnPiece'))
 })
 
-test('M3-02 M3-03 a tap and a drop outside the board are free and silent',async t=>{
+test('M3-02 a tap is free and silent',async t=>{
   const page=await open(t)
   await mount(page,{rows:A})
   const [x,y]=await centre(page,29)
@@ -188,6 +189,15 @@ test('M3-02 M3-03 a tap and a drop outside the board are free and silent',async 
   await page.mouse.down()
   await page.mouse.up()
   await page.clock.runFor(3000)
+  assert.equal(await left(page),'20')
+  await expectFamilies(page,A)
+  assert.ok(!(await cues(page)).includes('returnPiece'))
+})
+
+test('M3-03 a drop outside the board is free and plays the return sound',async t=>{
+  const page=await open(t)
+  await mount(page,{rows:A})
+  const [x,y]=await centre(page,29)
   const box=await page.locator('.m3-board').boundingBox()
   await page.mouse.move(x,y)
   await page.mouse.down()
@@ -196,7 +206,65 @@ test('M3-02 M3-03 a tap and a drop outside the board are free and silent',async 
   await page.clock.runFor(3000)
   assert.equal(await left(page),'20')
   await expectFamilies(page,A)
-  assert.ok(!(await cues(page)).includes('m3Thud'))
+  assert.equal((await cues(page)).filter(name=>name==='returnPiece').length,1)
+})
+
+test('M3-01 the live deal plays the shared intro and a press cancels it',async t=>{
+  const page=await open(t)
+  await mount(page,{rows:null,values:[],seed:5})
+  assert.deepEqual(await cues(page),['intro'])
+  const [x,y]=await centre(page,29)
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  const played=await cues(page)
+  assert.ok(played.indexOf('cancelIntro')>0)
+  assert.ok(played.indexOf('cancelIntro')<played.indexOf('m3Pickup'))
+  await page.mouse.up()
+})
+
+test('M3-01 reduced motion deals without the intro',async t=>{
+  const page=await open(t,true)
+  await mount(page,{rows:null,values:[],seed:5,reduced:true})
+  assert.ok(!(await cues(page)).includes('intro'))
+})
+
+test('M3-01 an injected board renders without the intro',async t=>{
+  const page=await open(t)
+  await mount(page,{rows:A})
+  assert.ok(!(await cues(page)).includes('intro'))
+})
+
+test('M3-18 each wave shows a Burst Grid praise label that clears itself',async t=>{
+  const page=await open(t)
+  await mount(page,{rows:A,extra:{},values:[0.95,0.3,0.7],seed:11})
+  const a=await centre(page,29)
+  const b=await centre(page,26)
+  await page.mouse.move(...a)
+  await page.mouse.down()
+  await page.mouse.move(...b,{steps:6})
+  await page.mouse.up()
+  await page.clock.runFor(200)
+  const label=page.locator('.m3-frame .burst-layer .burst-label.burst-praise')
+  assert.equal(await label.count(),1)
+  const text=await label.textContent()
+  assert.ok(['Good!','Great!','Amazing!'].includes(text),text)
+  assert.equal(await label.getAttribute('data-face'),text)
+  await page.clock.runFor(3000)
+  assert.equal(await label.count(),0)
+})
+
+test('M3-18 reduced motion shows no praise label',async t=>{
+  const page=await open(t,true)
+  await mount(page,{rows:A,extra:{},values:[0.95,0.3,0.7],seed:11,reduced:true})
+  const a=await centre(page,29)
+  const b=await centre(page,26)
+  await page.mouse.move(...a)
+  await page.mouse.down()
+  await page.mouse.move(...b,{steps:6})
+  await page.mouse.up()
+  await page.clock.runFor(100)
+  assert.equal(await page.locator('.burst-praise').count(),0)
+  assert.ok((await cues(page)).includes('m3Wave'))
 })
 
 test('M3 keyboard picks up, moves and releases from cell 0',async t=>{
@@ -389,22 +457,23 @@ test('Release cell overrides the last preview before popping',async t=>{
   await page.mouse.up()
 })
 
-test('Hover requires uninterrupted dwell and resumes after cancel',async t=>{
+test('Hover plays instantly once per new cell and resumes after cancel',async t=>{
   const page=await open(t)
   await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
   await mount(page,{rows:A})
+  const ticks=async()=>(await cues(page)).filter(c=>c==='m3Hover').length
   const a=await centre(page,29)
   await page.mouse.move(...a)
-  await page.clock.runFor(20)
+  const first=await ticks()
+  await page.mouse.move(a[0]+2,a[1])
+  const same=await ticks()
   await page.mouse.move(...await centre(page,28))
-  await page.clock.runFor(20)
+  const next=await ticks()
   await page.mouse.move(...a)
-  await page.clock.runFor(150)
-  const ticks=(await cues(page)).filter(c=>c==='m3Hover').length
   await page.mouse.down()
   await page.mouse.up()
   await page.mouse.move(a[0]+1,a[1])
-  assert.deepEqual([ticks,await page.locator('.m3-row').isVisible()],[1,true])
+  assert.deepEqual([first,same,next,await page.locator('.m3-row').isVisible()],[1,1,2,true])
 })
 
 test('Restart clears a pending snapback',async t=>{

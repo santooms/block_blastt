@@ -369,5 +369,5 @@ export function createAudio(extend){
     }
   }
   // Optional extra cues (such as the Match-3 mode) share this synth and mixer.
-  return extend?Object.assign(api,extend({tone,withAudio})):api
+  return extend?Object.assign(api,extend({tone,withAudio,blast})):api
 }

@@ -1,15 +1,15 @@
 import {fresh,shift,findGroups,release} from './engine.js'
 const fmt=n=>n.toLocaleString('en-US')
 // Sampled face colors for the flying SVG emblems. Board art is in match3-discs.png.
-const FLIGHT_COLORS=['#a52ffc','#fc8600','#8dea01','#01daf9','#ffc200']
+const FLIGHT_COLORS=['#a52ffc','#fc8600','#8dea01','#01daf9','#ff0088']
 const PATHS=[
   'M12 2c1 3.5 5 6 5 11a5 5 0 0 1-10 0c0-2.5 1.3-4 2.5-5.3.2 1.7 1 2.8 2.2 3.3C11 8.7 11.2 5 12 2z',
   'M15.5 3.2A9 9 0 1 0 20.8 15 7.2 7.2 0 0 1 15.5 3.2z',
   'M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z',
-  'M9 5l11-2.5v11.6a3 3 0 1 1-2-2.8V6.9L11 8.5v8.6a3 3 0 1 1-2-2.8z'
+  'M9 5l11-2.5v11.6a3 3 0 1 1-2-2.8V6.9L11 8.5v8.6a3 3 0 1 1-2-2.8z',
+  'M5 2H19C22 2 23 5 21 7L16.5 12 21 17C23 19 22 22 19 22H5C2 22 1 19 3 17L7.5 12 3 7C1 5 2 2 5 2Z'
 ]
 function flightGlyph(family){
-  if(family===4) return '<svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17.5" text-anchor="middle" font-size="16" font-weight="900" font-style="italic" font-family="system-ui,sans-serif">B</text></svg>'
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[family]}"/></svg>`
 }
 
@@ -36,6 +36,10 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   const rowLane=play.querySelector('.m3-row')
   const colLane=play.querySelector('.m3-col')
   const note=play.querySelector('.m3-note')
+  // Burst Grid praise labels (effects.css) float over the board.
+  const praiseLayer=document.createElement('div')
+  praiseLayer.className='burst-layer'
+  board.parentElement.append(praiseLayer)
 
   let state=initial??fresh(rng)
   let elements=[]
@@ -45,7 +49,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   let soundOn=sound
   let hidden=false
   let hold=null
-  let hoverCell=null,hoverId=0
+  let hoverCell=null
   let focusCell=0
   let panel=null,notice=null
   let wonCue=state.secured
@@ -126,9 +130,15 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       el.style.removeProperty('opacity')
     }
   }
+  // Player input during the deal skips it and silences the shared intro.
+  function interrupt(){
+    if(opening) cue('cancelIntro')
+    reveal()
+  }
   function deal(){
     render()
     if(reducedMotion)return
+    cue('intro')
     // The live deal rises, holds, then settles from the top down.
     opening=motion(1100,ms=>{
       if(ms===1100)return reveal()
@@ -216,12 +226,13 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   function finish(dest,outside){
     if(!hold)return
     if(dest===null||outside){
+      if(outside) cue('returnPiece')
       cancelDrag()
       return
     }
     const result=release(state,hold.origin,dest,rng)
     if(!result.valid){
-      cue('m3Thud')
+      cue('returnPiece')
       board.classList.add('returning')
       cancelDrag()
       after(140,()=>board.classList.remove('returning'))
@@ -237,7 +248,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
 
   function onPointerDown(e){
     if(e.button!==0||locked||panel||hold)return
-    reveal()
+    interrupt()
     const c=cellAt(e.clientX,e.clientY)
     if(c===null)return
     board.setPointerCapture(e.pointerId)
@@ -262,8 +273,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       hoverCell=c
       lanes(c)
       lit(c)
-      const id=++hoverId
-      if(c!==null) after(100,()=>{if(id===hoverId && hoverCell===c && !hold && !locked) cue('m3Hover')})
+      if(c!==null) cue('m3Hover')
     }
   }
   function onPointerLeave(){
@@ -279,7 +289,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     if(hold) cancelDrag()
   }
   function onKeyDown(e){
-    reveal()
+    interrupt()
     if(locked||panel)return
     if(!hold){
       let moved=false
@@ -497,9 +507,33 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     hud()
   }
 
+  // Same words, classes and keyframes as Burst Grid (src/effects.js).
+  function praise(index,groups){
+    praiseLayer.replaceChildren()
+    if(reducedMotion)return
+    const text=index===0&&groups===1?'Good!':index<3?'Great!':'Amazing!'
+    const el=document.createElement('b')
+    el.className='burst-label burst-praise'
+    el.style.left='50%'
+    el.style.top='37.5%'
+    el.textContent=text
+    el.dataset.face=text
+    praiseLayer.append(el)
+    el.animate([{scale:'.25',opacity:0,rotate:'-13deg'},
+      {scale:'1.21',opacity:1,rotate:'4deg',offset:.19},
+      {scale:'.96',offset:.33},{scale:'1',opacity:1,rotate:'0deg',offset:.74},
+      {translate:'0 -12px',opacity:0}],{duration:560,delay:90,easing:'ease-out',fill:'both'})
+    after(650,()=>el.remove())
+  }
+
   function playWave(wave,index){
+    // One explosive cue per wave: every distinct colour keeps its own signature.
+    const families=[...new Set(wave.groups.map(group=>group.family))]
+    const tier2=[...new Set(wave.groups.filter(group=>group.cells.some(cell=>elements[cell].dataset.tier==='2')).map(group=>group.family))]
+    const special=wave.refunds>0||tier2.length>0||wave.groups.some(group=>group.created!==null)
+    cue('m3Wave',index,wave.groups.length,families,special,tier2)
+    praise(index,wave.groups.length)
     wave.groups.forEach((group,g)=>{
-      cue('m3Pop',group.family,group.gold?1:Math.max(...group.cells.map(c=>elements[c].dataset.tier*1)),index)
       group.cells.forEach((cell,k)=>{
         if(cell!==group.created) elements[cell].classList.add('pop')
         if(!reducedMotion) award(cell,group,k)
@@ -507,7 +541,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     })
     after(reducedMotion?0:180,()=>drop(wave))
     after(reducedMotion?0:1000,()=>arrive(wave.points))
-    if(wave.refunds>0) after(reducedMotion?0:620,()=>{shownMoves+=wave.refunds;pulse(movesBox);hud()})
+    if(wave.refunds>0) after(reducedMotion?0:620,()=>{shownMoves+=wave.refunds;pulse(movesBox);hud();cue('m3Bonus',index)})
   }
 
   function closeResult(){
@@ -641,6 +675,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     cancelDrag()
     closeResult()
     play.querySelectorAll('.m3-award,.m3-fly').forEach(el=>el.remove())
+    praiseLayer.replaceChildren()
     note.textContent=''
     board.classList.remove('returning')
     track.classList.remove('cleared','pulse')
