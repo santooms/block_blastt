@@ -4,7 +4,7 @@ export const defaults=Object.freeze({
   shake:150, settle:155, edge:7.2, rainbow:8,
   glow:22, lights:100, preview:76, sparkles:100,
   tray:100, scenery:107.5, praise:100, pop:116,
-  shards:72, spray:100, droplets:100
+  shards:48, spray:100, droplets:100
 })
 export const tuning={...defaults}
 

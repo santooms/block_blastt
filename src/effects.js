@@ -58,7 +58,7 @@ export function createEffects(overlay,audio){
         cell.append(face)
         grid.append(cell)
         const step=(7-row)*60+Math.floor(col/2)*15
-        groups.push({cell,face,step})
+        groups.push({cell,face,step,done:false,scale:NaN,opacity:NaN})
       }
     }
     try { audio.intro?.() } catch {}
@@ -66,13 +66,18 @@ export function createEffects(overlay,audio){
     function draw(){
       const ms=performance.now()-start
       if(ms>=1200 || reduced.matches){ cancelIntro(); return }
-      for(const {cell,face,step} of groups){
-        const rise=clamp((ms-step)/105)
-        const drain=clamp((ms-1110+step)/90)
-        if(drain===1){ cell.style.visibility='hidden'; continue }
+      for(const g of groups){
+        if(g.done) continue
+        const rise=clamp((ms-g.step)/105)
+        const drain=clamp((ms-1110+g.step)/90)
+        if(drain===1){ g.cell.style.visibility='hidden'; g.done=true; continue }
         const scale=1-(1-rise)**3+.13*pulse(rise)-drain**2
-        face.style.transform='scale('+scale+')'
-        face.style.opacity=clamp(rise*3)*(1-drain)
+        const opacity=clamp(rise*3)*(1-drain)
+        if(scale===g.scale && opacity===g.opacity) continue
+        g.scale=scale
+        g.opacity=opacity
+        g.face.style.transform='scale('+scale+')'
+        g.face.style.opacity=opacity
       }
       frame=requestAnimationFrame(draw)
     }
@@ -173,7 +178,7 @@ export function createEffects(overlay,audio){
     const left=Math.min(-pad,tx-pad), top=Math.min(-pad,ty-pad)
     const width=Math.max(size+pad,tx+pad)-left, height=Math.max(size+pad,ty+pad)-top
     const canvas=doc.createElement('canvas')
-    const ratio=Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(950000/(width*height)))
+    const ratio=Math.min(window.devicePixelRatio||1,1,Math.sqrt(950000/(width*height)))
     canvas.width=Math.ceil(width*ratio)
     canvas.height=Math.ceil(height*ratio)
     Object.assign(canvas.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'})
@@ -305,7 +310,7 @@ export function createEffects(overlay,audio){
         ctx.beginPath()
         ctx.arc(2.25,-.35,1.05,3.45+t,5.9+t)
         ctx.stroke()
-        for(let i=0;i<15;i++){
+        for(let i=0;i<10;i++){
           const x=1.05+i%5*.62+t*.45
           const y=(i%2?1:-1)*(.2+(i*7%9)*.13)*(.5+t)
           ctx.fillStyle=i%3?'#ffbe32':'#fff'
@@ -437,7 +442,7 @@ export function createEffects(overlay,audio){
       const trails=streak>=2?2:1
       for(let trail=0;trail<trails;trail++){
         const neon=trail?'#ff60cd':'#45eaff'
-        for(let i=20;i>=0;i--){
+        for(let i=20;i>=0;i-=2){
           const p=t-i*.022
           if(p<0 || p>1) continue
           const x=sx+(tx-sx)*p+pulse(p)*unit*(trail?-1:1)
@@ -457,8 +462,8 @@ export function createEffects(overlay,audio){
       const t=clamp((ms-128)/585)
       if(t<=0 || t>=1) return
       ctx.globalAlpha=pulse(t**.6)
-      for(let i=0;i<36;i++){
-        const a=Math.PI*(i/35-1)
+      for(let i=0;i<18;i++){
+        const a=Math.PI*(i/17-1)
         const d=(1-(1-t)**4)*unit*(2+i%3*.72)
         const x=size/2+Math.cos(a)*d
         const y=unit*2.3+Math.sin(a)*d
@@ -479,14 +484,16 @@ export function createEffects(overlay,audio){
       const time=ms<90?ms:frozen?90:ms-hold*clamp((406-ms)/(316-hold))
       ctx.clearRect(left,top,width,height)
       const pop=clamp(time/(calm?lifetime:184))
-      ctx.globalAlpha=(1-pop)*.75
-      ctx.fillStyle='#9deeff'
-      const edge=unit*(calm?.9:.83+.26*pulse(pop))
-      for(const index of tintCells){
-        const [x,y]=center(index)
-        ctx.beginPath()
-        ctx.roundRect(x-edge/2,y-edge/2,edge,edge,unit*.16)
-        ctx.fill()
+      if(pop<1){
+        ctx.globalAlpha=(1-pop)*.75
+        ctx.fillStyle='#9deeff'
+        const edge=unit*(calm?.9:.83+.26*pulse(pop))
+        for(const index of tintCells){
+          const [x,y]=center(index)
+          ctx.beginPath()
+          ctx.roundRect(x-edge/2,y-edge/2,edge,edge,unit*.16)
+          ctx.fill()
+        }
       }
       if(lines && !calm){
         blast(time)
