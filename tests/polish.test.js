@@ -9,6 +9,7 @@ async function open(t,rows=puzzle,shapes=['tee3','box','tee']){
   const {page,url}=await browserTest(t,{serviceWorkers:'block'})
   await page.clock.install({time:new Date('2026-01-01T00:00Z')})
   await page.addInitScript(run=>{
+    for(const key of ['hardwareConcurrency','deviceMemory'])Object.defineProperty(navigator,key,{value:8})
     localStorage.setItem('burst-grid.v1',JSON.stringify(run))
     window.notes=[]
     const schedule=AudioParam.prototype.setValueAtTime
@@ -76,8 +77,9 @@ test('only the right T fits and its clear reopens the blocked tray',async t=>{
   await drop(page,2,3.5,5)
   assert.ok(await page.evaluate(strip=>{
     const score=document.querySelector('#score')
-    const roll=score.getAnimations().find(a=>a.animationName==='rainbow')
-    return roll && Math.abs(roll.currentTime-strip.currentTime)<1 &&
+    return score.classList.contains('rolling') && strip.playState==='idle' &&
+      !score.getAnimations({subtree:true}).some(a=>['rainbow','score-slide'].includes(a.animationName)) &&
+      getComputedStyle(score).backgroundImage.includes('linear-gradient') &&
       getComputedStyle(score.querySelector('i')).visibility==='hidden'
   },strip))
   assert.equal(await page.locator('#score').textContent(),'70')
@@ -87,7 +89,9 @@ test('only the right T fits and its clear reopens the blocked tray',async t=>{
   await page.clock.runFor(600)
   assert.ok(await page.evaluate(strip=>{
     const ink=document.querySelector('#score i')
-    return ink.getAnimations({subtree:true}).includes(strip) && getComputedStyle(ink).visibility==='visible'
+    const slides=ink.getAnimations({subtree:true}).filter(a=>a.animationName==='score-slide')
+    return slides.length===1 && slides[0]!==strip && slides[0].effect.getTiming().iterations===1 &&
+      getComputedStyle(ink).visibility==='visible'
   },strip))
 })
 
@@ -114,10 +118,22 @@ test('tile highlights and rainbow score animate only with motion enabled',async 
       ['::before','::after'].some(p=>getComputedStyle(gem,p).animationName!=='none')),
     document.querySelector('#score i').getAnimations({subtree:true}).some(a=>
       a.animationName==='score-slide' && a.playState==='running' &&
-      a.effect.getTiming().iterations===Infinity && a.effect.getTiming().duration===8000 &&
+      a.effect.getTiming().iterations===1 && a.effect.getTiming().duration===8000 &&
       a.effect.getKeyframes().some(k=>k.transform==='translateX(-75%)') &&
       getComputedStyle(a.effect.target).maskImage!=='none')
   ])
+  assert.deepEqual(await moving(),[true,true])
+  await page.locator('.play').evaluate(el=>{
+    for(const a of el.getAnimations({subtree:true})) a.finish()
+  })
+  assert.ok(await page.locator('.play').evaluate(el=>
+    !el.getAnimations({subtree:true}).length &&
+    getComputedStyle(el.querySelector('#score i'),'::before').transform==='none' &&
+    getComputedStyle(el.querySelector('.well'),'::after').opacity==='0' &&
+    getComputedStyle(el.querySelector('small svg+svg')).opacity==='0' &&
+    [...el.querySelectorAll('#board .gem:not(.c0),.tray .gem')].every(g=>getComputedStyle(g,'::after').opacity==='0')))
+  await click(page,'Home')
+  await click(page,'Endless')
   assert.deepEqual(await moving(),[true,true])
   await page.emulateMedia({reducedMotion:'reduce'})
   assert.deepEqual(await moving(),[false,false])
@@ -132,4 +148,22 @@ test('entering play gives audible click feedback unless muted',async t=>{
   await page.evaluate(()=>notes.length=0)
   await click(page,'Endless')
   assert.equal(await page.evaluate(()=>notes.length),0)
+})
+
+test('unsupported mask keeps the static text gradient through an award',async t=>{
+  const page=await open(t)
+  await page.evaluate(()=>{
+    const supports=CSS.supports.bind(CSS)
+    CSS.supports=(...args)=>args[0]!=='mask-image' && supports(...args)
+  })
+  await click(page,'Endless')
+  const gradient=async()=>assert.ok(await page.locator('#score').evaluate(el=>
+    !el.classList.contains('masked') && getComputedStyle(el).backgroundImage.includes('linear-gradient') &&
+    !el.getAnimations({subtree:true}).some(a=>['rainbow','score-slide'].includes(a.animationName))))
+  await gradient()
+  await drop(page,2,3.5,5)
+  await gradient()
+  await page.clock.runFor(1500)
+  await gradient()
+  assert.equal(await page.locator('#score').textContent(),'70')
 })

@@ -90,63 +90,82 @@
     --side:calc(var(--size) + 12px);
     --r:calc(var(--side) * .04);
     --far:calc(var(--side) - var(--r));
-    animation-name:orbit
+    animation:none;opacity:0
+  }
+  .play.pass .well::before,.play.pass .well::after {
+    animation:orbit var(--edge,7.2s) linear
+  }
+  /* Mirror the whole path about the board center for a full opposing lap. */
+  .play .well::after {
+    left:calc(100% + 6px - 17%);top:calc(100% + 4px);
+    scale:-1
   }
   .well::after {animation-delay:calc(var(--edge,7.2s) * -.5)}
-  .play small svg {animation:prize-spark 3.6s ease-in-out infinite,prize-light 3.6s steps(1,end) infinite;transform-origin:50% 75%;filter:drop-shadow(0 0 1px orange)}
-  .play small svg+svg {
+  .play small svg+svg {display:none}
+  .play.pass small svg {animation:prize-spark 3.6s ease-in-out,prize-light 3.6s steps(1,end);transform-origin:50% 75%;filter:drop-shadow(0 0 1px orange)}
+  .play.pass small svg+svg {
+    opacity:0;
     display:block;position:absolute;left:0;
     filter:brightness(1.55) drop-shadow(0 0 6px gold);
     animation-name:prize-spark,prize-flash
   }
   .progress {position:relative;overflow:hidden}
-  .progress::after {
+  .play.pass .progress::after {
+    transform:translateX(72%);
     content:"";position:absolute;inset:0;pointer-events:none;
     background:linear-gradient(112deg,transparent 39%,#83edff45 48%,#fff9 49%,#58e6ff39 52%,transparent 65%);
-    animation:gauge-sheen 3.3s ease-in-out infinite
+    animation:gauge-sheen 3.3s ease-in-out
   }
   .meter .full {box-shadow:0 0 7px #00caff,inset 0 0 3px white}
-  .meter i:not(.full):first-child,.meter .full + :not(.full) {
+  .play.pass :is(.meter i:not(.full):first-child,.meter .full + :not(.full)) {
     position:relative;
     box-shadow:none
   }
-  :is(.meter i:not(.full):first-child,.meter .full + :not(.full))::before,
-  :is(.meter i:not(.full):first-child,.meter .full + :not(.full))::after {
+  .play.pass :is(.meter i:not(.full):first-child,.meter .full + :not(.full))::before,
+  .play.pass :is(.meter i:not(.full):first-child,.meter .full + :not(.full))::after {
     content:"";position:absolute;inset:0;border-radius:inherit;
     box-shadow:inset 0 0 5px #2980ff;
-    animation:next-segment 1.65s ease-in-out infinite
+    animation:next-segment 1.65s ease-in-out
   }
-  :is(.meter i:not(.full):first-child,.meter .full + :not(.full))::after {
+  .play.pass :is(.meter i:not(.full):first-child,.meter .full + :not(.full))::after {
     box-shadow:inset 0 0 7px #00dbff;
-    animation-delay:-.825s
+    opacity:0;animation-name:next-glow
   }
   .tray [data-slot="0"] {--beat:0ms;--tilt:-13deg}
   .tray [data-slot="1"] {--beat:70ms;--tilt:6deg}
   .tray [data-slot="2"] {--beat:140ms;--tilt:13deg}
-  .tray.dealing .piece {animation:deal-in .42s var(--beat) cubic-bezier(.14,.7,.2,1) backwards}
+  .play:not(.still) .tray.dealing .piece {animation:deal-in .42s var(--beat) cubic-bezier(.14,.7,.2,1) backwards}
   .tray .piece {pointer-events:none}
   @media (hover:hover) {
     .tray [data-slot]:not(.holding):has(.piece) {position:relative}
-    .tray [data-slot]:not(.holding):hover .piece {
+    .play:not(.still) .tray [data-slot]:not(.holding):hover .piece {
       translate:0 -6%;scale:1.1;filter:drop-shadow(0 6px 4px #020b6e) drop-shadow(0 0 8px #4dfaff)
     }
-    .tray .piece {transition:translate .19s,scale .22s,filter .25s}
-    .tray [data-slot]:not(.holding):has(.piece):hover::before {
+    .play:not(.still) .tray .piece {transition:translate .19s,scale .22s}
+    .play:not(.still) .tray [data-slot]:not(.holding):has(.piece):hover::before {
       content:"";position:absolute;inset:6% 10%;border-radius:50%;pointer-events:none;
       background:repeating-conic-gradient(transparent 0 22deg,#afffff 23deg,transparent 26deg);
       mask-image:radial-gradient(ellipse closest-side,transparent 42%,black 72%,transparent);
-      animation:pickup-rays 1.25s infinite ease-out
+      opacity:0;animation:pickup-rays 1.25s ease-out
     }
   }
   .projection>div:has(.gem)::after {
     content:"";position:absolute;inset:1%;border-radius:12%;
     box-shadow:inset 0 0 0 2px white,0 0 9px #00ffff;
-    animation:aim-pulse .85s ease-in-out infinite alternate
+  }
+  .play:not(.still) .projection .gem::after {
+    content:"";position:absolute;inset:0;border-radius:inherit;opacity:0;
+    box-shadow:inset 0 0 0 3px #afffff,inset 0 0 12px white,0 0 13px #33eaff;
+    animation:aim-pulse .85s ease-in-out
   }
   .projection .lit {
     background:#ffc61a77;border-radius:10%;
     box-shadow:inset 0 0 0 2px #fffb95,0 0 8px orange;
-    animation:charged-line 1.2s calc(var(--step)*75ms) infinite
+  }
+  .play:not(.still) .projection .lit::before {
+    content:"";position:absolute;inset:0;border-radius:inherit;opacity:0;
+    background:#fff6b8c9;box-shadow:0 0 13px gold,inset 0 0 9px white;
+    animation:charged-line 1.2s calc(var(--step)*75ms)
   }
   .no-moves::before,.no-moves::after {
     content:"";position:absolute;inset:-3px 4% auto;height:5px;
@@ -158,6 +177,7 @@
 }
 /* Each quarter consists of a straight .92 side and a .04-radius quarter circle. */
 @keyframes orbit {
+  from,to {opacity:var(--lights,1)}
   0% {transform:translate(-50%,0) translate(var(--r),var(--r)) rotate(0deg) translateY(calc(-1 * var(--r)))}
   23.401765% {transform:translate(-50%,0) translate(var(--far),var(--r)) rotate(0deg) translateY(calc(-1 * var(--r)))}
   25% {transform:translate(-50%,0) translate(var(--far),var(--r)) rotate(90deg) translateY(calc(-1 * var(--r)))}
@@ -181,8 +201,9 @@
   90%,100% {transform:translateX(72%)}
 }
 @keyframes next-segment {50%{opacity:0}}
+@keyframes next-glow {50%{opacity:1}}
 @keyframes deal-in {
-  from {transform:translateY(30%) rotate(var(--tilt)) scale(.55);filter:brightness(1.7) drop-shadow(0 0 10px cyan)}
+  from {transform:translateY(30%) rotate(var(--tilt)) scale(.55)}
   58% {transform:translateY(-9%) scale(1.13)}
   80% {transform:translateY(3%) scale(.96)}
 }
@@ -191,10 +212,8 @@
   25% {opacity:1}
   to {transform:scale(1.54) rotate(14deg);opacity:0}
 }
-@keyframes aim-pulse {to{box-shadow:inset 0 0 0 3px #afffff, inset 0 0 12px white,0 0 13px #33eaff}}
-@keyframes charged-line {
-  22% {background:#fff6b8c9;box-shadow:0 0 13px gold,inset 0 0 9px white}
-}
+@keyframes aim-pulse {50%{opacity:1}}
+@keyframes charged-line {22%{opacity:1}}
 @keyframes warning-beam {from{background-position:-56% 0}to{background-position:156% 0}}
 
 @media (prefers-reduced-motion:reduce){.play small svg+svg{display:none}}

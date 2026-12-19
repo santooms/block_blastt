@@ -221,6 +221,7 @@ export function mount(root,platform){
   let rollFrame,notice
   // Rasterize only the settled number. Keep the strip mounted across rolls.
   function maskScore(score){
+    if(weakDevice) return
     const ink=score.querySelector('i')
     const style=getComputedStyle(score)
     const d=devicePixelRatio
@@ -255,9 +256,6 @@ export function mount(root,platform){
     reel.setAttribute('aria-hidden','true')
     score.querySelector('i').before(reel)
     score.classList.add('rolling')
-    const strip=score.querySelector('i').getAnimations({subtree:true}).find(a=>a.animationName==='score-slide')
-    const roll=score.getAnimations().find(a=>a.animationName==='rainbow')
-    if(strip && roll && strip.startTime!==null) roll.startTime=strip.startTime
     const start=performance.now()
     const duration=Math.min(950,150+14*(to-from))
     let last=from
@@ -289,7 +287,7 @@ export function mount(root,platform){
     fx=createEffects(find('#overlay'),platform.createAudio())
     fx.setSound(endless.sound)
   }
-  const weakMap=(navigator.deviceMemory??Infinity)<=2 || (navigator.hardwareConcurrency??Infinity)<=4
+  const weakDevice=(navigator.deviceMemory??Infinity)<=2 || (navigator.hardwareConcurrency??Infinity)<=4
   let routes
   function screen(name,html){
     routes?.disconnect()
@@ -301,7 +299,7 @@ export function mount(root,platform){
     poster=null
     view=name
     root.className=name
-    if(name==='map' && weakMap) root.classList.add('still')
+    if(name==='map' && weakDevice) root.classList.add('still')
     root.innerHTML=sky(name)+html
     if(name==='home' || name==='map'){
       const logo=find('.menu-logo img')
@@ -353,14 +351,14 @@ export function mount(root,platform){
       <div class="islands">${islands}</div>${level?.status==='playing'?btn('resume','Resume'):btn('start','▶  Play Level '+selected,'action','Play Level '+selected)}`)
     find('[data-action="start"]')?.setAttribute('data-start',selected)
     find('.selected').scrollIntoView({block:'center'})
-    if(weakMap)return
+    if(weakDevice)return
     routes=new IntersectionObserver(entries=>{
       for(const {target,isIntersecting} of entries)target.classList.toggle('visible',isIntersecting)
     },{root:find('.islands')})
     for(const trail of root.querySelectorAll('.trail'))routes.observe(trail)
   }
   function replayIsland(island){
-    if(!island || weakMap || reducedMotion.matches || grab)return
+    if(!island || weakDevice || reducedMotion.matches || grab)return
     const stage=island.parentElement
     for(const row of [stage,stage.nextElementSibling]){
       const trail=row?.querySelector('.trail.visible')
@@ -391,7 +389,7 @@ export function mount(root,platform){
       ${isLevel?'<div class="progress">Lines <b id="line-progress"></b><div class="meter"></div></div>':''}</header>
       <div class="well"><div id="board"></div><div id="overlay"></div><div class="projection"></div></div>
       <div class="tray"></div></section>`)
-    paint(!current().over)
+    paint(!current().over,true)
     connect()
     if(!isLevel) firstEndless=false
     if(intro && !current().over && !reducedMotion.matches) fx?.intro?.(tile)
@@ -401,7 +399,10 @@ export function mount(root,platform){
       if(!isLevel) celebrate()
     }
   }
-  function paint(deal=false){
+  function paint(deal=false,animate=false){
+    const panel=find('.play')
+    panel.classList.toggle('still',weakDevice)
+    if(!animate) panel.classList.remove('pass')
     const s=current()
     if(view==='level'){
       find('#line-progress').textContent=s.lines+' / '+s.target
@@ -424,6 +425,8 @@ export function mount(root,platform){
     find('.tray').innerHTML=s.tray.map((p,i)=>
       `<div data-slot="${i}">${p?piece(p):''}</div>`
     ).join('')
+    // Replace the current pass on entry or a committed move. Resize only redraws.
+    if(animate && !weakDevice && !reducedMotion.matches) replay(panel,'pass')
   }
   function modal(html){
     cancel()
@@ -604,7 +607,7 @@ export function mount(root,platform){
     if(locked && !hidden){
       if(endless.sound)uiAudio.locked?.()
       for(const a of locked.getAnimations())if(a.id==='locked')a.cancel()
-      const shifts=reducedMotion.matches || weakMap?[0,0,0]:[0,-5,4,-3,2,0]
+      const shifts=reducedMotion.matches || weakDevice?[0,0,0]:[0,-5,4,-3,2,0]
       const tint=locked.animate(shifts.map(x=>({transform:`translateX(${x}px)`})),
         {id:'locked',duration:330,easing:'ease-out'})
       locked.parentElement.classList.add('rejected')
@@ -683,7 +686,7 @@ export function mount(root,platform){
   }
   listen(window,'blur',releasePress)
   function ripple(x,y,gold=false){
-    if(hidden || (view==='map' && weakMap) || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if(hidden || (view==='map' && weakDevice) || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     burst?.remove()
     const light=document.createElement('div')
     burst=light
@@ -920,7 +923,7 @@ export function mount(root,platform){
       if(record) endless.newRecord=true
     }
     persist()
-    paint(!current().over && current().tray.every(Boolean))
+    paint(!current().over && current().tray.every(Boolean),true)
     if(!challenge) countUp(prior,endless.score)
     fx?.play({...result.event,color})
     if(!current().over && current().tray.every(Boolean)) uiAudio.deal?.()

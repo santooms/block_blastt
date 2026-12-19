@@ -146,9 +146,7 @@ header{display:flex;position:relative;align-items:center;gap:1cqmin;width:100%;j
 .play small{position:absolute;left:max(40px,12%);font-size:min(4.8cqw,3.5cqh);color:#ffdc17;display:flex;align-items:center;gap:.2em;transform:skew(-10deg);text-shadow:0 2px #964300,0 4px 5px black}
 small svg,.stats svg{fill:gold;stroke:#fff98a;stroke-width:1}
 strong{display:block;position:absolute;left:50%;transform:translateX(-50%) skew(-12deg) scale(var(--layout-scale,1));font-size:min(13cqw,8.6cqh);line-height:1.1;letter-spacing:-.06em;padding-inline:.14em;filter:drop-shadow(0 .09em #003aff) drop-shadow(0 .09em .055em #000325)}
-#score{background:linear-gradient(90deg,#ffab91,#fff596,#92ffcc,#9eedff,#c6bcff,#ff94c3,#ffab91,#fff596,#92ffcc,#9eedff,#c6bcff,#ff94c3,#ffab91);background-size:200% 100%;background-clip:text;color:transparent;-webkit-text-stroke:.06em #010735;paint-order:stroke fill;animation:rainbow var(--rainbow,8s) linear infinite}
-/* Three continuous passes in the rainbow loop. The endpoints share a color. */
-@keyframes rainbow{to{background-position:300% 0}}
+#score{background:linear-gradient(90deg,#ffab91,#fff596,#92ffcc,#9eedff,#c6bcff,#ff94c3,#ffab91,#fff596,#92ffcc,#9eedff,#c6bcff,#ff94c3,#ffab91);background-size:200% 100%;background-clip:text;color:transparent;-webkit-text-stroke:.06em #010735;paint-order:stroke fill}
 @media (prefers-reduced-motion:no-preference){
   #score.masked:not(.rolling){background:none;animation:none}
   #score.masked i{position:absolute;inset:0;mask:var(--digits) center/100% 100%}
@@ -156,7 +154,9 @@ strong{display:block;position:absolute;left:50%;transform:translateX(-50%) skew(
   #score.masked i::before{
     content:"";position:absolute;inset:0;width:400%;
     background:linear-gradient(90deg,#ffab91,#fff596,#92ffcc,#9eedff,#c6bcff,#ff94c3,#ffab91) 0 0/25% 100%;
-    animation:score-slide var(--rainbow,8s) linear infinite
+  }
+  .play.pass #score.masked:not(.rolling) i::before{
+    animation:score-slide var(--rainbow,8s) linear
   }
 }
 @keyframes score-slide{to{transform:translateX(-75%)}}
@@ -327,10 +327,11 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   .map .wind i:nth-child(3n+1){animation-delay:.36s}
   .map .selected .face:before{animation:map-ring 5s ease-in-out}
   #board .gem:not(.c0),.tray .gem{overflow:hidden}
-  #board .gem:not(.c0):after,.tray [data-slot] .gem:after{
+  .play.pass #board .gem:not(.c0):after,.play.pass .tray [data-slot] .gem:after{
+    opacity:0;
     content:'';position:absolute;inset:0;pointer-events:none;
     background:linear-gradient(115deg,transparent 23%,#fff4 39%,#fffd 48%,#fff6 54%,transparent 70%);
-    animation:polish 8s ease-in-out var(--phase,-2s) infinite
+    animation:polish 8s ease-in-out var(--phase,-2s)
   }
   #board>div:nth-child(8n+1){--phase:-5.6s}
   #board>div:nth-child(8n+2){--phase:-5.48s}

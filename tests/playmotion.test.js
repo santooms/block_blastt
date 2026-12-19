@@ -7,13 +7,46 @@ const evidence=process.env.BURST_EVIDENCE
 const moving=(page,selector)=>page.locator(selector).evaluateAll(nodes=>nodes.some(el=>
   el.getAnimations({subtree:true}).some(a=>a.playState==='running' && !a.effect.target.closest('.gem,#overlay'))))
 
-async function start(t,options={}){
+async function start(t,options={},memory=8,cores=8){
   const {page,url}=await browserTest(t,{viewport:{width:1366,height:768},serviceWorkers:'block',...options})
   await page.clock.install({time:new Date('2026-01-01T00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-01T00:01Z'))
+  await page.addInitScript(([memory,cores])=>{
+    Object.defineProperty(navigator,'deviceMemory',{value:memory})
+    Object.defineProperty(navigator,'hardwareConcurrency',{value:cores})
+  },[memory,cores])
   await page.goto(url)
   await skipIntro(page)
   return page
+}
+
+async function settle(page,selector='.play'){
+  await page.locator(selector).evaluate(el=>{
+    for(const a of el.getAnimations({subtree:true})){
+      if(a.effect.getTiming().iterations!==1) throw Error(a.animationName+' repeats')
+      a.finish()
+    }
+  })
+  assert.deepEqual(await page.locator(selector).evaluate(el=>
+    el.getAnimations({subtree:true}).map(a=>a.animationName)),[])
+}
+
+async function pass(page,names){
+  const running=await page.locator('.play').evaluate(el=>el.getAnimations({subtree:true})
+    .filter(a=>a.playState==='running').map(a=>{
+      if(a.effect.getTiming().iterations!==1) throw Error(a.animationName+' repeats')
+      if(a.animationName==='orbit' && (a.effect.getTiming().delay!==0 || a.effect.getTiming().duration!==7200))
+        throw Error('Each light must travel a full lap')
+      if(a.animationName) for(const frame of a.effect.getKeyframes()){
+        for(const key of Object.keys(frame)){
+          if(!['offset','computedOffset','easing','composite','opacity','transform'].includes(key))
+            throw Error(a.animationName+' animates '+key)
+        }
+      }
+      return a.animationName
+    }))
+  for(const name of names) assert.ok(running.includes(name),name+' missing from '+running)
+  assert.equal(running.filter(name=>name==='orbit').length,2)
 }
 
 test('fresh deal, board edge and crown move independently of gem polish on a phone',async t=>{
@@ -25,6 +58,7 @@ test('fresh deal, board edge and crown move independently of gem polish on a pho
     crown:await moving(page,'small')
   })
   const fresh=await state()
+  await pass(page,['deal-in','polish','prize-light','prize-flash','prize-spark','score-slide'])
   await page.clock.runFor(850)
   if(evidence) await page.screenshot({path:join(evidence,'phone-endless.png')})
   await page.emulateMedia({reducedMotion:'reduce'})
@@ -38,22 +72,37 @@ test('snapped line preview and progress have independent motion without committi
   await page.getByRole('button',{name:'Play Level 1'}).click()
   const meter=await moving(page,'.progress')
   const pulse=()=>page.locator('.meter').evaluate(el=>
-    el.getAnimations({subtree:true}).filter(a=>a.animationName==='next-segment' &&
+    el.getAnimations({subtree:true}).filter(a=>['next-segment','next-glow'].includes(a.animationName) &&
       a.playState==='running' && a.effect.getTiming().duration===1650 &&
-      a.effect.getTiming().iterations===Infinity && a.effect.getKeyframes().some(k=>k.opacity==='0'))
+      a.effect.getTiming().iterations===1 && a.effect.getKeyframes().some(k=>
+        k.opacity===(a.animationName==='next-segment'?'0':'1')))
       .map(a=>a.effect.pseudoElement).sort())
   assert.deepEqual(await pulse(),['::after','::before'])
+  await pass(page,['gauge-sheen','next-segment','next-glow','polish'])
+  await settle(page)
   const b=await page.locator('#board').boundingBox()
   await page.locator('[data-slot="0"]').hover()
+  assert.ok(await page.locator('.tray').evaluate(el=>el.getAnimations({subtree:true})
+    .some(a=>a.animationName==='pickup-rays' && a.effect.getTiming().duration===1250)))
+  await settle(page,'.tray')
   await page.mouse.down()
   await page.mouse.move(b.x+b.width/8,b.y+7*b.height/8)
   await page.mouse.up()
+  await pass(page,['gauge-sheen','next-segment','next-glow','polish'])
+  assert.deepEqual(await pulse(),['::after','::before'])
   await page.locator('[data-slot="1"]').hover()
   await page.mouse.down()
   await page.mouse.move(b.x+3*b.width/8,b.y+7*b.height/8)
   assert.equal(await page.locator('.projection .lit').count(),8)
   const sweep=await moving(page,'.projection')
   if(evidence) await page.screenshot({path:join(evidence,'line-preview.png')})
+  await pass(page,['charged-line','aim-pulse'])
+  await settle(page,'.projection')
+  await page.mouse.move(b.x+3*b.width/8+1,b.y+7*b.height/8)
+  assert.equal(await moving(page,'.projection'),false)
+  assert.ok(await page.locator('.projection .lit').evaluateAll(cells=>cells.length===8 &&
+    cells.every(c=>getComputedStyle(c).boxShadow!=='none') &&
+    cells.some(c=>c.firstChild && getComputedStyle(c,'::after').boxShadow!=='none')))
   await page.mouse.move(0,0)
   await page.mouse.up()
   assert.equal(await page.locator('.projection > div').count(),0)
@@ -89,23 +138,33 @@ test('touch feedback commits during hit stop, cancels shake and respects motion 
     await touch('touchEnd')
   }
   await play()
+  await settle(page)
   await drop(0,0)
   await page.clock.runFor(96)
   const pixels=()=>page.locator('.burst-layer canvas').evaluate(c=>c.toDataURL())
   const frozen=await pixels()
   await page.clock.runFor(16)
   assert.ok(frozen===await pixels(),'first clear holds its effect for a beat')
+  await pass(page,['polish','prize-spark'])
+  const first=await page.locator('.well').evaluateHandle(el=>el.getAnimations({subtree:true}).find(a=>a.animationName==='orbit'))
   await drop(1,1)
+  await pass(page,['polish','prize-spark'])
+  assert.equal(await page.evaluate(a=>a.playState,first),'idle')
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('burst-grid.v1')).score),160)
   assert.equal(await page.locator('.burst-combo').textContent(),'COMBO ×2')
   await page.clock.runFor(190)
   if(evidence)await page.screenshot({path:join(evidence,'combo.png')})
   await drop(2,3)
+  await pass(page,['deal-in','polish','prize-spark'])
   assert.deepEqual(await page.evaluate(()=>pulses),[18,28,8])
   assert.equal(await page.locator('.well').evaluate(el=>el.getAnimations().some(a=>a.id==='clear-kick')),false)
   assert.ok(await page.locator('#board .gem').evaluateAll(tiles=>tiles.some(el=>el.getAnimations().some(a=>a.effect.getTiming().duration===155))))
   await page.clock.runFor(500)
   assert.equal(await page.locator('.burst-layer > *').count(),0)
+  await page.clock.runFor(3000)
+  await pass(page,['score-slide'])
+  assert.equal(await page.locator('#score i').evaluate(el=>el.getAnimations({subtree:true}).length),1)
+  await settle(page)
   await play()
   await page.getByRole('button',{name:'Sound on'}).tap()
   await drop(0,0)
@@ -116,3 +175,37 @@ test('touch feedback commits during hit stop, cancels shake and respects motion 
   assert.deepEqual(await page.evaluate(()=>pulses),[])
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('burst-grid.v1')).score),55)
 })
+
+for(const [memory,cores,motion] of [[2,8,'no-preference'],[8,4,'no-preference'],[8,8,'reduce']]){
+  test('static play and held decoration at '+[memory,cores,motion],async t=>{
+    const page=await start(t,{reducedMotion:motion},memory,cores)
+    const still=async()=>assert.deepEqual(await page.locator('.play').evaluate(el=>
+      el.getAnimations({subtree:true}).filter(a=>a.animationName).map(a=>a.animationName)),[])
+    const click=name=>page.getByRole('button',{name,exact:true}).click()
+    await click('Endless')
+    await still()
+    await page.locator('[data-slot="0"]').hover()
+    await page.mouse.down()
+    await page.locator('#board').hover()
+    await page.mouse.up()
+    await page.clock.runFor(1500)
+    assert.ok(Number(await page.locator('#score').textContent())>0)
+    await still()
+    await click('Home')
+    await click('Levels')
+    await click('Play Level 1')
+    await still()
+    const b=await page.locator('#board').boundingBox()
+    for(const i of [0,1]){
+      await page.locator('[data-slot="'+i+'"]').hover()
+      await still()
+      await page.mouse.down()
+      await page.mouse.move(b.x+(1+2*i)*b.width/8,b.y+7*b.height/8)
+      if(i) assert.equal(await page.locator('.projection .lit').count(),8)
+      await still()
+      await page.mouse.up()
+      await still()
+    }
+    assert.equal(await page.locator('#line-progress').textContent(),'1 / 2')
+  })
+}

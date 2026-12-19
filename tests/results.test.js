@@ -14,6 +14,7 @@ async function launch(t,mode='Endless',over=true){
   await page.clock.install({time:new Date('2026-01-01T00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-01T00:01Z'))
   await page.addInitScript(over=>{
+    for(const key of ['hardwareConcurrency','deviceMemory'])Object.defineProperty(navigator,key,{value:8})
     const board=Array.from({length:64},(_,i)=>(i+Math.floor(i/8))%2)
     const tray=[over?null:{shape:'dot',color:2},{shape:'box',color:1},null]
     if(!localStorage.getItem('burst-grid.v1')) localStorage.setItem('burst-grid.v1',JSON.stringify({
@@ -161,14 +162,14 @@ test('Endless record keeps ambient motion after pagehide and pageshow',async t=>
   await page.evaluate(()=>window.dispatchEvent(new Event('resize')))
   await check('after resize')
 })
-test('restart dialog pauses the board loops and Cancel resumes them',async t=>{
+test('restart dialog pauses the current orbit and Cancel resumes the same pass',async t=>{
   const page=await launch(t,'Endless',false)
-  const running=()=>page.evaluate(()=>document.querySelector('.play').getAnimations({subtree:true})
-    .filter(a=>a.playState==='running' && a.effect.getTiming().iterations===Infinity).length)
-  assert.ok(await running()>0)
+  const orbit=await page.locator('.well').evaluateHandle(el=>el.getAnimations({subtree:true}).find(a=>a.animationName==='orbit'))
+  const state=()=>page.evaluate(a=>[a.playState,a.effect.getTiming().iterations],orbit)
+  assert.deepEqual(await state(),['running',1])
   await button(page,'Restart').click()
   assert.ok(await page.getByRole('dialog').isVisible())
-  assert.equal(await running(),0)
+  assert.deepEqual(await state(),['paused',1])
   await button(page.getByRole('dialog'),'Cancel').click()
-  assert.ok(await running()>0)
+  assert.deepEqual(await state(),['running',1])
 })

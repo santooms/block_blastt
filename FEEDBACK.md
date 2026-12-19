@@ -24,7 +24,7 @@ The browser, Android and Windows use the same presentation defaults. Live contro
 - The 1.2-second board fill and reveal runs on a fresh start or retry. Pickup interrupts it. Resume and reduced motion skip it.
 - A placement sprays tile-colored droplets. A first single clear shows Good! and a first multi-line clear shows Great! Streaks of 2–4 show Great! and streaks of 5 or more show Amazing! Keep the actual multiplier and award visible.
 
-Use **Motion** or **Particles** in the [playtest panel](README.md#live-playtest-controls) to preview a placement, clear or combo. Verify that these previews leave the board and score unchanged. Preserve the 8-second rainbow loop in the proposed Android build.
+Use **Motion** or **Particles** in the [playtest panel](README.md#live-playtest-controls) to preview a placement, clear or combo. Verify that these previews leave the board and score unchanged. Check that play decorations run once on entry and once after each valid move, then rest. The 8-second rainbow pass starts on entry and when the latest score roll settles. Expect static decoration on weak devices and with reduced motion.
 
 ## Verification and tuning on a phone
 

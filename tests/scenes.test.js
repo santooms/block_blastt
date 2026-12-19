@@ -76,7 +76,10 @@ test('level win has its own animated reveal and reachable next stage',async t=>{
   const next=page.getByRole('button',{name:'Next level'})
   assert.ok(await next.isVisible())
   await page.locator('.shade.presented').waitFor()
-  await page.evaluate(()=>Promise.all(document.getAnimations()
+  // Finite board passes are paused behind the dialog and cannot finish here.
+  assert.ok(await page.locator('.play').evaluate(el=>el.getAnimations({subtree:true})
+    .filter(a=>a.animationName).every(a=>a.playState==='paused')))
+  await page.locator('.shade.presented').evaluate(el=>Promise.all(el.getAnimations({subtree:true})
     .filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))))
   if(evidence) await page.screenshot({path:join(evidence,'victory.png')})
   const panel=page.locator('[role=dialog]')
