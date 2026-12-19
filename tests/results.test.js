@@ -143,7 +143,7 @@ test('Endless record keeps ambient motion after pagehide and pageshow',async t=>
     .getAnimations({subtree:true})
     .filter(a=>a.playState==='running' && a.effect.getTiming().iterations===Infinity)
     .map(a=>a.animationName))])
-  const expected=['prize-rays','prize-burst','trophy-glow','polish']
+  const expected=['prize-rays','prize-burst','trophy-lift','trophy-shine','polish']
   async function check(stage){
     assert.equal(Number((await page.locator(score).textContent()).replaceAll(',','')),run.score,stage)
     assert.equal(await page.locator(crown).count(),1,stage)
@@ -160,4 +160,15 @@ test('Endless record keeps ambient motion after pagehide and pageshow',async t=>
   await check('after pageshow')
   await page.evaluate(()=>window.dispatchEvent(new Event('resize')))
   await check('after resize')
+})
+test('restart dialog pauses the board loops and Cancel resumes them',async t=>{
+  const page=await launch(t,'Endless',false)
+  const running=()=>page.evaluate(()=>document.querySelector('.play').getAnimations({subtree:true})
+    .filter(a=>a.playState==='running' && a.effect.getTiming().iterations===Infinity).length)
+  assert.ok(await running()>0)
+  await button(page,'Restart').click()
+  assert.ok(await page.getByRole('dialog').isVisible())
+  assert.equal(await running(),0)
+  await button(page.getByRole('dialog'),'Cancel').click()
+  assert.ok(await running()>0)
 })

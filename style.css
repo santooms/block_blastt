@@ -202,8 +202,12 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 [role=dialog]{display:grid;justify-items:center;gap:min(2.2cqh,22px);padding:min(6cqmin,40px);background:linear-gradient(#234dcb,#101e79);border-radius:26px;box-shadow:inset 0 0 0 3px #5ea4ff,0 9px #081150}
 .finish{background:radial-gradient(ellipse,#0043ee,transparent 77%),repeating-conic-gradient(#125fff66 0deg,transparent 2deg,transparent 9deg),#000854}
 #app:has(> .finish.covered) > .play{display:none}
+#app:has(> .shade.presented:not(.finish)) > .play *,
+#app:has(> .shade.presented:not(.finish)) > .play *::before,
+#app:has(> .shade.presented:not(.finish)) > .play *::after{animation-play-state:paused}
 .finish [role=dialog]{width:min(95cqw,64cqh);background:none;box-shadow:none;padding:0;gap:2.5cqh}
-.finish h2{mix-blend-mode:screen;width:100%;height:min(18cqh,30cqw);background:url(art/results.png) 0 0/200% 500%;mask-image:radial-gradient(ellipse closest-side,black 82%,transparent 126%)}
+.finish h2{mix-blend-mode:screen;width:100%;height:min(18cqh,30cqw);background:url(art/results.png) 0 0/200% 500%;mask-image:radial-gradient(ellipse closest-side,black 82%,transparent 126%);position:relative}
+.finish h2::after{content:'';position:absolute;inset:0;background:inherit;filter:brightness(1.15) drop-shadow(0 0 12px #ffb01080);opacity:0;pointer-events:none}
 .finish .round{position:absolute;top:max(15px,env(safe-area-inset-top));left:max(15px,env(safe-area-inset-left))}
 .stats{width:98%;display:flex;justify-content:space-between}
 .stats p{display:block;text-align:center;width:48%;margin:0;background:#010d54;box-shadow:inset 0 0 0 2px #009dff,inset 0 0 20px #003cff;text-transform:uppercase;border-radius:.6em;font-size:min(4cqw,2.4cqh);transform:skew(-9deg);text-shadow:0 3px #001568}
@@ -366,13 +370,14 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   background:linear-gradient(110deg,#fff,#ffed38 50%,#ff8600 52%);border-radius:45%;
   box-shadow:0 0 7px gold;opacity:0;animation:scatter .88s var(--lag) ease-out}
 @media(prefers-reduced-motion:no-preference){
-  .finish.entered h2{animation:trophy-drop .58s cubic-bezier(.19,.79,.27,1) both,trophy-glow 3.2s .6s infinite ease-in-out}
+  .finish.entered h2{animation:trophy-drop .58s cubic-bezier(.19,.79,.27,1) both,trophy-lift 3.2s .6s infinite ease-in-out}
+  .finish:is(.entered,.settled) h2::after{animation:trophy-shine 3.2s .6s infinite ease-in-out}
   .finish.entered .stats{animation:slide-in .36s .09s both}
   .finish.entered .final-grid{animation:slide-in .44s .18s both}
   .finish.entered .actions{animation:slide-in .44s .25s both}
   .stats .hit{animation:hit .34s ease-out}
   .stats .record svg{animation:crown-drop .56s both}
-  .finish.settled h2{animation:trophy-glow 3.2s .6s infinite ease-in-out}
+  .finish.settled h2{animation:trophy-lift 3.2s .6s infinite ease-in-out}
   .finish.settled .stats,.finish.settled .final-grid,.finish.settled .actions,
   .finish.settled .stats .hit,.finish.settled .stats .record svg{animation:none}
 }
@@ -394,7 +399,8 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   78%{translate:0 -1%;scale:1.05}
   100%{translate:0 0;scale:1}
 }
-@keyframes trophy-glow{50%{translate:0 -3%;filter:brightness(1.15) drop-shadow(0 0 12px #ffb01080)}}
+@keyframes trophy-lift{50%{translate:0 -3%}}
+@keyframes trophy-shine{50%{opacity:1}}
 
 /* The stationary island wrapper keeps the hover area under the cursor
    while its platform, crystal base and orbit lift together. */
