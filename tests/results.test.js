@@ -151,6 +151,8 @@ test('Endless record keeps ambient motion after pagehide and pageshow',async t=>
     for(const name of expected) assert.ok(names.includes(name),`${stage}: ${name} missing from ${names}`)
   }
   await check('before hide')
+  assert.equal(await page.locator('.play').evaluate(e=>getComputedStyle(e).display),'none')
+  assert.equal(await page.evaluate(()=>document.querySelector('.play').getAnimations({subtree:true}).filter(a=>a.playState==='running' && a.effect.getTiming().iterations===Infinity).length),0)
   await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')))
   assert.equal(await page.locator('.finish .coin').count(),0)
   await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')))

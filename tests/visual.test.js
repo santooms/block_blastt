@@ -154,3 +154,18 @@ test('one stationary menu scene with independently highlighted destinations',asy
     if(evidence)await page.screenshot({path:join(evidence,'menu-hover-'+mode+'.png')})
   }
 })
+
+test('menu outline traces are paused at rest and run on hover',async t=>{
+  const {page,url}=await desktop(t)
+  await page.goto(url)
+  await skipIntro(page)
+  const states=selector=>page.locator(selector).evaluateAll(nodes=>nodes.flatMap(node=>node.getAnimations({subtree:true})).map(a=>a.playState))
+  const rest=await states('.mode-outline .trace')
+  assert.ok(rest.length>0)
+  assert.ok(rest.every(state=>state==='paused'))
+  await page.locator('.mode.endless').hover()
+  await page.clock.runFor(500)
+  const active=await states('.mode.endless .mode-outline .trace')
+  assert.ok(active.length>0)
+  assert.ok(active.every(state=>state==='running'))
+})

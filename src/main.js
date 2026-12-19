@@ -388,7 +388,7 @@ export function mount(root,platform){
     const total=find('.finish .stats b')
     if(!total) return
     const finish=find('.finish')
-    finish.classList.add('settled')
+    finish.classList.add('settled','covered')
     for(const effect of total.getAnimations()) effect.cancel()
     for(const coin of finish.querySelectorAll('.coin')) coin.remove()
     total.textContent=fmt(endless.score)
@@ -401,7 +401,9 @@ export function mount(root,platform){
   }
   function celebrate(){
     const finish=find('.finish')
-    if(!finish || hidden) return
+    if(!finish) return
+    finish.classList.add('covered')
+    if(hidden) return
     finish.classList.add('entered')
     const panel=find('.stats p')
     const total=panel.querySelector('b')
