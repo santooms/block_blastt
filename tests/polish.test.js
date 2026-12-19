@@ -71,11 +71,24 @@ test('only the right T fits and its clear reopens the blocked tray',async t=>{
   assert.equal(await page.locator('.ghost').count(),0)
   assert.equal(await save(),before)
   assert.equal(await page.locator('[data-slot="1"] .gem').count(),4)
+  const strip=await page.locator('#score i').evaluateHandle(el=>
+    el.getAnimations({subtree:true}).find(a=>a.animationName==='score-slide'))
   await drop(page,2,3.5,5)
+  assert.ok(await page.evaluate(strip=>{
+    const score=document.querySelector('#score')
+    const roll=score.getAnimations().find(a=>a.animationName==='rainbow')
+    return roll && Math.abs(roll.currentTime-strip.currentTime)<1 &&
+      getComputedStyle(score.querySelector('i')).visibility==='hidden'
+  },strip))
   assert.equal(await page.locator('#score').textContent(),'70')
   await page.clock.runFor(800)
   assert.ok(await normal())
   assert.equal(await page.locator('[role=dialog]').count(),0)
+  await page.clock.runFor(600)
+  assert.ok(await page.evaluate(strip=>{
+    const ink=document.querySelector('#score i')
+    return ink.getAnimations({subtree:true}).includes(strip) && getComputedStyle(ink).visibility==='visible'
+  },strip))
 })
 
 test('terminal drop plays three descending notes after placement',async t=>{
@@ -99,7 +112,11 @@ test('tile highlights and rainbow score animate only with motion enabled',async 
   const moving=()=>page.evaluate(()=>[
     [...document.querySelectorAll('#board .gem')].some(gem=>
       ['::before','::after'].some(p=>getComputedStyle(gem,p).animationName!=='none')),
-    document.querySelector('#score').getAnimations().some(a=>a.effect.getTiming().iterations===Infinity)
+    document.querySelector('#score i').getAnimations({subtree:true}).some(a=>
+      a.animationName==='score-slide' && a.playState==='running' &&
+      a.effect.getTiming().iterations===Infinity && a.effect.getTiming().duration===8000 &&
+      a.effect.getKeyframes().some(k=>k.transform==='translateX(-75%)') &&
+      getComputedStyle(a.effect.target).maskImage!=='none')
   ])
   assert.deepEqual(await moving(),[true,true])
   await page.emulateMedia({reducedMotion:'reduce'})

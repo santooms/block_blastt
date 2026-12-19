@@ -149,6 +149,17 @@ strong{display:block;position:absolute;left:50%;transform:translateX(-50%) skew(
 #score{background:linear-gradient(90deg,#ffab91,#fff596,#92ffcc,#9eedff,#c6bcff,#ff94c3,#ffab91,#fff596,#92ffcc,#9eedff,#c6bcff,#ff94c3,#ffab91);background-size:200% 100%;background-clip:text;color:transparent;-webkit-text-stroke:.06em #010735;paint-order:stroke fill;animation:rainbow var(--rainbow,8s) linear infinite}
 /* Three continuous passes in the rainbow loop. The endpoints share a color. */
 @keyframes rainbow{to{background-position:300% 0}}
+@media (prefers-reduced-motion:no-preference){
+  #score.masked:not(.rolling){background:none;animation:none}
+  #score.masked i{position:absolute;inset:0;mask:var(--digits) center/100% 100%}
+  #score.masked.rolling i{visibility:hidden}
+  #score.masked i::before{
+    content:"";position:absolute;inset:0;width:400%;
+    background:linear-gradient(90deg,#ffab91,#fff596,#92ffcc,#9eedff,#c6bcff,#ff94c3,#ffab91) 0 0/25% 100%;
+    animation:score-slide var(--rainbow,8s) linear infinite
+  }
+}
+@keyframes score-slide{to{transform:translateX(-75%)}}
 .level .play header{flex-wrap:wrap}
 .level-title{top:0;font-size:min(8cqw,5.5cqh);text-transform:uppercase;white-space:nowrap}
 .progress{display:flex;width:100%;align-items:center;justify-content:center;gap:.6em;border:1px solid #009fff;box-shadow:inset 0 0 9px #006aff;background:#000c43;font-style:italic;font-size:min(4cqw,2.7cqh);padding:.35em;border-radius:.85em}
@@ -334,7 +345,7 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   100%{transform:translateX(110%);opacity:0}
 }
 #score.rolling span:first-child{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
-#score.rolling span:last-child:before{content:attr(data-digits)}
+#score.rolling span:last-of-type:before{content:attr(data-digits)}
 .no-moves{
   position:absolute;inset:40% -1% auto;z-index:5;pointer-events:none;
   padding:.4em 0;text-align:center;font-size:calc(var(--size)*.087);

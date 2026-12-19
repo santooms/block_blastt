@@ -25,7 +25,8 @@ for(const [score,best,name] of [[57,266,'download.png'],[1234567890123456,234567
       const proto=CanvasRenderingContext2D.prototype
       const fill=proto.fillText
       proto.fillText=function(text,x,y,...args){
-        window.labels.push({text:String(text),y})
+        // Record only the 1024x1536 score picture, not other canvases such as the score mask.
+        if(this.canvas.width===1024 && this.canvas.height===1536) window.labels.push({text:String(text),y})
         return fill.call(this,text,x,y,...args)
       }
     },{version:1,score,best,board,tray:[null,{shape:'box',color:1},null],sound:true,over:true,streak:0})

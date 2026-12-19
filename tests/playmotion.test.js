@@ -37,6 +37,12 @@ test('snapped line preview and progress have independent motion without committi
   await page.getByRole('button',{name:'Levels',exact:true}).click()
   await page.getByRole('button',{name:'Play Level 1'}).click()
   const meter=await moving(page,'.progress')
+  const pulse=()=>page.locator('.meter').evaluate(el=>
+    el.getAnimations({subtree:true}).filter(a=>a.animationName==='next-segment' &&
+      a.playState==='running' && a.effect.getTiming().duration===1650 &&
+      a.effect.getTiming().iterations===Infinity && a.effect.getKeyframes().some(k=>k.opacity==='0'))
+      .map(a=>a.effect.pseudoElement).sort())
+  assert.deepEqual(await pulse(),['::after','::before'])
   const b=await page.locator('#board').boundingBox()
   await page.locator('[data-slot="0"]').hover()
   await page.mouse.down()
@@ -53,6 +59,8 @@ test('snapped line preview and progress have independent motion without committi
   assert.equal(await page.locator('.projection > div').count(),0)
   assert.equal(await page.locator('#line-progress').textContent(),'0 / 2')
   assert.deepEqual({meter,sweep},{meter:true,sweep:true})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  assert.deepEqual(await pulse(),[])
 })
 
 test('touch feedback commits during hit stop, cancels shake and respects motion and sound',async t=>{

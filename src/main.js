@@ -219,24 +219,45 @@ export function mount(root,platform){
   }
   if(campaign.active && !level) saveLevels(storage,{...campaign,active:null})
   let rollFrame,notice
+  // Rasterize only the settled number. Keep the strip mounted across rolls.
+  function maskScore(score){
+    const ink=score.querySelector('i')
+    const style=getComputedStyle(score)
+    const d=devicePixelRatio
+    const canvas=document.createElement('canvas')
+    canvas.width=Math.round(parseFloat(style.width)*d)
+    canvas.height=Math.round(parseFloat(style.height)*d)
+    const ctx=canvas.getContext('2d')
+    if(!ctx || !('letterSpacing' in ctx) || !CSS.supports('mask-image','url("")')) return
+    ctx.scale(d,d)
+    ctx.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily
+    ctx.letterSpacing=style.letterSpacing
+    const m=ctx.measureText(score.textContent)
+    const baseline=(parseFloat(style.height)+m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)/2
+    if(!Number.isFinite(baseline)) return
+    ctx.fillText(score.textContent,parseFloat(style.paddingLeft),Math.round(baseline))
+    ink.style.setProperty('--digits','url('+canvas.toDataURL()+')')
+    score.classList.add('masked')
+  }
   function finishRoll(){
     cancelAnimationFrame(rollFrame)
     const score=find('#score.rolling')
     if(!score) return
     score.classList.remove('rolling')
-    score.textContent=score.textContent
+    score.querySelector('span[aria-hidden]').remove()
     delete score.dataset.shown
   }
   function countUp(from,to){
     const score=find('#score')
     if(!score || to<=from || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     // Keep the actual score accessible while the visual counter catches up.
-    const value=document.createElement('span')
-    value.textContent=fmt(to)
     const reel=document.createElement('span')
     reel.setAttribute('aria-hidden','true')
-    score.replaceChildren(value,reel)
+    score.querySelector('i').before(reel)
     score.classList.add('rolling')
+    const strip=score.querySelector('i').getAnimations({subtree:true}).find(a=>a.animationName==='score-slide')
+    const roll=score.getAnimations().find(a=>a.animationName==='rainbow')
+    if(strip && roll && strip.startTime!==null) roll.startTime=strip.startTime
     const start=performance.now()
     const duration=Math.min(950,150+14*(to-from))
     let last=from
@@ -329,7 +350,7 @@ export function mount(root,platform){
     screen(name,`<section class="play">
       <header>${round('home','Home')}
       ${isLevel?'<strong class="level-title">Level '+level.id+'</strong>':
-        '<small>'+svg('crown')+' <span id="best"></span></small><strong id="score"></strong>'}
+        '<small>'+svg('crown')+svg('crown')+' <span id="best"></span></small><strong id="score"><span></span><i aria-hidden="true"></i></strong>'}
       ${sound()}${round('restart','Restart')}
       ${isLevel?'<div class="progress">Lines <b id="line-progress"></b><div class="meter"></div></div>':''}</header>
       <div class="well"><div id="board"></div><div id="overlay"></div><div class="projection"></div></div>
@@ -351,7 +372,7 @@ export function mount(root,platform){
       find('.meter').innerHTML=Array.from({length:s.target},(_,i)=>'<i class="'+(i<s.lines?'full':'')+'"></i>').join('')
     }
     else{
-      find('#score').textContent=fmt(s.score)
+      find('#score span').textContent=fmt(s.score)
       find('#best').textContent=fmt(s.best)
       const width=find('#board').offsetWidth
       for(const [selector,ratio] of [['#score',.39],['small',.16]]){
@@ -360,6 +381,7 @@ export function mount(root,platform){
         const max=selector==='small' && label.offsetTop>0.55*label.parentElement.clientHeight ? width*.28 : width*ratio
         if(label.scrollWidth>max) label.style.fontSize=parseFloat(getComputedStyle(label).fontSize)*max/label.scrollWidth+'px'
       }
+      maskScore(find('#score'))
     }
     find('#board').innerHTML=s.board.map(c=>'<div>'+tile(c)+'</div>').join('')
     find('.tray').classList.toggle('dealing',deal)

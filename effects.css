@@ -84,8 +84,21 @@
     opacity:var(--lights,1);
     animation:edge-run var(--edge,7.2s) linear infinite
   }
+  .play .well::before,.play .well::after {
+    offset-path:none;
+    left:-6px;top:-8px;
+    --side:calc(var(--size) + 12px);
+    --r:calc(var(--side) * .04);
+    --far:calc(var(--side) - var(--r));
+    animation-name:orbit
+  }
   .well::after {animation-delay:calc(var(--edge,7.2s) * -.5)}
-  .play small svg {animation:prize-spark 3.6s ease-in-out infinite;transform-origin:50% 75%}
+  .play small svg {animation:prize-spark 3.6s ease-in-out infinite,prize-light 3.6s steps(1,end) infinite;transform-origin:50% 75%;filter:drop-shadow(0 0 1px orange)}
+  .play small svg+svg {
+    display:block;position:absolute;left:0;
+    filter:brightness(1.55) drop-shadow(0 0 6px gold);
+    animation-name:prize-spark,prize-flash
+  }
   .progress {position:relative;overflow:hidden}
   .progress::after {
     content:"";position:absolute;inset:0;pointer-events:none;
@@ -94,7 +107,18 @@
   }
   .meter .full {box-shadow:0 0 7px #00caff,inset 0 0 3px white}
   .meter i:not(.full):first-child,.meter .full + :not(.full) {
+    position:relative;
+    box-shadow:none
+  }
+  :is(.meter i:not(.full):first-child,.meter .full + :not(.full))::before,
+  :is(.meter i:not(.full):first-child,.meter .full + :not(.full))::after {
+    content:"";position:absolute;inset:0;border-radius:inherit;
+    box-shadow:inset 0 0 5px #2980ff;
     animation:next-segment 1.65s ease-in-out infinite
+  }
+  :is(.meter i:not(.full):first-child,.meter .full + :not(.full))::after {
+    box-shadow:inset 0 0 7px #00dbff;
+    animation-delay:-.825s
   }
   .tray [data-slot="0"] {--beat:0ms;--tilt:-13deg}
   .tray [data-slot="1"] {--beat:70ms;--tilt:6deg}
@@ -132,17 +156,31 @@
   }
   .no-moves::after {top:auto;bottom:-3px;animation-direction:reverse}
 }
+/* Each quarter consists of a straight .92 side and a .04-radius quarter circle. */
+@keyframes orbit {
+  0% {transform:translate(-50%,0) translate(var(--r),var(--r)) rotate(0deg) translateY(calc(-1 * var(--r)))}
+  23.401765% {transform:translate(-50%,0) translate(var(--far),var(--r)) rotate(0deg) translateY(calc(-1 * var(--r)))}
+  25% {transform:translate(-50%,0) translate(var(--far),var(--r)) rotate(90deg) translateY(calc(-1 * var(--r)))}
+  48.401765% {transform:translate(-50%,0) translate(var(--far),var(--far)) rotate(90deg) translateY(calc(-1 * var(--r)))}
+  50% {transform:translate(-50%,0) translate(var(--far),var(--far)) rotate(180deg) translateY(calc(-1 * var(--r)))}
+  73.401765% {transform:translate(-50%,0) translate(var(--r),var(--far)) rotate(180deg) translateY(calc(-1 * var(--r)))}
+  75% {transform:translate(-50%,0) translate(var(--r),var(--far)) rotate(270deg) translateY(calc(-1 * var(--r)))}
+  98.401765% {transform:translate(-50%,0) translate(var(--r),var(--r)) rotate(270deg) translateY(calc(-1 * var(--r)))}
+  100% {transform:translate(-50%,0) translate(var(--r),var(--r)) rotate(360deg) translateY(calc(-1 * var(--r)))}
+}
 @keyframes edge-run {to{offset-distance:100%}}
+@keyframes prize-light {0%,87.5%,100%{opacity:1}70%{opacity:0}}
+@keyframes prize-flash {0%,87.5%,100%{opacity:0}70%{opacity:1}}
 @keyframes prize-spark {
-  0%,65%,100% {transform:rotate(0);filter:drop-shadow(0 0 1px orange)}
-  75% {transform:rotate(-14deg) scale(1.32);filter:brightness(1.55) drop-shadow(0 0 6px gold)}
+  0%,65%,100% {transform:rotate(0)}
+  75% {transform:rotate(-14deg) scale(1.32)}
   85% {transform:rotate(10deg) scale(1.1)}
 }
 @keyframes gauge-sheen {
   0%,42% {transform:translateX(-72%)}
   90%,100% {transform:translateX(72%)}
 }
-@keyframes next-segment {50%{box-shadow:inset 0 0 7px #00dbff}}
+@keyframes next-segment {50%{opacity:0}}
 @keyframes deal-in {
   from {transform:translateY(30%) rotate(var(--tilt)) scale(.55);filter:brightness(1.7) drop-shadow(0 0 10px cyan)}
   58% {transform:translateY(-9%) scale(1.13)}
@@ -158,3 +196,5 @@
   22% {background:#fff6b8c9;box-shadow:0 0 13px gold,inset 0 0 9px white}
 }
 @keyframes warning-beam {from{background-position:-56% 0}to{background-position:156% 0}}
+
+@media (prefers-reduced-motion:reduce){.play small svg+svg{display:none}}
