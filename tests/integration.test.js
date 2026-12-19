@@ -63,7 +63,7 @@ test('AC2/4/10/16/19/20 interrupted drags and reload retain only committed moves
   const page=await launch(t,run)
   await click(page,'Endless')
   assert.ok(!await button(page,'Share Score').isVisible())
-  await drag(page,0,0,0)
+  // AC30 would assist an overlapping drop to a free neighbour; keep the off-board one.
   await drag(page,0,-1,0)
   await page.evaluate(()=>document.addEventListener('gotpointercapture',event=>{
     window.capture={target:event.target,id:event.pointerId}

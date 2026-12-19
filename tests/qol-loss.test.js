@@ -8,6 +8,12 @@ const checker=()=>Array.from({length:64},(_,i)=>(i+(i>>3))%2)
 const click=(page,name)=>page.getByRole('button',{name,exact:true}).click()
 const read=(page,key)=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
 const banner=page=>page.getByText('Out of moves',{exact:true})
+// Web Animations follow the real timeline, not page.clock. Check that the
+// banner is scheduled to appear 1.5 s after the drop and play for 1.1 s.
+async function scheduled(page){
+  const timings=await banner(page).evaluate(el=>el.getAnimations().map(a=>a.effect.getTiming()))
+  return timings.some(t=>Number(t.delay)===1500&&Number(t.duration)===1100)
+}
 async function shown(locator){
   if(!await locator.count())return false
   return locator.first().evaluate(el=>{
@@ -93,13 +99,10 @@ test('AC32 blocked Endless freezes now, pauses 1.5s, banners 1.1s and then revea
   assert.equal(await shown(page.getByRole('dialog')),false,'results must wait for the banner')
   await page.clock.runFor(200)
   assert.equal(await banner(page).count(),1)
-  assert.ok(await shown(banner(page)))
-  const durations=await banner(page).evaluate(el=>el.getAnimations().map(a=>a.effect.getTiming().duration))
-  assert.ok(durations.some(duration=>Number(duration)===1100),
-    'banner animation duration should be 1100ms: '+JSON.stringify(durations))
+  assert.ok(await scheduled(page),'banner must start at 1.5 s and last 1.1 s')
   await page.clock.runFor(1500+1100+115+100-1600)
   assert.equal(await page.getByRole('dialog').count(),1)
-  assert.ok(await shown(page.getByRole('dialog')))
+  assert.ok(await page.getByRole('dialog').isVisible())
 })
 
 test('AC32 reduced motion keeps the 1.5s blocked pause before the banner',async t=>{
@@ -111,7 +114,7 @@ test('AC32 reduced motion keeps the 1.5s blocked pause before the banner',async 
   assert.equal(await shown(banner(page)),false)
   await page.clock.runFor(200)
   assert.equal(await banner(page).count(),1)
-  assert.ok(await shown(banner(page)))
+  assert.ok(await scheduled(page),'banner must start at 1.5 s and last 1.1 s')
 })
 
 test('AC32 blocked Level 2 pauses, opens failure and clears active while keeping passes',async t=>{
@@ -126,7 +129,7 @@ test('AC32 blocked Level 2 pauses, opens failure and clears active while keeping
   await page.clock.runFor(1400)
   assert.equal(await shown(banner(page)),false)
   await page.clock.runFor(200)
-  assert.ok(await shown(banner(page)))
+  assert.ok(await scheduled(page),'banner must start at 1.5 s and last 1.1 s')
   await page.clock.runFor(1500)
   assert.ok(await page.getByRole('button',{name:'Retry',exact:true}).isVisible())
   const saved=await read(page,levels)

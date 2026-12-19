@@ -134,7 +134,10 @@ test('touch feedback commits during hit stop, cancels shake and respects motion 
     const s=await page.locator('[data-slot="'+slot+'"]').boundingBox()
     await touch('touchStart',s.x+s.width/2,s.y+s.height/2)
     const b=await page.locator('#board').boundingBox()
-    await touch('touchMove',b.x+b.width*7.5/8,b.y+(row+1)*b.width/8+22)
+    const unit=b.width/8
+    const viewport=await page.evaluate(()=>innerHeight)
+    const gap=Math.min(Math.min(84,Math.max(48,1.5*unit)),Math.max(0,viewport-(b.y+b.height)-26))
+    await touch('touchMove',b.x+b.width*7.5/8,b.y+(row+1)*unit+gap)
     await touch('touchEnd')
   }
   await play()
