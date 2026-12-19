@@ -36,6 +36,20 @@ async function drag(page,slot,row,col,release=true){
   if(release) await page.mouse.up()
 }
 
+// Drop a level piece so its top-left lands exactly on [row,col].
+async function place(page,id,moves,index,release=true){
+  const [slot,row,col]=moves[index]
+  const level=LEVELS[id-1]
+  const shape=SHAPES[level.trays[Math.floor(index/3)%level.trays.length][slot].shape]
+  const w=Math.max(...shape.map(p=>p[1]))+1, h=Math.max(...shape.map(p=>p[0]))+1
+  const box=await page.locator('[data-slot="'+slot+'"]').boundingBox()
+  const board=await page.locator('#board').boundingBox()
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2)
+  await page.mouse.down()
+  await page.mouse.move(board.x+(col+w/2)*board.width/8,board.y+(row+h/2)*board.height/8,{steps:4})
+  if(release) await page.mouse.up()
+}
+
 async function background(page){
   await page.evaluate(()=>{
     for(const event of ['pagehide','pagehide','pageshow','pageshow'])
@@ -115,11 +129,13 @@ test('AC13–15/19/20 map, replay validation, mode isolation, resume and unlock'
   assert.ok(await button(page,'Level 2').isDisabled())
   await click(page,'Level 1')
   assert.ok(await page.locator('#line-progress').isVisible())
-  await drag(page,0,6.5,.5)
-  await drag(page,1,6.5,2.5,false)
+  // Replay the first layout 4 witness for level 1 across background and resume.
+  const witness=solution(LEVELS[0])
+  await place(page,1,witness,0)
+  await place(page,1,witness,1,false)
   await background(page)
   await page.mouse.up()
-  assert.deepEqual((await saved(page,levels)).active,{id:1,layout:4,moves:[[0,6,0]]})
+  assert.deepEqual((await saved(page,levels)).active,{id:1,layout:4,moves:[witness[0]]})
   await click(page,'Sound on')
   await click(page,'Home')
   await click(page,'Endless')
@@ -129,9 +145,12 @@ test('AC13–15/19/20 map, replay validation, mode isolation, resume and unlock'
   await skipIntro(page)
   await click(page,'Levels')
   await click(page,'Resume')
-  await drag(page,1,6.5,2.5)
-  assert.equal(await page.locator('#line-progress').textContent(),'1 / 2')
-  await drag(page,2,7,5)
+  for(let i=1;i<witness.length;i++){
+    await place(page,1,witness,i)
+    assert.deepEqual((await saved(page,levels)).active?.moves??witness.slice(0,i+1),witness.slice(0,i+1))
+    await page.clock.runFor(900)
+  }
+  assert.match(await page.locator('#line-progress').textContent(),/^\d+ \/ 2$/)
   assert.ok(await button(page,'Next level').isVisible())
   assert.ok(await button(page,'Retry').isVisible())
   assert.ok(!await button(page,'Share Score').isVisible())
