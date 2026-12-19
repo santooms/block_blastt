@@ -36,11 +36,14 @@ test('Match-3 is a round Home button that leaves the logo, Endless and Levels un
   await check()
 })
 
-test('Match-3 opens Level 1, restarts, returns Home and leaves saves untouched',async t=>{
+test('Match-3 opens LEVEL 1, restarts, returns Home and leaves saves untouched',async t=>{
   const {page}=await open(t)
   const before=await page.evaluate(()=>[localStorage.getItem('burst-grid.v1'),localStorage.getItem('burst-grid.levels.v1')])
   await button(page,'Match-3').click()
-  assert.ok(await page.getByText('Level 1',{exact:true}).first().isVisible())
+  const title=page.locator('.m3-top strong.level-title')
+  assert.equal(await title.innerText(),'LEVEL 1')
+  assert.ok(await title.isVisible())
+  assert.equal(overlap(await title.boundingBox(),await page.locator('.m3-tools').boundingBox()),false)
   assert.ok(await page.getByLabel('Match-3 board').isVisible())
   assert.equal(await page.locator('.m3-token').count(),56)
   await button(page,'Restart').click()

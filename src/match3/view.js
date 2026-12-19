@@ -499,25 +499,38 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     if(wave.refunds>0) after(reducedMotion?0:620,()=>{shownMoves+=wave.refunds;pulse(movesBox);hud()})
   }
 
-  function showLoss(){
-    cue('m3Fail')
-    panel=document.createElement('div')
-    panel.className='m3-panel'
-    panel.setAttribute('role','dialog')
-    panel.setAttribute('aria-label','Round failed')
-    panel.innerHTML=`<strong>Out of moves</strong><p>Score <b>${fmt(state.score)}</b></p><div><button data-m3="replay">Retry</button><button data-action="home">Home</button></div>`
-    play.append(panel)
-    panel.querySelector('[data-m3="replay"]').focus()
+  function closeResult(){
+    if(!panel)return
+    panel.remove()
+    panel=null
+    play.inert=false
+    const header=container.querySelector('.m3-top')
+    if(header) header.inert=false
   }
-  function showWin(){
-    cue('m3Victory')
-    panel=document.createElement('div')
-    panel.className='m3-panel'
-    panel.setAttribute('role','dialog')
-    panel.setAttribute('aria-label','Level Complete')
-    panel.innerHTML=`<strong>Level Complete</strong><p>Score <b>${fmt(state.score)}</b></p><p>Target <b>${fmt(state.target)}</b></p><p>Above target <b>+${fmt(state.score-state.target)}</b></p><div><button data-m3="replay">Replay</button><button disabled>Next</button><button data-action="home">Home</button></div>`
-    play.append(panel)
-    panel.querySelector('[data-m3="replay"]').focus()
+  function showResult(won){
+    cue(won?'m3Victory':'m3Fail')
+    const heading=won?'LEVEL PASSED!':'Out of moves'
+    panel=document.createElement('section')
+    panel.className='shade presented m3-result'
+    panel.dataset.outcome=won?'won':'lost'
+    panel.innerHTML=`<div class="m3-panel" role="dialog" aria-modal="true" aria-label="${heading}">
+      <h2>${heading}</h2>
+      ${won?'':`<p>Score <b>${fmt(state.score)}</b></p>`}
+      <button class="action" data-m3="replay">${won?'Replay':'Retry'}</button>
+      ${won?'<button class="action" disabled>Next</button>':''}
+      <button class="action alt" data-action="home">Home</button>
+    </div>`
+    play.inert=true
+    const header=container.querySelector('.m3-top')
+    if(header) header.inert=true
+    const host=container.closest('#app')??container
+    host.append(panel)
+    const replay=panel.querySelector('[data-m3="replay"]')
+    replay.addEventListener('click',()=>{
+      restart()
+      board.focus({preventScroll:true})
+    },{once:true})
+    if(!container.inert) replay.focus({preventScroll:true})
   }
 
   function settle(result){
@@ -535,7 +548,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     after(reducedMotion?0:1000,()=>{
       shownScore=state.score
       shownMoves=state.moves
-      state.phase==='complete'?showWin():showLoss()
+      showResult(state.phase==='complete')
       hud()
     })
   }
@@ -565,8 +578,6 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   board.addEventListener('lostpointercapture',onPointerCancel,{signal:lifetime.signal})
   board.addEventListener('keydown',onKeyDown,{signal:lifetime.signal})
   window.addEventListener('blur',cancelDrag,{signal:lifetime.signal})
-  play.addEventListener('click',e=>{if(e.target.closest('[data-m3="replay"]')) restart()},{signal:lifetime.signal})
-
   function restart(){
     reveal()
     motions.clear()
@@ -574,8 +585,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     cancelAnimationFrame(frame)
     frame=0
     cancelDrag()
-    panel?.remove()
-    panel=null
+    closeResult()
     play.querySelectorAll('.m3-award,.m3-fly').forEach(el=>el.remove())
     note.textContent=''
     board.classList.remove('returning')
@@ -598,6 +608,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     queue=[]
     cancelAnimationFrame(frame)
     lifetime.abort()
+    closeResult()
     play.remove()
   }
 

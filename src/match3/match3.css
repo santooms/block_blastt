@@ -5,9 +5,9 @@
 .m3-top,.m3-hud{display:flex;align-items:center;justify-content:space-between}
 .m3-top{margin-bottom:2.8cqw}
 .m3-top .m3-tools{display:flex;gap:2cqw}
-.m3-top h2{position:absolute;left:50%;translate:-50%;font-size:7.5cqw;letter-spacing:-.05em;font-weight:1000;font-style:italic;text-shadow:0 .45cqw #437dee,0 .9cqw .4cqw #001052;margin:0;white-space:nowrap}
+.m3-top .level-title{top:auto;font-size:8cqw}
 .m3-top .round{width:clamp(32px,9cqw,54px);font-size:clamp(16px,4.2cqw,25px)}
-.m3-hud,.m3-frame,.m3-panel{background:#051643;border:1px solid #45c8ff;box-shadow:inset 0 0 1.5cqw #0b59c7,0 .6cqw 1.5cqw #00166499;border-radius:3cqw}
+.m3-hud,.m3-frame{background:#051643;border:1px solid #45c8ff;box-shadow:inset 0 0 1.5cqw #0b59c7,0 .6cqw 1.5cqw #00166499;border-radius:3cqw}
 .m3-hud{padding:1.7cqw 2cqw;margin-bottom:2cqw;font-size:4cqw;font-style:italic;line-height:6cqw;text-shadow:0 .25cqw .3cqw #001546,0 0 .6cqw #01083b}
 .m3-track{width:68%;height:6.4cqw;display:grid;place-items:center;position:relative;overflow:hidden;background:#020d32;border-radius:4cqw;box-shadow:inset 0 0 1cqw #1e6ed2}
 .m3-fill{position:absolute;inset:0;clip-path:inset(0 var(--gap,100%) 0 0 round 4cqw);transition:clip-path 240ms;background:linear-gradient(#fff5,transparent 45%,#07105933),linear-gradient(90deg,#ad50ff,#22e3ff,#8dea22,#ffcf21,#ff8823,#ad50ff);background-size:100%,200%;animation:m3-flow 6s linear infinite}
@@ -48,10 +48,14 @@
 .m3-note{font-size:3.4cqw;line-height:6cqw;height:6cqw;margin-top:2cqw;text-shadow:0 2px 2px #092477;color:#e0f7ff}
 .pulse{animation:m3-arrive 240ms ease-out}
 @keyframes m3-arrive{50%{scale:1.06;filter:brightness(1.3)}}
-.m3-panel{position:absolute;z-index:6;inset:50% auto auto 50%;translate:-50% -50%;padding:5cqw;width:82%;font-size:4cqw;box-shadow:0 0 0 120vmax #00092abb}
-.m3-panel strong{display:block;font-size:6cqw;color:#ffe56a}
-.m3-panel button{display:inline-flex;background:#1254bc;border:1px solid #50ceff;padding:2cqw 4cqw;border-radius:5cqw;margin:1cqw;font:inherit}
-.m3-panel button[disabled]{opacity:.45}
+.m3-result{z-index:5}
+.m3-result .m3-panel p{margin:0;font-size:clamp(16px,5cqmin,26px);font-style:italic}
+.m3-result .action:disabled{opacity:.5;filter:grayscale(.65)}
+.m3-result .action:disabled:after{display:none}
+@media(max-height:360px){
+  .shade.m3-result [role=dialog]{gap:6px;padding:12px}
+  .shade.m3-result h2{margin:0}
+}
 @media(prefers-reduced-motion:reduce){.m3 *,.m3-token:after{transition:none!important;animation:none!important}.m3-token.pop{animation:none;opacity:0}}
 /* Home entry: a round button stacked under the music button, beside it on wide screens. */
 .launch .top [data-action=match3]{top:calc(200% + 12px);right:0}
