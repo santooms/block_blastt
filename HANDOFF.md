@@ -2,7 +2,7 @@
 
 **Live** · Android 1.0 (1) is published to Google Play closed testing (Alpha) from tag `v1.0.0-1`. Production access requires 12 or more testers opted in continuously for 14 days. See [Play Store status](PLAY_STORE.md).
 
-**Next step** · Check the Privacy link on a phone, then resolve the two browser checks below. `main` is ahead of the live build. It adds a Privacy button that opens the hosted policy, which ships in the next Play upload (1.0.1, version code 2). The Windows preview is usable locally and has not been distributed.
+**Next step** · Check the Privacy link on a phone, then resolve the remaining browser check below. `main` is ahead of the live build. It adds a Privacy button that opens the hosted policy and the phone heat and freeze fixes below, which ship in the next Play upload (1.0.1). The Windows preview is usable locally and has not been distributed.
 
 ## Current builds
 
@@ -16,7 +16,8 @@ These hashes identify the source that produced the binaries. History was rewritt
 
 ## Release checks
 
-- **Browser** · The Windows candidate run passed 134 checks and failed the same two cases seen before Windows packaging. [feedback.test.js](tests/feedback.test.js) reports low color variation along the menu’s top edge at 360×646. [playtest.test.js](tests/playtest.test.js) expects the maximum score width to be 1.8 times its opening width. Check that expectation against the supplied 108% starting scale before changing layout or tests. Preserve the supplied defaults and investigate both failures independently.
+- **Browser** · The Windows candidate run passed 134 checks and failed the same two cases seen before Windows packaging. [feedback.test.js](tests/feedback.test.js) reports low color variation along the menu’s top edge at 360×646. The [playtest.test.js](tests/playtest.test.js) score-width case now measures from the supplied 108% starting scale and passes. The menu-edge case still fails and needs its own investigation. Preserve the supplied defaults.
+- **Performance** · `main` fixes the results screen freezing after share, save or app switch. It lightens clear and combo effects and replaces idle repainting loops with transform and opacity motion. Map and play decorations run once and then rest. Weak devices get static decoration. The animated logo is 6 fps at about 1 MB. On a 4× throttled phone trace, idle CPU on the map, Endless, Levels and Home fell from 59–98% to about 1%. Still open: the glowing dialog titles (about 61% CPU), the Home mist and stars, and a short stall on the first board fill. Confirm heat on a real phone.
 - **Android** · The bundle signature and structure were checked. Native sharing now checks for a receiving app before opening the chooser. 1.0 (1) is in closed testing. Physical-phone checks, the next build's upgrade check and fresh review are still open. See [Play Store status](PLAY_STORE.md).
 - **Windows** · The live window, packaging and standalone navigation were checked. The installer is unsigned and has not been run. Independent review withheld S3 approval. The last verified S3 is v17 at `4e93a02`.
 - **Workflow** · Follow [AGENTS.md](AGENTS.md), [SPEC.md](SPEC.md) and the [acceptance checklist](.agents/acceptance.md). Keep routine checks focused. Use the full release workflow for promotion. Never commit signing material or credentials.
