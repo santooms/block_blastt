@@ -651,9 +651,7 @@ button.pressed:enabled{filter:brightness(1.32) saturate(1.2)}
 @media(prefers-reduced-motion:no-preference){
   .action.pressed:enabled,.round.pressed:enabled{scale:.9;transition-duration:.055s}
   .action.pressed:after{animation:trigger-sheen .33s ease-out both}
-  .ghost{animation:lift-in .19s ease-out}
 }
-@keyframes lift-in{from{scale:.74;filter:brightness(1.6)}65%{scale:1.08}}
 
 /* The music preference is independent of master mute. */
 .launch .top [data-action=music]{top:calc(100% + 6px);right:0}

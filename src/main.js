@@ -139,15 +139,6 @@ async function downloadPoster(state){
   return new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
 }
 
-// The engine reports exhaustion immediately. Keep the tray interactive
-// until the player tries a remaining piece on the blocked board.
-function deferLoss(state){
-  if(!state.over || state.status==='won') return state
-  const waiting={...state,over:false,pending:true}
-  if(state.status==='lost') waiting.status='playing'
-  return waiting
-}
-
 function restoreCampaign(data){
   const active=data.active
   if(!active || (active.id>1 && !data.passed[active.id-2])) return null
@@ -159,8 +150,8 @@ function restoreCampaign(data){
     run=playLevel(run,...move)?.run
     if(!run) return null
   }
-  if(active.pending) return run.status==='lost'?deferLoss(run):null
-  return run.status==='playing'?run:null
+  // AC32: legacy pending runs are finalized. Earned passes stay.
+  return !active.pending && run.status==='playing'?run:null
 }
 
 function usable(state){
@@ -183,6 +174,12 @@ export function mount(root,platform){
   const saved=load(storage)
   const restoring=usable(saved)
   let endless=restoring?saved:fresh(Math.random)
+  // AC32: a legacy pending run is finalized on load.
+  if(endless.pending){
+    delete endless.pending
+    endless.over=true
+    save(storage,endless)
+  }
   // Other modes can save the starter tray before Endless is ever opened.
   const openedKey='burst-grid.endless-opened.v1'
   let firstEndless=!endless.score && !endless.board.some(Boolean)
@@ -215,7 +212,6 @@ export function mount(root,platform){
       try { storage.setItem(openedKey,firstEndless?'no':'yes') } catch {}
     }
     const active=level?.status==='playing'?{id:level.id,moves:level.moves}:null
-    if(active && level.pending) active.pending=true
     if(active && level.id<=15 && !level.legacy) active.layout=level.layout
     saveLevels(storage,{...campaign,active})
   }
@@ -825,25 +821,44 @@ export function mount(root,platform){
     find('.projection').replaceChildren()
     if(slot.hasPointerCapture(id)) slot.releasePointerCapture(id)
   }
-  function move(e){
+  // AC30: within 1.25 cells, prefer distance, then the current target, then row and column.
+  const closer=(a,b)=>Math.abs(a[0]-b[0])>1e-6?a[0]<b[0]:a[1]!==b[1]?a[1]<b[1]:a[2]!==b[2]?a[2]<b[2]:a[3]<b[3]
+  const within=([r,c],fy,fx)=>(fy-r)**2+(fx-c)**2<=1.5625+1e-6
+  function resolve(fy,fx){
+    const state=current(), row=Math.round(fy), col=Math.round(fx)
+    if(preview(state,drag.index,row,col)) return [row,col]
+    if(!drag.onBoard) return null
+    let best=null,rank
+    for(let r=row-1;r<=row+1;r++)for(let c=col-1;c<=col+1;c++){
+      if(!within([r,c],fy,fx) || !preview(state,drag.index,r,c)) continue
+      const next=[(fy-r)**2+(fx-c)**2,drag.target?.[0]===r&&drag.target?.[1]===c?0:1,r,c]
+      if(!best || closer(next,rank)){best=[r,c];rank=next}
+    }
+    return best
+  }
+  function move(e,release=false){
     if(!drag || e.pointerId!==drag.id) return
     const {ghost,w,h,index,rect}=drag
     const unit=rect.width/8
     const x=e.clientX-w*unit/2
-    // Keep the last row reachable without dragging into the system gesture area.
-    const gap=Math.min(22, Math.max(0,innerHeight-rect.bottom-26))
+    // AC31: lift touch pieces clearly above the finger, but keep row eight reachable.
+    const gap=Math.min(Math.min(84,Math.max(48,1.5*unit)),Math.max(0,innerHeight-rect.bottom-26))
     const y=e.clientY-h*unit/2-(e.pointerType==='touch'?h*unit/2+gap:0)
-    const row=Math.round((y-rect.top)/unit), col=Math.round((x-rect.left)/unit)
+    const fy=(y-rect.top)/unit, fx=(x-rect.left)/unit
     const centerY=y+h*unit/2
     drag.onBoard=e.clientX>=rect.left && e.clientX<rect.right && centerY>=rect.top && centerY<rect.bottom
     ghost.style.translate=x+'px '+y+'px'
-    // Keep the continuous ghost position, but let the snapped light wave
-    // finish even when the pointer moves around inside the same cell.
-    if(row===drag.row && col===drag.col) return
-    drag.row=row
-    drag.col=col
-    const hint=preview(current(),index,row,col)
-    drag.drop=hint?[index,row,col]:null
+    // A release within 0.2 cells of the last preview keeps that legal target.
+    const steady=release && drag.target && Math.hypot(fy-drag.fy,fx-drag.fx)<=.2 &&
+      within(drag.target,fy,fx) && preview(current(),index,...drag.target)
+    const target=steady?drag.target:resolve(fy,fx)
+    drag.fy=fy
+    drag.fx=fx
+    // Keep the snapped light wave running while the resolved target is unchanged.
+    if(target?.[0]===drag.target?.[0] && target?.[1]===drag.target?.[1]) return
+    drag.target=target
+    const hint=target && preview(current(),index,...target)
+    drag.drop=hint?[index,...target]:null
     const projection=find('.projection')
     projection.replaceChildren()
     if(!hint) return
@@ -894,21 +909,14 @@ export function mount(root,platform){
   listen(root,'pointerup',e=>{
     if(!drag || drag.id!==e.pointerId) return
     if(!drag.slot.hasPointerCapture(e.pointerId)) return cancel()
-    move(e)
-    const {drop,onBoard,startX,startY,index}=drag
+    move(e,true)
+    const {drop,startX,startY,index}=drag
     const challenge=view==='level'
+    // AC31: a touch must travel more than 3 CSS px before it can place a piece.
+    const still=e.pointerType==='touch' && Math.hypot(e.clientX-startX,e.clientY-startY)<=3
     cancel()
-    if(!drop){
+    if(!drop || still){
       uiAudio.returnPiece?.()
-      if(current().pending && onBoard && Math.hypot(e.clientX-startX,e.clientY-startY)>3){
-        const state=current()
-        delete state.pending
-        state.over=true
-        if(challenge) state.status='lost'
-        persist()
-        finishRoll()
-        showOutcome(challenge,0)
-      }
       return
     }
     const color=current().tray[index].color
@@ -917,11 +925,11 @@ export function mount(root,platform){
     const result=challenge?playLevel(level,...drop):place(endless,...drop,Math.random)
     if(!result) return
     if(challenge){
-      level=deferLoss(result.run)
+      level=result.run
       if(level.status==='won') campaign.passed[level.id-1]=true
     }else{
       const record=result.state.score>endless.best
-      endless=deferLoss(result.state)
+      endless=result.state
       if(record) endless.newRecord=true
     }
     persist()
@@ -935,7 +943,9 @@ export function mount(root,platform){
       try { platform.haptic?.(kind) } catch {} // Device feedback cannot block results.
     }
     if(current().over){
-      const delay=reducedMotion.matches?445:result.event.cleared.length?780:460
+      const won=challenge && level.status==='won'
+      // AC32: hold the blocked board for 1.5 s before Out of moves. Wins keep their timing.
+      const delay=!won?1500:reducedMotion.matches?445:result.event.cleared.length?780:460
       showOutcome(challenge,delay)
     }
   })
@@ -949,12 +959,14 @@ export function mount(root,platform){
       notice.className='no-moves'
       notice.setAttribute('role','status')
       notice.textContent='Out of moves'
+      // Stay hidden through the pause in both motion modes.
+      notice.style.opacity='0'
       find('.well').append(notice)
       const flash=notice.animate(calm?[{opacity:1},{opacity:1}]:[
         {opacity:0,scale:'.7'}, {opacity:1,scale:'1.07',offset:.14},
         {opacity:1,scale:'1',offset:.23},{opacity:1,scale:'1',offset:.9},
         {opacity:0,scale:'1'}
-      ],{delay,duration:1100,fill:'backwards'})
+      ],{delay,duration:1100})
       const banner=notice
       flash.onfinish=()=>banner.remove()
       delay+=1100
