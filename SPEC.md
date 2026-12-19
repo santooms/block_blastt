@@ -237,8 +237,8 @@ The owner removed Overdrive and its three-second free play from this version. Re
   - On the fifth wave only, the same blast and colour signatures carry a short rising cadence that resolves into a major chord. It starts on the hit without a second blast, swell or pause.
   - Tier 2 adds a softer octave layer. Consecutive waves rise one semitone each, up to +3.
   - Each wave shows Burst Grid's praise label with the same classes and animation: "Good!" for a single group in the first wave, "Great!" for other waves up to the third, "Amazing!" from the fourth wave. Reduced motion shows no label.
-  - A soft bubbling sweep follows each score flight for 850 ms. At most two sweeps play at once, and the gold chime has priority.
-  - Also: score arrival, clear chord, a victory flourish and the shared Levels fail(0) and almost() cues for M3-08. All respect mute.
+  - A soft bubbling sweep follows each score flight for 850 ms. At most two sweeps play at once, and the refund ping has priority.
+  - Also: score arrival, the M3-10 jackpot when the goal is reached, a victory flourish and the shared Levels fail(0) and almost() cues for M3-08. All respect mute.
   - Every outcome must still read clearly with audio muted.
 
 ### Shared contract (S1)

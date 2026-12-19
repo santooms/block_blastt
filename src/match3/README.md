@@ -6,7 +6,8 @@ A self-contained mode that runs inside Burst Grid and reuses its shared assets. 
 | --- | --- |
 | `engine.js` | Pure rules: deal, shift, groups, scoring, upgrades, cascades, refunds, win, loss and shuffles. Randomness is injected. No DOM, clock or audio. |
 | `view.js` | The board screen. It replays the engine's wave records and drives time only through `requestAnimationFrame`. |
-| `audio.js` | `match3Cues({tone,withAudio})`, the Match-3 sound cues. |
+| `audio.js` | `match3Cues({tone,withAudio,blast,effect})`, the Match-3 sound cues: mono wave blasts with per-colour signatures, the chain and match-size ladders, hover, pickup and thud. |
+| `payoffs.js` | The goal-reached jackpot, a pre-rendered stereo PCM16 sample played through the shared `effect()` hook. |
 | `index.js` | Host adapter: `match3Button()` and `openMatch3(container,{createAudio,sound,reducedMotion,rng})`. |
 | `match3.css` | All Match-3 styles, including the Home button position. |
 
@@ -23,4 +24,4 @@ Buttons with `data-action="home"` are left to the host, so Home and Android Back
 
 ## Turning it into a separate game
 
-Give `openMatch3` a page with the sky background, `style.css` for the shared buttons, `match3.css`, and any `createAudio(extend)` that provides `tone` and `withAudio`. The engine and its tests (`tests/match3.test.js`) need nothing else.
+Give `openMatch3` a page with the sky background, `style.css` for the shared buttons, `match3.css`, and any `createAudio(extend)` that provides `tone`, `withAudio`, `blast` and `effect`. The engine and its tests (`tests/match3.test.js`) need nothing else.
