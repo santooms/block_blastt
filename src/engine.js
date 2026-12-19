@@ -17,7 +17,12 @@ export function hasMove(board,tray){
   return tray.some(piece=>piece && axis.some(r=>axis.some(c=>fits(board,piece,r,c))))
 }
 
-const starter=['pair','pair1','bar','bar1','box','corner','corner1','corner2','corner3','four','four1']
+const family=key=>key.replace(/\d+$/,'')
+const orientations=name=>Object.keys(SHAPES).filter(key=>family(key)===name)
+const openings=[['pair','bar','box'],['pair','corner','four'],['bar','corner','tee'],
+  ['pair','box','zig'],['bar','pair','hook'],['bar','box','corner']]
+const early=['pair','bar','four','box','corner','hook','tee','zig']
+const starter=early.flatMap(orientations)
 function helpfulDiagonals(board,rescue){
   // A diagonal covers at most one hole in any given row or column.
   const rows=new Uint8Array(8),cols=new Uint8Array(8)
@@ -82,12 +87,17 @@ function preferredShapes(board,available){
 function deal(board,rng,score=0){
   const color=()=>1+Math.floor(rng()*(COLORS.length-1))
   if(score===0){
-    const suffix=rng()<.5?'':'1'
-    return ['bar','pair','bar'].map(shape=>({shape:shape+suffix,color:color()}))
+    const tray=pick(openings,rng).map(name=>({shape:pick(orientations(name),rng)}))
+    for(let i=tray.length-1;i>0;i--){
+      const j=Math.floor(rng()*(i+1))
+      ;[tray[i],tray[j]]=[tray[j],tray[i]]
+    }
+    return tray.map(p=>({shape:p.shape,color:color()}))
   }
   const pool=score<600?starter:shapes
+  const draw=()=>score<600?pick(orientations(pick(early,rng)),rng):pick(pool,rng)
   const tray=Array.from({length:3},()=>({
-    shape:pick(pool,rng), color:color()
+    shape:draw(), color:color()
   }))
   const available=pool.filter(shape=>hasMove(board,[{shape}]))
   if(!available.length){
@@ -96,7 +106,12 @@ function deal(board,rng,score=0){
     return tray
   }
   if(score<1250){
-    for(const p of tray)if(!available.includes(p.shape))p.shape=pick(available,rng)
+    for(const p of tray)if(!available.includes(p.shape)){
+      if(score<600){
+        const name=pick(early.filter(f=>available.some(key=>family(key)===f)),rng)
+        p.shape=pick(available.filter(key=>family(key)===name),rng)
+      }else p.shape=pick(available,rng)
+    }
   }
   const preferred=preferredShapes(board,available)
   let priority
