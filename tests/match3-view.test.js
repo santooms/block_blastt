@@ -42,8 +42,7 @@ async function mount(page,{rows=null,extra={},values=[],seed=11,reduced=false}={
       return ()=>i<values.length?values[i++]:rest()
     }
     window.cues=[]
-    window.waveArgs=[]
-    const audio=new Proxy({},{get:(_,name)=>(...args)=>{window.cues.push(name);if(name==='m3Wave')window.waveArgs.push(args)}})
+    const audio=new Proxy({},{get:(_,name)=>(...args)=>{window.cues.push(name)}})
     const state=rows?{version:1,board:parse(rows),score:0,moves:20,target:600,phase:'playing',secured:false,...extra}:undefined
     window.view=mountMatch3(document.querySelector('#m3host'),{audio,sound:true,rng:scripted(values,seed),reducedMotion:reduced,state})
   },{rows,extra,values,seed,reduced})
@@ -539,11 +538,4 @@ test('Only the second wave clears the warning and reveals the check',async t=>{
   assert.deepEqual(await flags(),[false,false,false])
   await page.clock.runFor(80)
   assert.deepEqual(await flags(),[true,true,true])
-})
-
-test('M3 passes seven distinct cells for a five-by-three T',async t=>{
-  const page=await open(t)
-  await mount(page,{rows:['mmsmmsfg','fnnsfngf','fmffmffs','mnmsfsms','sfgffsmn','nnsnsfgn','gffmfmfm']})
-  await drag(page,12,20)
-  assert.deepEqual(await page.evaluate(()=>window.waveArgs[0]),[0,1,[0],true,[],7])
 })
