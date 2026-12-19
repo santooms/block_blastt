@@ -2,6 +2,7 @@ import {build} from 'esbuild'
 import {copyFile,mkdir,readFile,rm,writeFile} from 'node:fs/promises'
 import {dirname} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {gitVersion} from '../scripts/version.mjs'
 
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const files=[
@@ -19,6 +20,6 @@ for(const file of files){
 const html=await readFile('index.html','utf8')
 await writeFile('www/index.html',html.replace('./src/browser.js','./app.js'))
 await build({
-  entryPoints:['src/browser.js'],inject:['./mobile/platform.js'],bundle:true,define:{'import.meta.android':'true'},
+  entryPoints:['src/browser.js'],inject:['./mobile/platform.js'],bundle:true,define:{'import.meta.android':'true','import.meta.appVersion':JSON.stringify(gitVersion().name)},
   loader:{'.html':'text'},outfile:'www/app.js',format:'esm',target:'chrome100',minifySyntax:true
 })

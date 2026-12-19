@@ -26,7 +26,7 @@ function addPrivacy(root){
     // Keep a readable copy available even if the browser cannot load the page.
     const dialog=document.createElement('dialog')
     dialog.style.cssText='max-width:min(90vw,440px);max-height:85dvh;overflow:auto;background:#081c46;color:white;font:16px/1.4 sans-serif;border:1px solid cyan;border-radius:16px'
-    dialog.innerHTML='<small>Offline copy included with this version</small>'+privacy
+    dialog.innerHTML='<small>Offline copy included with version '+import.meta.appVersion+'</small>'+privacy
     dialog.onclose=()=>dialog.remove()
     document.body.append(dialog)
     dialog.showModal()
