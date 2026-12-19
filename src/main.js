@@ -289,7 +289,11 @@ export function mount(root,platform){
     fx=createEffects(find('#overlay'),platform.createAudio())
     fx.setSound(endless.sound)
   }
+  const weakMap=(navigator.deviceMemory??Infinity)<=2 || (navigator.hardwareConcurrency??Infinity)<=4
+  let routes
   function screen(name,html){
+    routes?.disconnect()
+    routes=null
     cancel()
     silence()
     m3?.dispose()
@@ -297,6 +301,7 @@ export function mount(root,platform){
     poster=null
     view=name
     root.className=name
+    if(name==='map' && weakMap) root.classList.add('still')
     root.innerHTML=sky(name)+html
     if(name==='home' || name==='map'){
       const logo=find('.menu-logo img')
@@ -325,10 +330,18 @@ export function mount(root,platform){
     const next=campaign.passed.indexOf(false)
     const selected=level?.status==='playing'?level.id:next===-1?LEVELS.length:next+1
     const x=i=>50+29*Math.sin(i*1.33)
+    // Interleave three fixed dash patterns. Non-scaling strokes keep the
+    // 14px spacing and round caps even on wide or resized maps.
+    const route=i=>{
+      const curve=`M${x(i)} 100 Q${x(i)} 28 ${x(i+1)} 0`
+      return [0,1,2].map(j=>`<g stroke-dashoffset="${-14*j}">
+        ${[13,9,5].map(width=>`<path vector-effect="non-scaling-stroke" stroke-width="${width}" d="${curve}"/>`).join('')}
+      </g>`).join('')
+    }
     const islands=campaign.passed.map((passed,i)=>{
       const locked=i>0&&!campaign.passed[i-1]
       const trail=i===LEVELS.length-1?'':`<svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <path vector-effect="non-scaling-stroke" d="M${x(i)} 100 Q${x(i)} 28 ${x(i+1)} 0"/></svg>`
+        ${route(i)}</svg>`
       const sparks=locked?'':Array.from({length:14},(_,j)=>
         `<i aria-hidden="true" class="spark" style="--angle:${j*360/14}deg;--lag:${j%4*65}ms;--reach:${81+j%3*12}"></i>`
       ).join('')
@@ -340,7 +353,30 @@ export function mount(root,platform){
       <div class="islands">${islands}</div>${level?.status==='playing'?btn('resume','Resume'):btn('start','▶  Play Level '+selected,'action','Play Level '+selected)}`)
     find('[data-action="start"]')?.setAttribute('data-start',selected)
     find('.selected').scrollIntoView({block:'center'})
+    if(weakMap)return
+    routes=new IntersectionObserver(entries=>{
+      for(const {target,isIntersecting} of entries)target.classList.toggle('visible',isIntersecting)
+    },{root:find('.islands')})
+    for(const trail of root.querySelectorAll('.trail'))routes.observe(trail)
   }
+  function replayIsland(island){
+    if(!island || weakMap || reducedMotion.matches || grab)return
+    const stage=island.parentElement
+    for(const row of [stage,stage.nextElementSibling]){
+      const trail=row?.querySelector('.trail.visible')
+      if(trail)replay(trail,'visible')
+    }
+    if(island.querySelector('button:enabled'))replay(island,'lit')
+  }
+  function replay(node,name){
+    node.classList.remove(name)
+    // Resolve the removed style before reapplying, even during a previous pass.
+    void getComputedStyle(node.firstElementChild).animationName
+    node.classList.add(name)
+  }
+  listen(root,'animationend',e=>{
+    if(e.animationName==='magic-ring')e.target.classList.remove('lit')
+  })
   function start(id){
     level=startLevel(id)
     play('level',true)
@@ -568,10 +604,11 @@ export function mount(root,platform){
     if(locked && !hidden){
       if(endless.sound)uiAudio.locked?.()
       for(const a of locked.getAnimations())if(a.id==='locked')a.cancel()
-      const flash={color:'#fff',backgroundColor:'#b31c49',boxShadow:'0 0 0 3px #ffb29d,0 0 24px #ff344e',filter:'brightness(1.35)'}
-      const shifts=reducedMotion.matches?[0,0,0]:[0,-5,4,-3,2,0]
-      locked.animate(shifts.map((x,i)=>i && i<shifts.length-1
-        ? {...flash,translate:x+'px 0'} : {}),{id:'locked',duration:330,easing:'ease-out'})
+      const shifts=reducedMotion.matches || weakMap?[0,0,0]:[0,-5,4,-3,2,0]
+      const tint=locked.animate(shifts.map(x=>({transform:`translateX(${x}px)`})),
+        {id:'locked',duration:330,easing:'ease-out'})
+      locked.parentElement.classList.add('rejected')
+      tint.onfinish=()=>locked.parentElement.classList.remove('rejected')
       return
     }
     const b=e.target.closest('button')
@@ -646,7 +683,7 @@ export function mount(root,platform){
   }
   listen(window,'blur',releasePress)
   function ripple(x,y,gold=false){
-    if(hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if(hidden || (view==='map' && weakMap) || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     burst?.remove()
     const light=document.createElement('div')
     burst=light
@@ -716,13 +753,18 @@ export function mount(root,platform){
     const island=e.target.closest('.island')
     if(hoveredIsland===island)return
     hoveredIsland=island
+    replayIsland(island)
     islandCue(island)
   })
   listen(root,'pointerout',e=>{
     if(hoveredIsland && !hoveredIsland.contains(e.relatedTarget))hoveredIsland=null
   })
   listen(root,'focusin',e=>{
-    if(view==='map' && e.target.matches('button:focus-visible'))islandCue(e.target.closest('.island'))
+    if(view==='map' && e.target.matches('button:focus-visible')){
+      const island=e.target.closest('.island')
+      replayIsland(island)
+      islandCue(island)
+    }
   })
   listen(root,'wheel',e=>{
     const map=e.target.closest('.islands')
@@ -743,7 +785,7 @@ export function mount(root,platform){
   listen(root,'pointerdown',e=>{
     if(view!=='map'||hidden||!e.isPrimary||e.button!==0) return
     stopGlide()
-    if(e.pointerType==='touch') return
+    if(e.pointerType==='touch')return replayIsland(e.target.closest('.island'))
     const map=e.target.closest('.islands')
     if(map) grab={map,id:e.pointerId,y:e.clientY,top:map.scrollTop,time:performance.now(),speed:0}
   })
@@ -954,6 +996,7 @@ export function mount(root,platform){
   })
   home()
   return ()=>{
+    routes?.disconnect()
     disposed=true
     m3?.dispose()
     uiAudio.dispose()

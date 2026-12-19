@@ -17,6 +17,9 @@ for(const [device,width,height] of [['desktop',1366,768],['touch',390,844],['lan
     const capture=async name=>{
       if(evidence) await page.screenshot({path:join(evidence,device+'-'+name+'.png')})
     }
+    await page.addInitScript(()=>{
+      for(const key of ['hardwareConcurrency','deviceMemory'])Object.defineProperty(navigator,key,{value:8})
+    })
     await page.goto(url)
     await skipIntro(page)
     const modes=await animated(page,'.mode')
@@ -25,12 +28,21 @@ for(const [device,width,height] of [['desktop',1366,768],['touch',390,844],['lan
     assert.equal(await animated(page,'.mode'),false)
     await page.emulateMedia({reducedMotion:'no-preference'})
     await activate('Levels')
-    const route=await animated(page,'.trail')
-    const action=await animated(page,'.map .action')
+    await page.locator('.trail.visible').first().waitFor({state:'attached'})
+    const route=await page.locator('.trail').evaluateAll(nodes=>nodes.every(el=>{
+      const waves=el.getAnimations({subtree:true})
+      return el.classList.contains('visible')
+        ? waves.length===3 && waves.every(a=>a.effect.getTiming().duration===1150 && a.effect.getTiming().iterations===1)
+        : waves.length===0
+    }))
+    const action=await page.locator('.map .action').evaluate(el=>el.getAnimations({subtree:true})
+      .some(a=>a.animationName==='map-sheen' && a.effect.getTiming().iterations===1))
+    assert.ok(await page.locator('.map').evaluate(el=>el.getAnimations({subtree:true})
+      .every(a=>a.effect.getTiming().iterations===1)))
     await capture('map')
+    await settleMap(page)
     await page.emulateMedia({reducedMotion:'reduce'})
-    assert.equal(await animated(page,'.trail'),false)
-    assert.equal(await animated(page,'.map .action'),false)
+    assert.equal(await page.locator('.map').evaluate(el=>el.getAnimations({subtree:true}).length),0)
     await page.emulateMedia({reducedMotion:'no-preference'})
     await activate('Play Level 1')
     await capture('level')
@@ -73,3 +85,84 @@ test('level win has its own animated reveal and reachable next stage',async t=>{
   await next.click()
   assert.equal(await page.locator('.level-title').textContent(),'Level 2')
 })
+
+const settleMap=page=>page.locator('.map').evaluate(el=>{
+  for(const a of el.getAnimations({subtree:true}))a.finish()
+})
+const runningMap=page=>page.locator('.map').evaluate(el=>el.getAnimations({subtree:true})
+  .filter(a=>a.playState==='running').map(a=>a.animationName))
+
+test('two adjacent routes replay on island entry, focus and touch, then rest until reentry',async t=>{
+  const {page,url,context}=await browserTest(t,{viewport:{width:390,height:844},hasTouch:true})
+  await page.addInitScript(()=>{
+    for(const key of ['deviceMemory','hardwareConcurrency'])Object.defineProperty(navigator,key,{value:undefined})
+    localStorage.setItem('burst-grid.levels.v1',JSON.stringify({
+      version:1,passed:[true,...Array(14).fill(false)],active:null
+    }))
+  })
+  await page.goto(url)
+  await skipIntro(page)
+  await page.getByRole('button',{name:'Levels',exact:true}).click()
+  const stage=page.locator('[data-stage="2"]')
+  const outgoing=page.locator('.stage:has([data-stage="2"]) .trail.visible')
+  await outgoing.waitFor({state:'attached'})
+  await settleMap(page)
+  assert.deepEqual(await runningMap(page),[])
+  async function checkReplay(){
+    const active=await runningMap(page)
+    assert.equal(active.filter(name=>name?.startsWith('route-')).length,6)
+    assert.ok(active.includes('ignite') && active.includes('crystal-shower') && active.includes('magic-ring'))
+    await settleMap(page)
+  }
+  await page.locator('.island:has([data-stage="3"])').hover()
+  const locked=await runningMap(page)
+  assert.equal(locked.filter(name=>name?.startsWith('route-')).length,6)
+  assert.ok(!locked.includes('ignite'))
+  await settleMap(page)
+  await stage.hover()
+  await checkReplay()
+  await page.mouse.move(1,1)
+  await stage.hover()
+  await checkReplay()
+  await page.mouse.move(1,1)
+  await page.locator('.map header button').last().focus()
+  await page.keyboard.press('Tab')
+  assert.ok(await stage.evaluate(el=>el.matches(':focus-visible')))
+  await checkReplay()
+  const session=await context.newCDPSession(page)
+  const b=await stage.boundingBox()
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]})
+  await checkReplay()
+  await session.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]})
+  const map=page.locator('.islands')
+  await map.evaluate(el=>el.scrollTop=0)
+  await outgoing.waitFor({state:'detached'})
+  await map.evaluate(el=>el.scrollTop=el.scrollHeight)
+  await outgoing.waitFor({state:'attached'})
+  assert.equal(await outgoing.evaluate(el=>el.getAnimations({subtree:true}).length),3)
+  await settleMap(page)
+  await map.evaluate(el=>new Promise(resolve=>{
+    el.scrollTop-=1
+    requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))
+  }))
+  assert.equal(await outgoing.evaluate(el=>el.getAnimations({subtree:true}).length),0)
+})
+
+for(const [key,value] of [['deviceMemory',2],['hardwareConcurrency',4],['reducedMotion','reduce']]){
+  test('static map for '+key,async t=>{
+    const {page,url}=await browserTest(t,{hasTouch:true})
+    if(key==='reducedMotion')await page.emulateMedia({reducedMotion:value})
+    else await page.addInitScript(([key,value])=>{
+      Object.defineProperty(navigator,key,{value})
+    },[key,value])
+    await page.goto(url)
+    await skipIntro(page)
+    await page.getByRole('button',{name:'Levels',exact:true}).tap()
+    const stage=page.locator('[data-stage="1"]')
+    await stage.hover()
+    await stage.focus()
+    await stage.dispatchEvent('pointerdown',{pointerType:'touch',isPrimary:true,button:0})
+    assert.deepEqual(await runningMap(page),[])
+    assert.equal(await page.locator('.island.lit').count(),0)
+  })
+}

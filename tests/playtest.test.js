@@ -104,8 +104,9 @@ test('UI layout follows the screen and isolates element overrides',async t=>{
   assert.deepEqual(await targets(),['score','best','home','sound','restart'])
   const score=page.locator('#score')
   const width=(await score.boundingBox()).width
+  assert.equal(await slider('Scale').inputValue(),'108')
   await slider('Scale').press('End')
-  assert.ok(Math.abs((await score.boundingBox()).width-width*1.8)<.1)
+  assert.ok(Math.abs((await score.boundingBox()).width-width*180/108)<.1)
   await picker.selectOption('sound')
   await slider('Opacity').press('Home')
   await tap('Sound on')

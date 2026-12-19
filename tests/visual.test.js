@@ -99,6 +99,9 @@ async function snapshot(island){
 for(const input of ['hover','keyboard','reduced']){
   test('island feedback on '+input+' respects locks and motion preferences',async t=>{
     const {page,url}=await desktop(t,input==='reduced'?'reduce':'no-preference')
+    await page.addInitScript(()=>{
+      for(const key of ['hardwareConcurrency','deviceMemory'])Object.defineProperty(navigator,key,{value:8})
+    })
     await page.goto(url)
     await skipIntro(page)
     await button(page,'Levels').click()

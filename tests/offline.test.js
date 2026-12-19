@@ -15,7 +15,7 @@ async function platform(t, methods){
 test('worker installs a complete subpath shell and preserves unrelated caches and local data',async t=>{
   const {page,url,context}=await browserTest(t)
   await page.goto(url+'harness.html')
-  const shell=['index.html','style.css','effects.css',
+  const shell=['art/island-base.webp','index.html','style.css','effects.css',
     ...['audio','browser','catalog','effects','engine','levels','main','platform','save'].map(name=>'src/'+name+'.js')]
   const installed=await page.evaluate(async ()=>{
     await caches.open('unrelated-app-v1')

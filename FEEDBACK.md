@@ -19,7 +19,8 @@ The browser, Android and Windows use the same presentation defaults. Live contro
 
 ## Timing and audio
 
-- Tap to play the three-second intro followed by the ten-second transition. Only the transition fades over its final 1.5 seconds. Its audio is separate from game settings. The menu and map use the Grieg theme at full volume, half volume or off. An unlocked island gives a short hover cue. A locked tap flashes the face and plays a rejection sound. Mute suppresses both cues and reduced motion suppresses the shake. Gameplay has effects only.
+- Tap to play the three-second intro followed by the ten-second transition. Only the transition fades over its final 1.5 seconds. Its audio is separate from game settings. The menu and map use the Grieg theme at full volume, half volume or off. An unlocked island gives a short hover cue. A locked tap flashes the face and plays a rejection sound. Mute suppresses both cues. Skip the shake when map motion is disabled. Gameplay has effects only.
+- On Levels, check that the sky holds still and the mist, stars, title, action glint and selected ring settle after one pass. Each visible trail lights three fixed dot groups in sequence over 1150 ms, then stays fully lit. Scroll away and back to replay it. Hover, focus or press either island to replay both visible adjoining waves once. Unlocked islands also replay their lift, halo, jet and crystals. Check static decorations under reduced motion, at 2 GB device memory or less and with four or fewer logical processors. Ignore missing hardware hints.
 - The 1.2-second board fill and reveal runs on a fresh start or retry. Pickup interrupts it. Resume and reduced motion skip it.
 - A placement sprays tile-colored droplets. A first single clear shows Good! and a first multi-line clear shows Great! Streaks of 2–4 show Great! and streaks of 5 or more show Amazing! Keep the actual multiplier and award visible.
 

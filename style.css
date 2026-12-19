@@ -226,9 +226,16 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 
 .islands{height:100%;width:min(100%,600px);overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:72px 0 48px;mask-image:linear-gradient(transparent,black 6% 94%,transparent)}
 .stage{position:relative;height:clamp(100px,19cqmin,150px)}
-.trail{position:absolute;top:-50%;width:100%;height:100%;stroke:#fff6ca;stroke-dasharray:1 13;stroke-width:5;filter:drop-shadow(0 0 3px #ff8000) drop-shadow(0 0 4px gold)}
+.trail{position:absolute;top:-50%;width:100%;height:100%;stroke:#fff6ca;stroke-dasharray:1 41}
+.trail path:first-child{stroke:#ff970043}
+.trail path:nth-child(2){stroke:#ffbd328c}
+.map button{transition-property:scale}
+.map.still *,.map.still *:before,.map.still *:after{animation:none!important;transition:none!important}
+.map.still button:is(:active,.pressed):enabled{scale:1}
+.map.still .island button.selected:enabled{scale:1.17}
+.island button.rejected .face{background:#b31c49;box-shadow:0 0 0 3px #ffb29d,0 0 24px #ff344e}
 .island{position:absolute;top:50%;z-index:1;transform:translate(-50%,-50%) scale(var(--layout-scale,1));width:26%;aspect-ratio:1.2;display:grid;place-items:center}
-.island:before{position:absolute;content:'';inset:49% -5% -30%;background:url(art/map.png) 43% 26.6%/1155% 1100%;clip-path:polygon(0 25%,50% 6%,100% 25%,89% 54%,68% 78%,55% 74%,48% 100%,29% 70%,14% 65%);filter:saturate(1.45)}
+.island:before{position:absolute;content:'';inset:49% -5% -30%;background:url(art/island-base.webp) center/100% 100%}
 .island button{position:relative;width:95%;height:61%;border-radius:50%;padding:0;filter:none}
 .island .face{pointer-events:none;position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;background:radial-gradient(ellipse,cyan,#008fff 72%);font-size:clamp(24px,6cqmin,48px);font-style:italic;box-shadow:inset 0 0 5px 2px white,0 7px #003887,0 9px #bceaff,0 12px 18px #0015ae;text-shadow:0 3px 5px #00011a;-webkit-text-stroke:.08em #000631;paint-order:stroke fill}
 .island button:disabled .face{background:radial-gradient(ellipse,#98adff,#344388 62%,#8fc8ff)}
@@ -313,8 +320,12 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
     content:'';position:absolute;inset:-7px;background:white;
     clip-path:polygon(50% 0,57% 43%,100% 50%,57% 57%,50% 100%,43% 57%,0 50%,43% 43%)
   }
-  .map .sky{animation:breeze 17s ease-in-out infinite alternate}
-  .map .selected .face:before{animation:orbit 5s ease-in-out infinite alternate}
+  .map .sky{transform:scale(1.01)}
+  .map .wind:before,.map .wind:after{animation:map-mist 1.5s ease-in-out}
+  .map .wind i{opacity:.55;animation:map-drift 1.5s ease-in-out}
+  .map .wind i:nth-child(3n){animation-delay:.18s}
+  .map .wind i:nth-child(3n+1){animation-delay:.36s}
+  .map .selected .face:before{animation:map-ring 5s ease-in-out}
   #board .gem:not(.c0),.tray .gem{overflow:hidden}
   #board .gem:not(.c0):after,.tray [data-slot] .gem:after{
     content:'';position:absolute;inset:0;pointer-events:none;
@@ -341,8 +352,9 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   65%{opacity:.2}
   100%{opacity:0;transform:translate(27px,-48px) scale(.3)}
 }
-@keyframes breeze{from{transform:scale(1.01)}to{transform:scale(1.06) translate(-.9%,.6%)}}
-@keyframes orbit{to{transform:rotate(10deg);filter:brightness(1.5)}}
+@keyframes map-mist{from{transform:translate(-14%,3%);opacity:.32}}
+@keyframes map-drift{from{opacity:0;transform:translate(-10px,25px) scale(.3)}65%{opacity:.98;transform:translate(7px,-6px) scale(1.12)}}
+@keyframes map-ring{50%{transform:rotate(10deg);opacity:.72}}
 @keyframes polish{
   0%,90%{transform:translateX(-110%);opacity:0}
   94%{opacity:.86}
@@ -409,20 +421,19 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 .island:has(button:focus-visible){z-index:3}
 .island:has(button:focus-visible) button{outline:3px solid #fff;outline-offset:6px}
 @media (prefers-reduced-motion:no-preference){
-  .islands:not(.grabbing) .island:has(button:enabled):is(:hover,:has(:focus-visible)){
+  .islands:not(.grabbing) .island.lit{
     z-index:4;
     & button .face{
       z-index:2;
-      animation:island-bounce .58s cubic-bezier(.2,.78,.27,1) both;
-      filter:brightness(1.1) drop-shadow(0 0 10px #ffe37a)
+      animation:island-bounce .58s cubic-bezier(.2,.78,.27,1)
     }
-    &::before{animation:crystal-lift .58s ease-out both}
+    &::before{animation:crystal-lift .58s ease-out}
     & .thruster{
       display:block;position:absolute;z-index:-1;pointer-events:none;
       inset:10% -34% -59%;
       background:radial-gradient(ellipse 9% 50% at 50% 49%,#fff 1%,#aaffff 21%,#009fffbb 40%,transparent 97%),
         radial-gradient(ellipse 52% 24% at 50% 26%,white 11%,#ffae00bf 60%,transparent 97%);
-      animation:ignite .74s ease-in-out infinite alternate
+      animation:ignite .74s ease-in-out both
     }
     & .thruster:before{
       content:'';position:absolute;inset:0;
@@ -433,13 +444,13 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
       content:'';position:absolute;pointer-events:none;
       inset:13% -18% 15%;border-radius:50%;border:2px solid #fff5ad;
       box-shadow:0 0 7px #ff9500,inset 0 0 6px #ff9500;
-      animation:magic-ring 1.65s infinite ease-in-out
+      animation:magic-ring 1.65s ease-in-out both
     }
     & .spark{
       display:block;position:absolute;left:47%;top:39%;width:10%;height:25%;
       background:conic-gradient(from 45deg,#fff5a5,#ff9000,#ffff8a,#fff,#ffb000,#fff5a5);
       clip-path:polygon(50% 0,100% 56%,50% 100%,0 56%);
-      animation:crystal-shower 1.44s var(--lag) ease-out infinite both
+      animation:crystal-shower 1.44s var(--lag) ease-out both
     }
     & .spark:nth-child(3n){
       background:#fffddd;clip-path:polygon(50% 0,62% 40%,100% 50%,62% 60%,50% 100%,38% 60%,0 50%,38% 40%)
@@ -450,13 +461,13 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   0%{translate:0 0;transform:scale(1)}
   36%{translate:0 -29%;transform:scale(1.21) rotate(-6deg)}
   67%{translate:0 -7%;transform:scale(1.04) rotate(2deg)}
-  100%{translate:0 -20%;transform:scale(1.12)}
+  100%{translate:0 0;transform:scale(1)}
 }
 @keyframes crystal-lift{
   0%{translate:0 0}
   36%{translate:0 -21%;scale:1.16}
   67%{translate:0 -6%}
-  100%{translate:0 -15%;scale:1.1}
+  100%{translate:0 0;scale:1}
 }
 @keyframes magic-ring{
   0%{transform:rotate(14deg) scale(.65);opacity:0}
@@ -470,12 +481,16 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   56%{opacity:1}
   100%{transform:rotate(var(--angle)) translateY(calc(-1 * var(--reach) * 1cqi)) scale(.44);opacity:0}
 }
-@keyframes ignite{from{opacity:.75;scale:.94 .92}to{opacity:1;scale:1.15 1.06}}
+@keyframes ignite{0%,100%{opacity:0;transform:scale(.94,.92)}45%{opacity:1;transform:scale(1.15,1.06)}}
 
 .action{position:relative;overflow:hidden}
 @media(prefers-reduced-motion:no-preference){
-  .map h1{animation:lift-logo 4s ease-in-out infinite}
-  .trail path{animation:path-flow 1.15s steps(28,end) infinite}
+  .map h1{animation:lift-logo 4s ease-in-out}
+  .trail.visible g{animation:route-wave 1150ms ease-in-out}
+  .trail.visible g:nth-child(2){animation-name:route-middle}
+  .trail.visible g:last-child{animation-name:route-end}
+  .map .action:after{animation:map-sheen .9s ease-out both}
+  .map .action:is(:hover,:focus-visible,.pressed):after{animation:trigger-sheen .64s ease-out both}
   .action:after{
     content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;
     background:linear-gradient(115deg,transparent 34%,#ffffff36 39%,#ffffffe6 46%,transparent 47% 49%,#ffffff94 50%,transparent 59%);
@@ -497,8 +512,11 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   28%{opacity:1;filter:drop-shadow(0 0 9px var(--beam)) brightness(1.45)}
 }
 @keyframes beckon{0%,65%,100%{translate:0}80%{translate:19%;filter:drop-shadow(0 0 .12em currentColor)}}
-@keyframes lift-logo{50%{translate:0 -2.5%;filter:brightness(1.16)}}
-@keyframes path-flow{to{stroke-dashoffset:-14}}
+@keyframes lift-logo{50%{transform:translateY(-2.5%)}}
+@keyframes route-wave{0%,33%{opacity:.65}16.67%,100%{opacity:1}}
+@keyframes route-middle{0%,33%,67%{opacity:.65}50%,100%{opacity:1}}
+@keyframes route-end{0%,67%{opacity:.65}83.33%,100%{opacity:1}}
+@keyframes map-sheen{from{transform:translateX(-86%)}to{transform:translateX(86%)}}
 @keyframes arcade-sheen{0%,76%{translate:-86% 0}100%{translate:86% 0}}
 @keyframes trigger-sheen{from{translate:-86% 0}to{translate:86% 0}}
 @keyframes icon-kick{40%{scale:1.28;rotate:-13deg}70%{scale:1.06;rotate:7deg}}
@@ -625,14 +643,15 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 @keyframes tap-wave{0%{scale:.24;opacity:1}42%{opacity:1}100%{scale:1.35;opacity:0}}
 @keyframes tap-shard{from{transform:translateY(55%)}to{transform:translateY(340%)}}
 button.pressed:enabled{filter:brightness(1.32) saturate(1.2)}
-@media(prefers-reduced-motion:reduce){button:active:enabled{scale:1}}
+@media(prefers-reduced-motion:reduce){
+  button:active:enabled{scale:1}
+  .map .tap-burst{display:none}
+}
 @media(prefers-reduced-motion:no-preference){
   .action.pressed:enabled,.round.pressed:enabled{scale:.9;transition-duration:.055s}
   .action.pressed:after{animation:trigger-sheen .33s ease-out both}
-  .island button.pressed:enabled .face{animation:pad-down .23s ease-out both}
   .ghost{animation:lift-in .19s ease-out}
 }
-@keyframes pad-down{to{scale:.88;translate:0 8%;filter:brightness(1.3)}}
 @keyframes lift-in{from{scale:.74;filter:brightness(1.6)}65%{scale:1.08}}
 
 /* The music preference is independent of master mute. */
