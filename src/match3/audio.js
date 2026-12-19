@@ -1,13 +1,154 @@
-// Match-3 sound cues. Built on the shared Burst Grid synth through createAudio(match3Cues).
-// Each colour keeps its own rising signature on top of the shared Burst Grid blast.
-const LAYERS=[
-  [[440,.014,.14,.18,880,'triangle'],[1047,.061,.085,.08,2093,'sawtooth']],
-  [[659,.018,.19,.19,784,'sine'],[1318,.093,.27,.105,1318,'sine']],
-  [[1568,.012,.29,.145,1568,'sine'],[2093,.064,.085,.075,2093,'sine'],[3136,.112,.09,.06,3136,'sine']],
-  [[523,.016,.145,.18,523,'triangle'],[659,.108,.21,.17,659,'triangle']],
-  [[784,.012,.18,.16,784,'sine'],[1047,.088,.22,.14,1047,'triangle']]
+import {jackpot} from './payoffs.js'
+
+// Cached stereo layers. Each entry is onset, pitch, level, decay rate.
+const motifs=[
+  [[.016,415.30,.15,7],[.088,830.61,.13,7]],
+  [[.020,622.25,.145,7],[.112,739.99,.13,6]],
+  [[.012,739.99,.105,8],[.073,987.77,.105,8],[.141,1479.98,.089,7]],
+  [[.018,493.88,.16,7],[.119,622.25,.145,6]],
+  [[.014,739.99,.14,7],[.095,987.77,.125,6]]
 ]
-export function match3Cues({tone,withAudio,blast}){
+
+function waveLayer(context,key){
+  const rate=16000,n=key===8?24000:rate
+  const buffer=context.createBuffer(2,n,rate)
+  const left=buffer.getChannelData(0),right=buffer.getChannelData(1)
+  let seed=931+key
+  function noise(){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    return seed/2147483648-1
+  }
+
+  // A struck mode with an exponential decay and a short click-free attack.
+  function mode(out,at,hz,level,decay,attack=.004){
+    const start=Math.round(at*rate),end=Math.min(n,start+Math.ceil(rate*7/decay))
+    const w=2*Math.PI*hz/rate,step=2*Math.cos(w),fade=Math.exp(-decay/rate)
+    let v=0,prev=-Math.sin(w)
+    for(let i=start;i<end;i++){
+      out[i]+=v*level*Math.min(1,(i-start)/(rate*attack))
+      const next=step*v-prev
+      prev=v;v=next;level*=fade
+    }
+  }
+
+  if(key===5){
+    // Mono ceramic contact, stretched membrane and a pitched low shell.
+    let phase=0,air=0,hz=186
+    const glide=Math.exp(-24/rate)
+    for(let i=0;i<rate*.62;i++){
+      const t=i/rate
+      phase+=2*Math.PI*(hz+61.735)/rate
+      hz*=glide
+      air+=.49*(noise()-air)
+      left[i]=Math.min(1,t/.0015)*(
+        .305*Math.sin(phase)*Math.exp(-8*t)+
+        .098*Math.sin(phase*2)*Math.exp(-11*t)+
+        .41*air*Math.exp(-50*t))
+    }
+    mode(left,0,987.77,.11,65,.001)
+    mode(left,.002,2670,.05,92,.001)
+    mode(left,.008,123.47,.126,7)
+    mode(left,.012,246.94,.095,8)
+    mode(left,.015,370,.068,9)
+    right.set(left)
+  }
+
+  for(const side of [-1,1]){
+    const out=side<0?left:right
+    if(key===5){
+      let grain=0
+      for(let i=300;i<rate*.52;i++){
+        if(noise()>.994) grain=.14*noise()
+        out[i]+=grain*noise()*(1-i/(rate*.52))
+        grain*=.969
+      }
+    }else if(key===6){
+      // Open fifth and octave bloom behind the higher waves.
+      for(const hz of [246.94,369.99,493.88,739.99]){
+        mode(out,.032,hz*(1+side*.004),.087,5.3,.067)
+        mode(out,.071,hz*2*(1-side*.002),.037,6,.09)
+      }
+    }else if(key===7){
+      // Resonant fifth with a wide octave. Reuse at higher rates for long clears.
+      mode(out,.004,369.99,.119,5.5)
+      mode(out,.006,739.99*(1+side*.004),.138,5.9)
+      mode(out,.014,1479.98*(1-side*.003),.073,7,.018)
+      mode(out,.006,2042.37,.037,22)
+    }else if(key===8){
+      // A to D in the final register, resting on the same D as wave three.
+      for(const [at,hz,gain] of [[.025,880,.117],[.155,1174.66,.151]]){
+        mode(out,at,hz,gain,5)
+        mode(out,at,hz/2*(1+side*.003),gain*.81,4.6,.018)
+        mode(out,at+.008,hz*2*(1-side*.002),gain*.39,6,.024)
+        mode(out,at,hz*2.76,gain*.19,23)
+      }
+      mode(out,.15,293.665,.12,3.4,.028)
+      mode(out,.15,440*(1+side*.004),.082,3.5,.04)
+      mode(out,.15,739.99*(1-side*.003),.068,3.6,.04)
+    }else{
+      for(const [at,hz,level,decay] of motifs[key]){
+        mode(out,at,hz,level,decay)
+        mode(out,at,hz/2,level*.68,decay+.7)
+        mode(out,at,hz*2.76,level*.25,24,.002)
+        mode(out,at+.009,hz*(1+side*.005),level*.46,decay,.024)
+        mode(out,at+.024,hz*(side<0?2:2.997),level*.21,7,.042)
+      }
+    }
+    room(out,side)
+  }
+  return buffer
+}
+
+const layers=Array.from({length:9},(_,key)=>context=>waveLayer(context,key))
+
+function room(out,side){
+  const n=out.length
+  // Diffuse room with staggered reflections, damped feedback and allpasses.
+  const wet=new Float32Array(n)
+  for(const d of [521,733,997]){
+    const line=new Float32Array(d+side*37)
+    let smooth=0
+    for(let i=0;i<n;i++){
+      const j=i%line.length,x=line[j]
+      smooth+=.68*(x-smooth)
+      line[j]=out[i]*.23+.59*smooth
+      wet[i]+=x
+    }
+  }
+  for(const d of [211,149,83]){
+    const line=new Float32Array(d+side*8)
+    for(let i=0;i<n;i++){
+      const j=i%line.length,x=wet[i]
+      wet[i]=line[j]-.62*x
+      line[j]=x+.62*wet[i]
+    }
+  }
+  let bass=0
+  for(let i=0;i<n;i++){
+    bass+=.13*(wet[i]-bass)
+    out[i]=(out[i]+wet[i]-bass)*Math.min(1,(n-i)/3200)
+  }
+}
+
+// Linear cue gains matched to the original three-cell clears through the shared mixer.
+// Use one trim across all layers so the motif, body and room stay in balance.
+const waveGains=[
+  [0.6747,0.7181,0.8201,0.727,0.7642],
+  [0.5436,0.7063,0.7779,0.7287,0.7518],
+  [0.5225,0.5441,0.7348,0.5653,0.5777],
+  [0.5158,0.5281,0.5698,0.5523,0.5627]
+]
+const fifthGain=.69
+const jackpotGain=.395
+
+function waveGain(wave,families){
+  if(wave===4) return fifthGain
+  const row=waveGains[Math.max(0,Math.min(3,wave))]
+  if(!families.length) return row[0]
+  return Math.sqrt(families.reduce((sum,f)=>sum+(row[f]??row[0])**2,0)/families.length)
+}
+
+export function match3Cues({tone,withAudio,effect}){
   let sweeps=[]
   const rise=wave=>2**(Math.min(Math.max(wave,0),3)/12)
   return {
@@ -23,47 +164,34 @@ export function match3Cues({tone,withAudio,blast}){
     m3Thud(){
       withAudio(now=>tone(180,now,.12,.22,70))
     },
-    m3Wave(wave=0,groups=1,families=[0],special=false,tier2=[]){
+    m3Wave(wave=0,groups=1,families=[0],special=false,tier2=[],largest=3){
       withAudio(now=>{
-        const w=Math.max(wave,0)
+        const w=Math.min(3,Math.max(0,wave))
         const k=rise(w)
-        const gain=1/Math.sqrt(Math.max(1,families.length))
-        if(w===0){
-          tone(410,now,.095,.19,126,'sine')
-          tone(820,now,.054,.07,296,'triangle')
-        }
-        const hit=now+(w===0?.065:0)
-        blast(hit,Math.min(6,groups+1+Number(special)+Math.min(w,4)),w+2)
-        tone(164,hit,.34,.2,49,'sine')
+        const length=Math.min(4,Math.max(0,largest-3))
+        const extra=Math.min(3,Math.max(0,groups-1))*.045+Number(special)*.105
+        const weight=length*.065+(wave===4?.14:0)
+        const trim=waveGain(wave,families)
+        const play=(key,gain,rate=k,delay=0)=>effect(layers[key],now+delay,gain*trim,rate)
+        play(5,.79+w*.135+extra+weight)
+        play(6,.19+.34*w+extra*1.8+weight*2)
+        const gain=(.86+.064*w+extra+weight*.6)/Math.sqrt(Math.max(1,families.length))
         for(const family of families){
-          const layer=LAYERS[family]
-          if(!layer) continue
-          for(const [hz,dt,length,volume,end,type] of layer) tone(hz*k,hit+dt,length,volume*gain,end*k,type)
-          if(tier2.includes(family)){
-            const [hz,dt]=layer[0]
-            tone(2*hz*k,hit+dt,.16,.042*gain,2*hz*k,'sine')
-          }
+          if(!motifs[family]) continue
+          play(family,tier2.includes(family)?gain*1.14:gain)
+          if(tier2.includes(family)) play(family,gain*.34,2*k)
         }
+        if(length>=1) play(7,.65+.085*length,k,.061)
+        if(length>=2){
+          play(7,.78+.09*length,k*4/3,.169)
+          play(6,.57+.06*length,k,.216)
+        }
+        if(length>=3) play(7,.64+.13*length,k*5/3,.262)
+        if(length>=4) play(7,.98,k*2,.348)
       })
     },
-    // Fifth chain wave: the ultimate. A huge hit, a rising charge, a bright power-chord stab and a shimmering tail.
     m3Ultimate(){
-      withAudio(now=>{
-        blast(now,6,8)
-        tone(55,now,.9,.3,30,'sine')
-        tone(110,now,.5,.16,55,'triangle')
-        tone(220,now+.05,.42,.05,1760,'sawtooth')
-        tone(330,now+.05,.42,.05,2640,'triangle')
-        const stab=now+.47
-        tone(65,stab,.7,.24,41,'sine')
-        ;[262,330,392,523].forEach(hz=>tone(hz,stab,.75,.09,hz*1.01,'triangle'))
-        ;[1047,1568,2093].forEach((hz,i)=>tone(hz,stab+i*.04,.95,.07))
-        for(let i=0;i<10;i++){
-          const at=stab+.1+i*.07
-          const hz=3000+1200*Math.abs(Math.sin(i*1.7))
-          tone(hz,at,.3,.035-i*.002)
-        }
-      })
+      withAudio(now=>effect(layers[8],now,fifthGain))
     },
     m3Bonus(wave=0){
       withAudio(now=>{
@@ -85,25 +213,8 @@ export function match3Cues({tone,withAudio,blast}){
         tone(1568,now+.03,.1,.05)
       })
     },
-    // Goal reached: a jackpot. A fast bell run up, a bright "ting ting! ting ting!" and a shower of coins.
     m3Chord(){
-      withAudio(now=>{
-        tone(131,now,.32,.16,196,'triangle')
-        ;[1047,1319,1568,2093].forEach((hz,i)=>{
-          tone(hz,now+i*.05,.2,.1)
-          tone(hz*2.76,now+i*.05,.06,.025)
-        })
-        ;[[.24,2093],[.34,2637],[.52,2093],[.62,2637]].forEach(([at,hz])=>{
-          tone(hz,now+at,.34,.12)
-          tone(hz*2.76,now+at,.08,.03)
-        })
-        for(let i=0;i<14;i++){
-          const at=now+.3+i*.05+.012*Math.sin(i*5.3)
-          const hz=2300+650*Math.sin(i*2.41)
-          tone(hz,at,.26,.045)
-          tone(hz*2.38,at,.09,.018)
-        }
-      })
+      withAudio(now=>effect(jackpot,now,jackpotGain))
     },
     m3Victory(){
       withAudio(now=>[523,659,784,1047,1319].forEach((hz,i)=>{

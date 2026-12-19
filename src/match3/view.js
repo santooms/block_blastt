@@ -530,7 +530,8 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     const families=[...new Set(wave.groups.map(group=>group.family))]
     const tier2=[...new Set(wave.groups.filter(group=>group.cells.some(cell=>elements[cell].dataset.tier==='2')).map(group=>group.family))]
     const special=wave.refunds>0||tier2.length>0||wave.groups.some(group=>group.created!==null)
-    cue('m3Wave',index,wave.groups.length,families,special,tier2)
+    const largest=Math.max(3,...wave.groups.map(group=>group.cells.length))
+    cue('m3Wave',index,wave.groups.length,families,special,tier2,largest)
     praise(index,wave.groups.length)
     if(index===4) cue('m3Ultimate')
     wave.groups.forEach((group,g)=>{

@@ -95,6 +95,42 @@ export function createAudio(extend){
     music=null
   }
 
+  // Planar stereo PCM16 with 6 dB of headroom. Decode on first use only.
+  const buffers=new Map()
+  function effect(pcm,at,level=1,rate=1){
+    let buffer=buffers.get(pcm)
+    if(!buffer && typeof pcm==='function'){
+      buffer=pcm(context)
+      buffers.set(pcm,buffer)
+    }
+    if(!buffer){
+      const bytes=atob(pcm)
+      buffer=context.createBuffer(2,bytes.length/4,24000)
+      let p=0
+      for(let c=0;c<2;c++){
+        const samples=buffer.getChannelData(c)
+        for(let i=0;i<samples.length;i++){
+          const word=bytes.charCodeAt(p++) | (bytes.charCodeAt(p++)<<8)
+          samples[i]=(word<<16>>16)/16384
+        }
+      }
+      buffers.set(pcm,buffer)
+    }
+    const source=context.createBufferSource()
+    const envelope=context.createGain()
+    source.buffer=buffer
+    source.playbackRate.value=rate
+    envelope.gain.setValueAtTime(level,at)
+    source.connect(envelope).connect(output)
+    voices.add(source)
+    source.onended=()=>{
+      voices.delete(source)
+      source.disconnect()
+      envelope.disconnect()
+    }
+    source.start(at)
+  }
+
   function tone(hz,at,length,volume,endHz=hz,type='sine'){
     const voice=context.createOscillator()
     const envelope=context.createGain()
@@ -357,6 +393,7 @@ export function createAudio(extend){
     },
     setSound(value){ enabled=value; if(!enabled) stop() },
     dispose(){
+      buffers.clear()
       debris=null
       score=null
       disposed=true
@@ -369,5 +406,5 @@ export function createAudio(extend){
     }
   }
   // Optional extra cues (such as the Match-3 mode) share this synth and mixer.
-  return extend?Object.assign(api,extend({tone,withAudio,blast})):api
+  return extend?Object.assign(api,extend({tone,withAudio,blast,effect})):api
 }
