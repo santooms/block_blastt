@@ -98,6 +98,34 @@ test('M3 view deals the injected seed into 56 tokens with a readable HUD',async 
   }
 })
 
+test('Fresh deals rise bottom up, pause and replay without delaying input',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page)
+  const poses=()=>page.evaluate(()=>[0,48].map(i=>{
+    const el=document.querySelector(`.m3-token[data-cell="${i}"]`)
+    return [el.style.opacity,el.style.transform]
+  }))
+  await page.clock.runFor(100)
+  const early=await poses()
+  assert.equal(early[0][0],'0')
+  assert.equal(early[1][0],'1')
+  assert.ok(Number(early[1][1].split('scale(')[1].split(')')[0])>1)
+  await page.evaluate(()=>window.view.pause())
+  await page.clock.runFor(1200)
+  assert.deepEqual(await poses(),early)
+  await page.evaluate(()=>window.view.resume())
+  await page.clock.runFor(1100)
+  assert.deepEqual(await poses(),[['',''],['','']])
+  await page.evaluate(()=>window.view.restart())
+  assert.equal((await poses())[0][0],'0')
+  await page.mouse.move(...await centre(page,0))
+  await page.mouse.down()
+  assert.deepEqual(await poses(),[['',''],['','']])
+  assert.equal(await page.locator('.m3-token.held').count(),1)
+  await page.mouse.up()
+})
+
 test('M3-03 M3-04 a valid drag spends one move and scores',async t=>{
   const page=await open(t)
   await mount(page,{rows:A,extra:{},values:[0.95,0.3,0.7],seed:11})
@@ -187,6 +215,10 @@ test('M3-11 winning shows Level Complete with total, target, surplus, Replay, di
 
 test('M3-17 reduced motion still credits the reward',async t=>{
   const page=await open(t,true)
+  await mount(page,{reduced:true})
+  await page.evaluate(()=>window.view.restart())
+  assert.equal(await page.locator('.m3-token').evaluateAll(els=>els.every(el=>!el.style.transform&&!el.style.opacity)),true)
+  await page.evaluate(()=>window.view.dispose())
   await mount(page,{rows:A,values:[0.95,0.3,0.7],reduced:true})
   await drag(page,29,26)
   assert.equal(await score(page),'30 / 600')

@@ -69,12 +69,27 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   const now=()=>performance.now()
   let queue=[],frame=0,pausedAt=0
   function after(ms,fn){queue.push({at:now()+ms,fn});wake()}
-  function wake(){if(!frame && !hidden && queue.length) frame=requestAnimationFrame(run)}
+  const motions=new Set()
+  function motion(duration,draw){
+    const item={start:now(),duration,draw}
+    motions.add(item)
+    draw(0)
+    wake()
+    return item
+  }
+  function wake(){
+    if(!frame && !hidden && (queue.length||motions.size)) frame=requestAnimationFrame(run)
+  }
   function run(){
     frame=0
     const t=now()
     queue.sort((a,b)=>a.at-b.at)
     while(queue.length && queue[0].at<=t) queue.shift().fn()
+    for(const item of motions){
+      const ms=Math.max(0,t-item.start)
+      item.draw(Math.min(ms,item.duration))
+      if(ms>=item.duration) motions.delete(item)
+    }
     wake()
   }
 
@@ -90,6 +105,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     if(!hidden)return
     const gap=now()-pausedAt
     queue.forEach(item=>{item.at+=gap})
+    motions.forEach(item=>{item.start+=gap})
     hidden=false
     wake()
   }
@@ -117,6 +133,34 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     board.append(el)
     return el
   }
+  let opening=null
+  function reveal(){
+    if(!opening)return
+    motions.delete(opening)
+    opening=null
+    for(const el of elements){
+      el.style.removeProperty('transform')
+      el.style.removeProperty('opacity')
+    }
+  }
+  function deal(){
+    render()
+    if(reducedMotion)return
+    // The live deal rises, holds, then settles from the top down.
+    opening=motion(1100,ms=>{
+      if(ms===1100)return reveal()
+      elements.forEach((el,i)=>{
+        const delay=(6-Math.floor(i/8))*60+Math.floor(i%8/2)*15
+        const rise=Math.min(1,Math.max(0,(ms-delay)/150))
+        const settle=Math.min(1,Math.max(0,(ms-920+delay*.65)/180))
+        const bounce=Math.sin(Math.PI*settle)
+        const scale=1-(1-rise)**3+.13*Math.sin(Math.PI*rise)-.06*bounce
+        el.style.transform=`translateY(${18*(1-rise)+5*bounce}%) scale(${scale})`
+        el.style.opacity=String(Math.min(1,rise*3))
+      })
+    })
+  }
+
   function render(){
     board.querySelectorAll('.m3-token').forEach(el=>el.remove())
     elements=state.board.map((disc,cell)=>token(disc,cell))
@@ -207,6 +251,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
 
   function onPointerDown(e){
     if(e.button!==0||locked||panel||hold)return
+    reveal()
     const c=cellAt(e.clientX,e.clientY)
     if(c===null)return
     board.setPointerCapture(e.pointerId)
@@ -248,6 +293,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     if(hold) cancelDrag()
   }
   function onKeyDown(e){
+    reveal()
     if(locked||panel)return
     if(!hold){
       let moved=false
@@ -522,6 +568,8 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   play.addEventListener('click',e=>{if(e.target.closest('[data-m3="replay"]')) restart()},{signal:lifetime.signal})
 
   function restart(){
+    reveal()
+    motions.clear()
     queue=[]
     cancelAnimationFrame(frame)
     frame=0
@@ -539,18 +587,21 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     locked=false
     wonCue=false
     focusCell=0
-    render()
+    deal()
   }
   function setSound(on){
     soundOn=on
   }
   function dispose(){
+    reveal()
+    motions.clear()
     queue=[]
     cancelAnimationFrame(frame)
     lifetime.abort()
     play.remove()
   }
 
-  render()
+  if(initial) render()
+  else deal()
   return {pause,resume,setSound,restart,dispose}
 }
