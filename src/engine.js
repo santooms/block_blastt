@@ -1,5 +1,5 @@
 import {SHAPES, COLORS} from './catalog.js'
-import {LEVELS,originalLevels,layoutTwo} from './levels.js'
+import {LEVELS,originalLevels,layoutTwo,layoutThree} from './levels.js'
 
 const diagonals=Object.keys(SHAPES).filter(key=>key.startsWith('diagonal'))
 const shapes=Object.keys(SHAPES).filter(key=>key!=='dot'&&!diagonals.includes(key))
@@ -168,9 +168,9 @@ export function place(state,slot,row,col,rng){
 
 const fixedTray=(level,index)=>level.trays[index%level.trays.length].map(piece=>({...piece}))
 
-const campaign=layout=>layout===1?originalLevels:layout===2?layoutTwo:LEVELS
-export function startLevel(id,legacy=false,layout=legacy?1:3){
-  const level=campaign(layout)[id-1]
+const campaign=layout=>[,originalLevels,layoutTwo,layoutThree,LEVELS][layout]
+export function startLevel(id,legacy=false,layout=legacy?1:4){
+  const level=campaign(layout)?.[id-1]
   if(!level || level.id!==id) return null
   return {...initial(level.board.slice(),fixedTray(level,0),0,true),
     id,legacy,layout,moves:[],lines:0,target:level.target,status:'playing'}

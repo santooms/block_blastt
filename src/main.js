@@ -151,7 +151,8 @@ function deferLoss(state){
 function restoreCampaign(data){
   const active=data.active
   if(!active || (active.id>1 && !data.passed[active.id-2])) return null
-  const layout=active.id>5?3:active.layout??1
+  // Unmarked runs keep the data they were played on (AC36).
+  const layout=active.layout??(active.id<=5?1:active.id<=15?3:4)
   let run=startLevel(active.id,layout===1,layout)
   for(const move of active.moves){
     run=playLevel(run,...move)?.run
@@ -214,7 +215,7 @@ export function mount(root,platform){
     }
     const active=level?.status==='playing'?{id:level.id,moves:level.moves}:null
     if(active && level.pending) active.pending=true
-    if(active && level.id<=5 && !level.legacy) active.layout=level.layout
+    if(active && level.id<=15 && !level.legacy) active.layout=level.layout
     saveLevels(storage,{...campaign,active})
   }
   if(campaign.active && !level) saveLevels(storage,{...campaign,active:null})

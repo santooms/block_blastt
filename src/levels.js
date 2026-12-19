@@ -79,4 +79,7 @@ function challenge(id){
   return {id,board,trays,target:id+1}
 }
 
-export const LEVELS=buildLevels('pair').concat(Array.from({length:35},(_,i)=>challenge(16+i)))
+// Layout 3 is frozen so saved runs replay their original moves.
+export const layoutThree=buildLevels('pair').concat(Array.from({length:35},(_,i)=>challenge(16+i)))
+// Layout 4 (AC36). S1 placeholder: the levels task replaces stages 1–15.
+export const LEVELS=layoutThree.slice()
