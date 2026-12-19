@@ -200,7 +200,7 @@ Match-3 is a separate mode that lives beside Burst Grid and reuses its shared as
 - M3-05. **Score.** Flat scoring with no wave multiplier: tier 1 pays 10 and tier 2 pays 20 per cell. Gold pays no points. Each distinct gold group adds one move instead, including in cascades. A gold-only turn spends one move and returns it, and both changes are shown separately. Score the original discs before creating upgrades.
 - M3-06. **Upgrade.** A non-gold group of four or more cells pays every cell and leaves one tier 2 disc of its family. In wave 1, place it on the drop cell if it is in the group, otherwise on an intersection cell, otherwise on the lowest then leftmost cell of the group. In later waves, use an intersection, otherwise the lowest then leftmost cell. Tier 2 is the cap. Gold is always tier 1 and never upgrades.
 - M3-07. **Cascades.** After clearing and upgrading, surviving discs fall straight down keeping their order. Replacements spawn from above as tier 1 discs. Scan again after settling. Each further wave is free.
-- M3-08. **Result check.** Check the target after each wave. When a wave takes the total to 600 or more, latch the win once. Finish the remaining waves of that turn. Below the target, wait for every wave and refund before checking moves. If moves remain, play continues. At zero moves below target, the round fails. The failure screen shows the final score, Retry and Home. Example: at 500 / 600 with one move, a turn clears three violet tier 1 and one violet tier 2 for 50 points, then the next wave clears three lime tier 1 for 30 points and a gold group for one move. Play resumes at 580 / 600 with one move. Starting at 520 would reach 600 and win without the logo.
+- M3-08. **Result check.** Check the target after each wave. When a wave takes the total to 600 or more, latch the win once. Finish the remaining waves of that turn. Below the target, wait for every wave and refund before checking moves. If moves remain, play continues. At zero moves below target, the round fails. Once the final rewards settle, keep the score in the HUD. Show the shared "Out of moves" status over the board for 1,100 ms with the Levels failure cue. Fade in the shared lost dialog over 115 ms, then play the near-miss cue and run the heading entrance. Reduced motion uses a static banner for the same duration and a 1 ms reveal. The dialog contains only "LEVEL FAILED", green Retry and blue Home. Example: at 500 / 600 with one move, a turn clears three violet tier 1 and one violet tier 2 for 50 points, then the next wave clears three lime tier 1 for 30 points and a gold group for one move. Play resumes at 580 / 600 with one move. Starting at 520 would reach 600 and win without the logo.
 - M3-09. **Shuffle.** If play continues and the settled board has no legal drag, shuffle for free. Keep every disc's family and tier, and reject boards with a match or without a legal drag.
 
 ### Victory and results
@@ -208,7 +208,7 @@ Match-3 is a separate mode that lives beside Burst Grid and reuses its shared as
 The owner removed Overdrive and its three-second free play from this version. Reaching the target ends the level.
 
 - M3-10. **Clear cue.** When the win latches, play a rising chord with a bright bell finish. Sweep a gold highlight across the full bar, reveal a checkmark and clear any low-move warning. The board stays visible while the winning turn's cascades finish. Input stays locked.
-- M3-11. **LEVEL PASSED!** After the winning turn settles, play the victory flourish. Use Burst Grid’s won dialog, gold title, glow, rays and stacked buttons. Show only the heading "LEVEL PASSED!", Replay, disabled Next and Home. No numbers or statistics appear in the dialog. The HUD retains the final total and goal. The loss dialog uses the shared lost treatment with "Out of moves", final score, Retry and Home.
+- M3-11. **LEVEL PASSED!** After the winning turn settles, play the victory flourish. Use Burst Grid’s won dialog, gold title, glow, rays and stacked buttons. Show only the heading "LEVEL PASSED!", Replay, disabled Next and Home. No numbers or statistics appear in the dialog. The HUD retains the final total and goal.
 
 ### Interface and motion
 
@@ -237,7 +237,7 @@ The owner removed Overdrive and its three-second free play from this version. Re
   - Gold: an ascending three-note chime whose last note syncs to the refund or bonus.
   - Tier 2 adds a softer octave layer. Consecutive waves rise one semitone each, up to +3.
   - A soft bubbling sweep follows each score flight for 850 ms. At most two sweeps play at once, and the gold chime has priority.
-  - Also: score arrival, clear chord, a victory flourish and a heavier descending failure flourish.
+  - Also: score arrival, clear chord, a victory flourish and the shared Levels fail(0) and almost() cues for M3-08. All respect mute.
   - Every outcome must still read clearly with audio muted.
 
 ### Shared contract (S1)
@@ -260,7 +260,7 @@ The owner removed Overdrive and its three-second free play from this version. Re
   - It starts from the optional engine `state`, otherwise from `fresh(rng)`. Restart, Retry and Replay deal `fresh(rng)`. It uses `rng` only for `fresh` and `release`, in that order of events.
   - HUD text: `.m3-score` reads `"<score> / 600"` with the displayed score, and `.m3-moves` shows the move count with `data-left` set to the actual moves left. Once effects settle, the displayed score equals the state score.
   - Markup: the `.m3` structure in style.css, with `.m3-board[aria-label="Match-3 board"][tabindex="0"]` and tokens `.m3-token[data-cell][data-family][data-tier]`.
-  - Panels: the loss panel has the final score, Retry (`data-m3="replay"`) and Home (`data-action="home"`). The win panel has "LEVEL PASSED!" with no statistics, Replay (`data-m3="replay"`), a disabled Next and Home (`data-action="home"`).
+  - Panels: the loss panel has "LEVEL FAILED" with no numbers, Retry (`data-m3="replay"`) and Home (`data-action="home"`). The win panel has "LEVEL PASSED!" with no statistics, Replay (`data-m3="replay"`), a disabled Next and Home (`data-action="home"`).
   - Keyboard: the focus cell starts at cell 0. Arrows move it, Enter or Space picks up, arrows move the held disc along its row or column, Enter releases and Escape cancels for free.
 - **Saves.** Only Endless saves. Match-3, like Levels, has no save of its own.
 - **Host adapter** `src/match3/index.js` exports `match3Button()` (the Home button markup) and `openMatch3(container,{createAudio,sound,reducedMotion,rng})`. It creates the cue-extended audio, mounts the view and returns `{pause,resume,restart,setSound,dispose}`.

@@ -61,7 +61,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   let hold=null
   let hoverCell=null,hoverId=0
   let focusCell=0
-  let panel=null
+  let panel=null,notice=null
   let wonCue=state.secured
   const cue=(name,...args)=>{if(soundOn && !hidden) audio?.[name]?.(...args)}
   const lifetime=new AbortController()
@@ -501,35 +501,78 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
 
   function closeResult(){
     if(!panel)return
+    notice?.remove()
+    notice=null
+    board.inert=false
     panel.remove()
     panel=null
     play.inert=false
     const header=container.querySelector('.m3-top')
     if(header) header.inert=false
   }
+  function presentLoss(host,replay){
+    // Levels uses the same fail cue, banner keyframes and near-miss cue.
+    cue('fail',0)
+    notice=document.createElement('div')
+    notice.className='no-moves'
+    notice.setAttribute('role','status')
+    notice.textContent='Out of moves'
+    notice.style.fontFamily=getComputedStyle(host).fontFamily
+    board.parentElement.append(notice)
+    const flash=notice.animate(reducedMotion?[{opacity:1},{opacity:1}]:[
+      {opacity:0,scale:'.7'}, {opacity:1,scale:'1.07',offset:.14},
+      {opacity:1,scale:'1',offset:.23},{opacity:1,scale:'1',offset:.9},
+      {opacity:0,scale:'1'}
+    ],{duration:1100,fill:'both'})
+    flash.pause()
+    board.inert=true
+    panel.inert=true
+    const fade=reducedMotion?1:115
+    motion(1100+fade,ms=>{
+      if(ms<1100){
+        flash.currentTime=ms
+        return
+      }
+      if(notice){
+        flash.cancel()
+        notice.remove()
+        notice=null
+        play.inert=true
+        host.append(panel)
+      }
+      panel.style.opacity=String((ms-1100)/fade)
+      if(ms<1100+fade)return
+      panel.style.removeProperty('opacity')
+      panel.inert=false
+      panel.classList.add('presented')
+      cue('almost')
+      if(!container.inert) replay.focus({preventScroll:true})
+    })
+  }
   function showResult(won){
-    cue(won?'m3Victory':'m3Fail')
-    const heading=won?'LEVEL PASSED!':'Out of moves'
+    if(won) cue('m3Victory')
+    const heading=won?'LEVEL PASSED!':'LEVEL FAILED'
     panel=document.createElement('section')
-    panel.className='shade presented m3-result'
+    panel.className='shade m3-result'
     panel.dataset.outcome=won?'won':'lost'
     panel.innerHTML=`<div class="m3-panel" role="dialog" aria-modal="true" aria-label="${heading}">
       <h2>${heading}</h2>
-      ${won?'':`<p>Score <b>${fmt(state.score)}</b></p>`}
       <button class="action" data-m3="replay">${won?'Replay':'Retry'}</button>
       ${won?'<button class="action" disabled>Next</button>':''}
       <button class="action alt" data-action="home">Home</button>
     </div>`
-    play.inert=true
     const header=container.querySelector('.m3-top')
     if(header) header.inert=true
     const host=container.closest('#app')??container
-    host.append(panel)
     const replay=panel.querySelector('[data-m3="replay"]')
     replay.addEventListener('click',()=>{
       restart()
       board.focus({preventScroll:true})
     },{once:true})
+    if(!won)return presentLoss(host,replay)
+    play.inert=true
+    panel.classList.add('presented')
+    host.append(panel)
     if(!container.inert) replay.focus({preventScroll:true})
   }
 

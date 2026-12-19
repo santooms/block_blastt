@@ -49,7 +49,7 @@
 .pulse{animation:m3-arrive 240ms ease-out}
 @keyframes m3-arrive{50%{scale:1.06;filter:brightness(1.3)}}
 .m3-result{z-index:5}
-.m3-result .m3-panel p{margin:0;font-size:clamp(16px,5cqmin,26px);font-style:italic}
+.m3-play .m3-frame{position:relative;--size:100cqw}
 .m3-result .action:disabled{opacity:.5;filter:grayscale(.65)}
 .m3-result .action:disabled:after{display:none}
 @media(max-height:360px){
