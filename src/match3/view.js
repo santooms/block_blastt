@@ -150,9 +150,12 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     hud()
   }
 
+  function fillRatio(){
+    return Math.min(Math.round(shownScore)/state.target,1)
+  }
   function hud(){
     scoreText.textContent=fmt(Math.round(shownScore))+' / '+fmt(state.target)
-    fill.style.setProperty('--gap',(100-Math.min(shownScore/state.target,1)*100)+'%')
+    fill.style.setProperty('--gap',(100-fillRatio()*100)+'%')
     movesBox.dataset.left=state.moves
     movesText.textContent=state.moves===0 && locked && !panel ? 'Resolving…' : fmt(shownMoves)
     movesBox.classList.toggle('safe',wonCue)
@@ -355,6 +358,28 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     el.classList.add('pulse')
   }
 
+  function scoreFlight(f,x,y,delay){
+    f.classList.add('m3-score-flight')
+    motion(delay+950,ms=>{
+      const elapsed=ms-delay
+      if(elapsed<0)return
+      const box=track.getBoundingClientRect()
+      const origin=play.getBoundingClientRect()
+      const dx=box.left+box.width*fillRatio()-origin.left-x
+      const dy=box.top+box.height/2-origin.top-y
+      const t=Math.min(1,elapsed/850)
+      const lift=Math.min(1,elapsed/150)
+      const u=Math.min(1,Math.max(0,(elapsed-150)/700))
+      const arc=Math.min(box.width*.16,Math.abs(dy)*.25)
+      const wave=Math.sin(3*Math.PI*u)*Math.sin(Math.PI*u)
+      const tx=dx*u+arc*.55*wave
+      const ty=dy*u-arc*(1-(1-lift)**2)*(1-u)-arc*.6*Math.sin(Math.PI*u)
+      const scale=1-.24*Math.max(0,(t-700/850)*850/150)
+      f.style.transform=`translate(${tx}px,${ty}px) scale(${scale})`
+      f.style.opacity=String(Math.min(1,elapsed/60,(950-elapsed)/100))
+    })
+  }
+
   function award(cell,group,k){
     const er=elements[cell].getBoundingClientRect()
     const pr=play.getBoundingClientRect()
@@ -389,16 +414,17 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     f.style.left=x+'px'
     f.style.top=y+'px'
     play.append(f)
-    const destBox=group.gold?movesBox:track
-    const dr=destBox.getBoundingClientRect()
-    const dx=dr.left-pr.left-x
-    const dy=dr.top+dr.height/2-pr.top-y
-    f.animate([
-      {transform:'translate(0,0) scale(1)'},
-      {transform:'translate(0,-12px) scale(1)',offset:.18},
-      {transform:`translate(${dx*.6}px,${dy*.7-30}px) scale(.9)`,offset:.82},
-      {transform:`translate(${dx}px,${dy}px) scale(.5)`,opacity:.6}
-    ],{duration:group.gold?470:850,delay:150+k*25,easing:'ease-in-out',fill:'both'})
+    if(group.gold){
+      const dr=movesBox.getBoundingClientRect()
+      const dx=dr.left-pr.left-x
+      const dy=dr.top+dr.height/2-pr.top-y
+      f.animate([
+        {transform:'translate(0,0) scale(1)'},
+        {transform:'translate(0,-12px) scale(1)',offset:.18},
+        {transform:`translate(${dx*.6}px,${dy*.7-30}px) scale(.9)`,offset:.82},
+        {transform:`translate(${dx}px,${dy}px) scale(.5)`,opacity:.6}
+      ],{duration:470,delay:150+k*25,easing:'ease-in-out',fill:'both'})
+    }else scoreFlight(f,x,y,150+k*25)
     after(1100+k*25,()=>{a?.remove();f.remove()})
     if(k===0&&!group.gold) after(150,()=>cue('m3Sweep'))
   }
@@ -455,11 +481,13 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     if(reducedMotion){shownScore+=points;hud();return}
     const start=shownScore
     const end=shownScore+points
-    const step=(end-start)/4
-    after(0,()=>{shownScore=start+step;hud()})
-    after(80,()=>{shownScore=start+step*2;hud()})
-    after(160,()=>{shownScore=start+step*3;hud()})
-    after(240,()=>{shownScore=end;hud()})
+    // One displayed value drives the digits, clip and traveling symbols.
+    for(let i=1;i<=15;i++){
+      after(i*16,()=>{
+        shownScore=start+(end-start)*i/15
+        hud()
+      })
+    }
   }
 
   function clearCue(){

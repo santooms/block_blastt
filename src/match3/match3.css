@@ -10,7 +10,7 @@
 .m3-hud{background:#051643;border:1px solid #45c8ff;box-shadow:inset 0 0 1.5cqw #0b59c7,0 .6cqw 1.5cqw #00166499;border-radius:3cqw}
 .m3-hud{padding:1.7cqw 2cqw;margin-bottom:calc(2cqw + 10px);font-size:4cqw;font-style:italic;line-height:6cqw;text-shadow:0 .25cqw .3cqw #001546,0 0 .6cqw #01083b}
 .m3-track{width:68%;height:6.4cqw;display:grid;place-items:center;position:relative;overflow:hidden;background:#020d32;border-radius:4cqw;box-shadow:inset 0 0 1cqw #1e6ed2}
-.m3-fill{position:absolute;inset:0;clip-path:inset(0 var(--gap,100%) 0 0 round 4cqw);transition:clip-path 240ms;background:linear-gradient(#fff5,transparent 45%,#07105933),linear-gradient(90deg,#ad50ff,#22e3ff,#8dea22,#ffcf21,#ff8823,#ad50ff);background-size:100%,200%;animation:m3-flow 6s linear infinite}
+.m3-fill{position:absolute;inset:0;clip-path:inset(0 var(--gap,100%) 0 0 round 4cqw);background:linear-gradient(#fff5,transparent 45%,#07105933),linear-gradient(90deg,#ad50ff,#22e3ff,#8dea22,#ffcf21,#ff8823,#ad50ff);background-size:100%,200%;animation:m3-flow 6s linear infinite}
 @keyframes m3-flow{to{background-position:0,200%}}
 .m3-track.cleared:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,#fff7c2cc 50%,transparent 70%);background-size:250% 100%;animation:m3-sweep 700ms ease-out both}
 @keyframes m3-sweep{from{background-position:120% 0}to{background-position:-20% 0}}
@@ -52,6 +52,7 @@
 .m3-board.returning .m3-token{transition-duration:140ms}
 .m3-fly svg{width:76%;height:76%;fill:currentColor;stroke:none;filter:drop-shadow(0 .3cqw .2cqw #1b0e4755)}
 .m3-fly,.m3-award{position:absolute;pointer-events:none;z-index:4;translate:-50% -50%;width:4.7cqw;filter:drop-shadow(0 0 .65cqw currentColor)}
+.m3-fly.m3-score-flight{width:8cqw;opacity:0;will-change:transform,opacity}
 .m3-award{font-size:3.6cqw;text-shadow:0 2px 4px #000;filter:none;width:auto;color:#fff}
 .m3-note{font-size:3.4cqw;line-height:6cqw;height:6cqw;margin-top:2cqw;text-shadow:0 2px 2px #092477;color:#e0f7ff}
 .pulse{animation:m3-arrive 240ms ease-out}
