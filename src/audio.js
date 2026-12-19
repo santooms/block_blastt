@@ -61,10 +61,11 @@ function acquireMixer(){
     try{
       const input=context.createGain()
       const limiter=context.createWaveShaper()
-      // Leave room for summing voices before the curve. Its slope at zero
-      // gives quiet detail +2.6 dB and its soft ceiling leaves peak headroom.
+      // Leave room for summing voices before the curve. AC33 raises the
+      // small-signal gain by 6 dB (x1.995) and caps the soft ceiling at 0.98.
       input.gain.value=.5
-      limiter.curve=Float32Array.from({length:4097},(_,i)=>.93*Math.tanh(2.9*(i/2048-1)))
+      const drive=1.995*.93*2.9/.98
+      limiter.curve=Float32Array.from({length:4097},(_,i)=>.98*Math.tanh(drive*(i/2048-1)))
       const master=context.createGain(), music=context.createGain(), effects=context.createGain()
       master.gain.value=tuning.master/100
       music.gain.value=tuning.music/100
