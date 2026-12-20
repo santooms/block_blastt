@@ -1,6 +1,6 @@
 # Burst Grid
 
-An ad-free, untimed puzzle for browsers, Android and Windows with two modes. In **Endless**, place three fixed pieces per deal and clear rows and columns to build a score. In **Levels**, solve 50 fixed challenges on a scrollable crystal-island map. Runs and sound preferences are stored locally.
+An ad-free, untimed puzzle for browsers, Android and Windows featuring **Burst Grid** (Endless and 50 Levels on a scrollable crystal-island map) and **Burst Match** (8×8 Match-3 mode integrated directly into Home via edge arrow, swipe, or keyboard Left/Right). Runs and audio preferences are stored locally.
 
 For private-network preview, run `npm start -- YOUR_PRIVATE_IPV4` and open the displayed address on the same subnet. The HTTP preview can download the PNG directly and does not provide the HTTPS offline experience.
 
@@ -45,8 +45,8 @@ Other groups include Audio, Motion, Lighting, Scale and Particles. Music plays o
 | Surface | Hooks and actions |
 | --- | --- |
 | Launch | `#intro` covers the screen. Its accessible name changes from Skip intro to Skip transition during playback. |
-| Entry | `#app`, Endless, Levels, Music on/half/off, Sound on/off |
-| Map | `.islands`, Level 1 through Level 50, Play Level N or Resume, Home |
+| Entry | `#app`, Endless, Levels, Switch to Burst Match / Back to Burst Grid, unified `...` Home controls (Sound, Music, Voice, placeholder) |
+| Map | `.islands`, Burst Grid Level 1–50 or Burst Match Level 1–5 (Level 1 open, 2–5 locked), Play Level N or Resume, Home |
 | Play | `#board` is the 8×8 hit surface. `#overlay` and `.projection` share its bounds. Tray slots use `data-slot` values 0–2. Home, sound and Restart remain available. |
 | Metrics | Endless uses `#score` and `#best`. Levels uses `#line-progress` and a segmented meter. Effects target the active metric. |
 | Results | Endless offers Play Again and the image action. Levels offers Retry and Map, plus Next level after wins below level 50. Both provide Home. |
@@ -61,6 +61,7 @@ Level IDs are one-based. The `LEVELS` array and board coordinates are zero-based
 | App icon | [Original 512px Play icon](art/icons/logo.png), [web app manifest](manifest.webmanifest) and [Apple touch icon](art/icons/apple-touch-icon.png) |
 | Looping transparent logo on Home and the map | [art/burst-grid.webp](art/burst-grid.webp) |
 | Static logo for reduced motion or animation failure | [art/burst-grid.png](art/burst-grid.png) |
+| Burst Match logo and ornate Starlane top strip | [art/burst-match.webp](art/burst-match.webp) and [art/burst-match-top.webp](art/burst-match-top.webp) |
 | Separate mode labels | [art/endless.png](art/endless.png) and [art/levels.png](art/levels.png) |
 | Scenery without lettering | [art/scenery.webp](art/scenery.webp) |
 

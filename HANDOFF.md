@@ -2,7 +2,7 @@
 
 **Live** · Android 1.0 (1) is published to Google Play closed testing (Alpha) from tag `v1.0.0-1`. Production access requires 12 or more testers opted in continuously for 14 days. See [Play Store status](PLAY_STORE.md).
 
-**Next step** · Verify the update popup (see Leftovers), then check the Privacy link on a phone. `main` is ahead of the live build. It adds the Privacy button, the phone heat and freeze fixes and the v28 quality-of-life update below. Because v28 adds features, the next Play upload should be 1.1.0. Its player notes are ready in [release-notes-en-US.txt](store/google-play/release-notes-en-US.txt). The Windows preview is usable locally and has not been distributed.
+**Next step** · Tackle the next-session **Burst Match** priorities (see Leftovers & `.work/backlog-2026-12-21/NEXT-SESSION-BURST-MATCH.md`): (1) open **Endless** on Burst Match, (2) build **50 levels** for Burst Match, and (3) redesign **hourglass** animation and moves interaction. `main` now includes AC40 (unified responsive shell + Match-3 8×8), unified triple-dot Home controls across all viewports, and AC41 (**BURST MATCH** Home menu + ornate Starlane + 5-island map, `sw.js` `v28-qol19`). When ready for Play upload, bump release notes in [release-notes-en-US.txt](store/google-play/release-notes-en-US.txt) for `v1.2.0` and build the signed AAB. The Windows preview is usable locally and has not been distributed.
 
 ## Current builds
 
@@ -38,12 +38,31 @@ Drop assist and a lifted grab (AC30–31), immediate out of moves with a 2.5 s p
 
 ## Leftovers and open decisions
 
+- **Next-session priorities (owner 2026-12-21, in order):**
+  1. **Burst Match — Hourglass animation & moves interaction:** Redesign how the pink hourglass (`+1 move` gold tile) animates and interacts with the Moves counter (clarify desired visual/timing/feel with owner + Astra before coding).
+  2. **Burst Match — Open Endless mode:** Design and implement playable Burst Match Endless (rules, scoring/escalation/loss condition, save schema isolated from `burst-grid.v1`, replacing the current `Coming soon` pill on Burst Match Home).
+  3. **Burst Match — 50 Levels:** Expand `src/match3/levels.js` from 1 playable level (5 islands with 2–5 locked) to 50 progressive levels with campaign progression/save isolation (`burst-match` progress separate from Burst Grid's `burst-grid.levels.v1`).
+- **Release & device checks still open:**
+  - Full `npm test` run on final `main` after the 4 post-review AC41 fixes (288/289 passed on prior full run; the 1 failing `playtest.test.js` + all 44 targeted tests passed 44/44 and independent **checker** signed off `PASS`, but no formal S3 tag has been cut yet).
+  - Real-device Android checks (Privacy link, Android Back flipping Burst Match → Burst Grid → exit, phone heat check, `v1.2.0` Play release prep).
 - **Update popup** · Not yet seen by the owner. Load the game twice so the new build is installed, publish a test cache name in sw.js, then reload. The prompt must appear, Later must dismiss it, and the next launch must use the new version. Automation can't intercept the service-worker update, so this path was checked by hand only.
 - **False Out of moves** · The owner saw a loss with a box or zigzag apparently still fitting. Two Endless boards and the Level 3 board were reconstructed from screenshots, and the engine judged them correctly on both v28 and the previous build. Next time, use the Peek eye and screenshot the board and tray before Play Again.
 - **Orca browser** · Orca's built-in browser kept showing the old island box. That's stale storage there. Real browsers show the fix.
 - **Ratchets** · Skipped until the owner picks a baseline. Recommended: total shell asset size and test count. Not frame rate.
 - **Performance leftovers** · The glowing dialog titles, the Home mist and stars, and the first board-fill stall are still open.
 - **Mouse drag** · Desktop drags keep the piece under the cursor and add no finger gap. This is by design (AC31), and the owner was told why.
+
+## AC40 & AC41 update (2026-12-21)
+
+- **AC40 Unified Responsive Shell & Match-3 8×8 (`d4534d0`):** Unified capability-driven gameplay layout (`src/shell.js`) across tall phones, compact phones, tablets/desktop, square screens, and short landscape phones, with 8×8 Match-3 board parity and dead legacy `.play` CSS removed (`c0428e8`).
+- **Unified Home `...` Dropdown (`69b800a`):** Removed the wide-screen `@container (min-aspect-ratio:1.6)` control fork so every viewport uses the single top-right `...` dropdown (rule recorded in project memory).
+- **AC41 Burst Match Home Menu & Level Island Map (`c2e3503`):**
+  - Integrated **BURST MATCH** directly into Home with `>` removed from `art/endless.png` and `art/levels.png`, a mid-edge switch arrow (`>` / `<`, hugging the painting edge on wide screens), horizontal swipe with capture-phase tap protection, and Left/Right keyboard switching.
+  - Kept `.menu-scene` and the lower crystal island stationary while crossfading only a lightweight feathered ornate 7-medallion Starlane top strip (`art/burst-match-top.webp`, `72 KB`), cool cyan-gold `art/burst-match.webp` logo (`48.5 KB`), and matching 7-medallion SVG hover outline.
+  - Added `src/match3/levels.js` (zero imports from Burst Grid) and `map('match3')` showing 5 crystal islands (Level 1 unlocked launching Match-3 Level 1; Levels 2–5 locked). Burst Match Endless shows a brief `Coming soon` pill with lock feedback.
+  - Kept the 4th top-right `...` slot as a muted `Coming soon` placeholder (`disabled`).
+  - Updated the AC40 in-game Match-3 banner to render the real `art/burst-match.webp` logo and added a permanent inner-content clipping guard in `tests/screen.test.js`.
+  - Updated Android Back (`mobile/platform.js`) to flip Burst Match Home → Burst Grid before exiting; bumped `sw.js` to `v28-qol19` and restarted live preview servers (`127.0.0.1:4173`, `192.168.18.7:4175`).
 
 ## Match-3 touch and HUD update (2026-12-20)
 
