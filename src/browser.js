@@ -24,8 +24,10 @@ function offerUpdate(){
     '<button class="action alt" data-update="later">Later</button></div>'
   offer.onclick=e=>{
     const choice=e.target.closest('[data-update]')?.dataset.update
-    if(choice==='now') location.reload()
-    else if(choice==='later') offer.remove()
+    if(choice==='now'){
+      e.target.closest('button').disabled=true
+      platform.applyUpdate ? platform.applyUpdate() : location.reload()
+    } else if(choice==='later') offer.remove()
   }
   document.body.append(offer)
 }

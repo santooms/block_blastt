@@ -1,6 +1,6 @@
 const scope=self.registration.scope
 const prefix='burst-grid:'+scope+':'
-const cacheName=prefix+'v28-qol11-s2b'
+const cacheName=prefix+'v28-qol11'
 const shell=['art/poster.webp','art/sky.webp','art/scenery.webp','art/burst-grid.png','art/endless.png','art/levels.png','art/island-base.webp','art/results.webp','art/tiles.webp','index.html','style.css','effects.css','src/match3/match3.css',
   'art/burst-grid.webp','art/match3-discs.png',
   'manifest.webmanifest','art/icons/logo.png','art/icons/icon-192.png','art/icons/apple-touch-icon.png',
@@ -8,7 +8,11 @@ const shell=['art/poster.webp','art/sky.webp','art/scenery.webp','art/burst-grid
     .map(name=>'src/'+name+'.js')]
 
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(shell)).then(()=>self.skipWaiting()))
+  event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(shell)))
+})
+
+self.addEventListener('message',event=>{
+  if(event.data?.type==='SKIP_WAITING') event.waitUntil(self.skipWaiting())
 })
 
 self.addEventListener('activate',event=>{

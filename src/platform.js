@@ -42,19 +42,51 @@ function onVisibility(callback){
   }
 }
 
+const workers=navigator.serviceWorker
+let hadController=!!workers?.controller
+let registration
+let offered=null
+let reloading=false
+
+function announce(worker){
+  if(!worker || !workers?.controller || worker===workers.controller || worker===offered) return
+  offered=worker
+  dispatchEvent(new Event('burst-update'))
+}
+
 async function registerOffline(){
-  const workers=navigator.serviceWorker
   if(!workers) return
   // AC37: only a worker replacing an existing one is an update. The first install is not.
-  const hadController=!!workers.controller
   workers.addEventListener('controllerchange',()=>{
-    if(hadController) dispatchEvent(new Event('burst-update'))
+    const replaced=hadController
+    hadController=!!workers.controller
+    if(replaced && !reloading){
+      reloading=true
+      location.reload()
+    }
   })
   try {
-    await workers.register('./sw.js',{scope:'./'})
+    registration=await workers.register('./sw.js',{scope:'./'})
+    // A waiting worker left from an earlier Later is still an update offer.
+    if(registration.waiting) announce(registration.waiting)
+    const watch=w=>{
+      if(!w) return
+      if(w.state==='installed') announce(registration.waiting || w)
+      else w.addEventListener('statechange',()=>{
+        if(w.state==='installed') announce(registration.waiting || w)
+      })
+    }
+    watch(registration.installing)
+    registration.addEventListener('updatefound',()=>watch(registration.installing))
   } catch {
     // Private browsing or disabled service workers leave online play available.
   }
+}
+
+function applyUpdate(){
+  const waiting=registration?.waiting
+  if(!waiting || !hadController) return location.reload()
+  waiting.postMessage({type:'SKIP_WAITING'})
 }
 
 function haptic(kind){
@@ -64,5 +96,5 @@ function haptic(kind){
 }
 
 export function createPlatform(){
-  return {storage,createAudio,sharePng,savePng,haptic,onVisibility,registerOffline}
+  return {storage,createAudio,sharePng,savePng,haptic,onVisibility,registerOffline,applyUpdate}
 }
