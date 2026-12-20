@@ -1,194 +1,18 @@
 import {LEVELS} from './levels.js'
 import {menuMarkup} from './menu.js'
-import {SHAPES} from './catalog.js'
-import {fresh,hasMove,preview,place,startLevel,playLevel} from './engine.js'
-import {load,save,loadLevels,saveLevels} from './save.js'
+import {fresh,preview,place,startLevel,playLevel} from './engine.js'
+import {save,saveLevels} from './save.js'
 import {createEffects} from './effects.js'
 import {openMatch3,match3Button} from './match3/index.js'
-
-const fmt = n=>n.toLocaleString('en-US')
-const icons={
-  music:'M9 17V6L20 3V14 M9 17a3 3 0 1 1-6 0a3 3 0 1 1 6 0 M20 14a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
-  quiet:'M9 17V6L20 3V14 M9 17a3 3 0 1 1-6 0a3 3 0 1 1 6 0 M3 3L21 21',
-  home:'M3 11 12 3 21 11 V21H15V14H9V21H3Z',
-  speaker:'M3 9H7L12 5V19L7 15H3Z M16 9Q19 12 16 15 M19 5Q25 12 19 19',
-  mute:'M3 9H7L12 5V19L7 15H3Z M16 10L21 15M21 10L16 15',
-  restart:'M4 10A8 8 0 1 1 5 17M4 4V10H10',
-  lock:'M5 10H19V21H5Z M8 10V7A4 4 0 0 1 16 7V10',
-  crown:'M4 17 2 6 8 11 12 4 16 11 22 6 20 17Z M5 21H19',
-  check:'M4 12 10 18 21 6',
-  eye:'M2 12Q12 3 22 12Q12 21 2 12Z M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6'
-}
-const svg=name=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`
-const btn=(id,text,cls='action',label=text)=>`<button class="${cls}" data-action="${id}" aria-label="${label}">${text}</button>`
-const round=(id,label,icon=id)=>btn(id,svg(icon),'round',label)
-function dimensions(shape){
-  return [1,0].map(axis=>1+Math.max(...SHAPES[shape].map(p=>p[axis])))
-}
-function piece({shape,color}){
-  const [w,h]=dimensions(shape)
-  return `<div class="piece" style="--w:${w};--h:${h}">${SHAPES[shape].map(([r,c])=>
-    `<span style="grid-area:${r+1}/${c+1}">${tile(color)}</span>`).join('')}</div>`
-}
-
-// Reuse the supplied atlas regions for both the live tiles and result cards.
-const sprites=[[76,254,100,102],[185,366,105,107],[405,252,105,108],
-  [735,366,106,107],[185,975,106,107],[295,478,105,107],[405,252,105,108]]
-const tile=color=>{
-  const [x,y,w,h]=sprites[color]
-  return `<i class="gem c${color}" style="--x:${x};--y:${y};--w0:${w};--h0:${h}"></i>`
-}
-function sky(name){
-  if(name==="map") return '<div class="sky" aria-hidden="true"></div>'
-  const stars=Array.from({length:180},(_,i)=>{
-    const size=1+i%3
-    return `<b style="left:${i*137%181/1.81}%;top:${(i*i*59+i)%197/1.97}%;width:${size}px;height:${size}px;opacity:${.2+(i%7)/9}"></b>`
-  }).join('')
-  return '<div class="sky" aria-hidden="true">'+stars+'</div>'
-}
-function title(){
-  return `<h1><span>Burst Grid</span><picture class="menu-logo">
-    <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="./art/burst-grid.webp">
-    <img src="./art/burst-grid.png" alt="" draggable="false">
-  </picture></h1>`
-}
-async function asset(name){
-  const image=new Image()
-  image.src='./art/'+name
-  await image.decode()
-  return image
-}
-async function downloadPoster(state){
-  const [art,tiles]=await Promise.all([asset('poster.webp'),asset('tiles.webp')])
-  const canvas=document.createElement('canvas')
-  canvas.width=1024
-  canvas.height=1536
-  const ctx=canvas.getContext('2d',{willReadFrequently:true})
-  ctx.drawImage(art,0,0,canvas.width,canvas.height)
-  const number=fmt(state.score)
-
-  function title(text,y,size,width,gold=false){
-    ctx.save()
-    ctx.textAlign='center'
-    ctx.lineJoin='round'
-    const font=px=>'italic 1000 '+px+'px "Arial Black",system-ui,sans-serif'
-    ctx.font=font(size)
-    size=Math.min(size,size*width/ctx.measureText(text).width)
-    ctx.font=font(size)
-    // A navy silhouette, extruded blue edge, and bright beveled face.
-    const depth=size*.086
-    ctx.lineWidth=size*.14
-    ctx.strokeStyle='#000326'
-    ctx.shadowColor='#00031c'
-    ctx.shadowBlur=16
-    ctx.shadowOffsetY=9
-    ctx.strokeText(text,512,y+depth)
-    ctx.shadowColor='transparent'
-    ctx.strokeText(text,512,y)
-    ctx.strokeStyle='#064dea'
-    ctx.lineWidth=size*.04
-    ctx.strokeText(text,512,y+depth)
-    ctx.strokeStyle='#010936'
-    ctx.lineWidth=size*.088
-    ctx.strokeText(text,512,y)
-    const face=ctx.createLinearGradient(0,y-size*.76,0,y)
-    const colors=gold?['#fffed2','#ffeb29','#ffbc00','#ffea00','#fff8ac']:
-      ['#fff','#fff','#bdddff','#ecfaff','#fff']
-    for(const [i,stop] of [0,.41,.55,.89,1].entries()) face.addColorStop(stop,colors[i])
-    ctx.fillStyle=face
-    ctx.fillText(text,512,y)
-    ctx.restore()
-  }
-  title('FINAL SCORE',361,57,650)
-  const digits=Math.min(180,1050/number.length)
-  title(number,462+digits*.35,digits,825,true)
-  title('Think you can beat '+number+'?',606,51,888)
-
-  function frame(inset,radius,fill){
-    ctx.fillStyle=fill
-    ctx.beginPath()
-    ctx.roundRect(128-inset,656-inset,768+2*inset,768+2*inset,radius)
-    ctx.fill()
-  }
-  const edge=ctx.createLinearGradient(0,630,0,1450)
-  for(const [stop,color] of [[0,'#ebffff'],[.01,'#32deff'],[.06,'#0550dc'],[.6,'#042698'],[.98,'#0961ff'],[1,'#83fdff']]){
-    edge.addColorStop(stop,color)
-  }
-  ctx.shadowColor='#00abff'
-  ctx.shadowBlur=39
-  frame(22,38,'#000323')
-  ctx.shadowBlur=0
-  frame(19,35,edge)
-  frame(12,29,'#011762')
-  frame(8,23,'#000424')
-  state.board.forEach((color,index)=>{
-    const [x,y,w,h]=sprites[color]
-    const left=128+(index%8)*96,top=656+(index>>3)*96
-    ctx.save()
-    if(color===6) ctx.filter='hue-rotate(18deg) brightness(1.22)'
-    ctx.drawImage(tiles,x,y,w,h,left+2,top+2,92,92)
-    ctx.restore()
-  })
-  // Avoid waiting for an idle frame to encode during the results animation.
-  if(typeof OffscreenCanvas!=='undefined' && OffscreenCanvas.prototype.convertToBlob){
-    try {
-      const copy=new OffscreenCanvas(canvas.width,canvas.height)
-      copy.getContext('2d').drawImage(canvas,0,0)
-      return await copy.convertToBlob({type:'image/png'})
-    } catch { /* Fall back to the original canvas if offscreen encoding fails. */ }
-  }
-  return new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
-}
-
-function restoreCampaign(data){
-  const active=data.active
-  if(!active || (active.id>1 && !data.passed[active.id-2])) return null
-  // Unmarked runs keep the data they were played on (AC36).
-  const layout=active.layout??(active.id<=5?1:active.id<=15?3:4)
-  let run=startLevel(active.id,layout===1,layout)
-  if(!run) return null
-  for(const move of active.moves){
-    run=playLevel(run,...move)?.run
-    if(!run) return null
-  }
-  // AC32: legacy pending runs are finalized. Earned passes stay.
-  return !active.pending && run.status==='playing'?run:null
-}
-
-function usable(state){
-  if(!state || (state.over || !!state.pending)===hasMove(state.board,state.tray)) return false
-  const line=Array.from({length:8},(_,i)=>i)
-  return !line.some(i=>line.every(j=>state.board[i*8+j])||line.every(j=>state.board[j*8+i]))
-}
+import {fmt,svg,btn,round,dimensions,piece,tile,sky,title} from './markup.js'
+import {downloadPoster,showPoster} from './poster.js'
+import {musicKey,musicModes,openedKey,loadSession} from './session.js'
 
 export function mount(root,platform,launch={}){
   const {storage}=platform
-  const musicKey='burst-grid.music.v1'
-  const musicModes=['on','half','off']
-  let bgm='on'
-  try {
-    const mode=storage.getItem(musicKey)
-    if(musicModes.includes(mode)) bgm=mode
-  } catch {}
+  let {bgm,endless,firstEndless,campaign,level}=loadSession(storage)
   const musicIcon=()=>bgm==='off'?'quiet':'music'
   const musicButton=()=>round('music','Music '+bgm,musicIcon())
-  const saved=load(storage)
-  const restoring=usable(saved)
-  let endless=restoring?saved:fresh(Math.random)
-  // AC32: a legacy pending run is finalized on load.
-  if(endless.pending){
-    delete endless.pending
-    endless.over=true
-    save(storage,endless)
-  }
-  // Other modes can save the starter tray before Endless is ever opened.
-  const openedKey='burst-grid.endless-opened.v1'
-  let firstEndless=!endless.score && !endless.board.some(Boolean)
-  if(restoring && firstEndless){
-    try { firstEndless=storage.getItem(openedKey)!=='yes' } catch {}
-  }
-  const campaign=loadLevels(storage)??{version:1,passed:Array(LEVELS.length).fill(false),active:null}
-  let level=restoreCampaign(campaign)
   let view,drag,fx,reveal,hidden=false,disposed=false
   const uiAudio=launch.audio ?? platform.createAudio()
   hidden=Boolean(launch.hidden)
@@ -552,27 +376,6 @@ export function mount(root,platform,launch={}){
     else modal(`<h2>${final?'Campaign complete!':win?'Level passed!':'Level failed'}</h2>
       ${win&&!final?btn('next','Next level'):''}${btn('retry','Retry')}${btn('levels','Map','action alt')}${homeButton}${peek}`)
   }
-  function showPoster(blob){
-    const dialog=document.createElement('dialog')
-    dialog.className='score-poster'
-    dialog.setAttribute('aria-label','Share score image')
-    dialog.innerHTML=`<img alt="Final score ${fmt(endless.score)} and final board">
-      <p>Press and hold the image for sharing options.</p>
-      <div><button class="action">Save image</button><button class="action alt">Close</button></div>`
-    const url=URL.createObjectURL(blob)
-    dialog.querySelector('img').src=url
-    dialog.querySelector('button').onclick=()=>platform.savePng(blob)
-    dialog.querySelector('.alt').onclick=()=>dialog.close()
-    function cleanup(){
-      URL.revokeObjectURL(url)
-      dialog.remove()
-      lifetime.signal.removeEventListener('abort',cleanup)
-    }
-    dialog.onclose=cleanup
-    lifetime.signal.addEventListener('abort',cleanup,{once:true})
-    root.append(dialog)
-    dialog.showModal()
-  }
   async function share(button){
     const snapshot=endless
     button.disabled=true
@@ -581,7 +384,7 @@ export function mount(root,platform,launch={}){
       if(!blob||!button.isConnected) return
       if(button.dataset.action==='download') return platform.savePng(blob)
       const result=await platform.sharePng(blob).catch(()=>'unavailable')
-      if(result==='unavailable' && button.isConnected) showPoster(blob)
+      if(result==='unavailable' && button.isConnected) showPoster(root,platform,lifetime.signal,endless.score,blob)
     }finally{button.disabled=false}
   }
   // Exercise the real scoring and effect paths on an isolated example board.

@@ -16,7 +16,7 @@ test('worker installs a complete subpath shell and preserves unrelated caches an
   const {page,url,context}=await browserTest(t)
   await page.goto(url+'harness.html')
   const shell=['art/island-base.webp','index.html','style.css','effects.css',
-    ...['audio','browser','catalog','effects','engine','levels','main','platform','save'].map(name=>'src/'+name+'.js')]
+    ...['audio','browser','catalog','effects','engine','levels','main','markup','platform','poster','save','session'].map(name=>'src/'+name+'.js')]
   const installed=await page.evaluate(async ()=>{
     await caches.open('unrelated-app-v1')
     const state=(await import('./src/engine.js')).fresh(()=>0.1,567,false)
