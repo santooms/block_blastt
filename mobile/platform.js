@@ -14,22 +14,47 @@ function png(blob){
 }
 
 function addPrivacy(root){
-  // Capacitor hands external HTTPS navigation to Android's browser.
-  const link=document.createElement('a')
-  link.href='https://santooms.github.io/burst-grid-privacy/privacy.html'
-  link.rel='noreferrer'
+  const PRIVACY_URL='https://santooms.github.io/burst-grid-privacy/privacy.html'
+  // Dialog first: the offline copy works without a browser or connection, and
+  // the online policy opens outside the app only from a deliberate tap.
+  const link=document.createElement('button')
+  link.type='button'
+  link.className='privacy-link'
   link.textContent='Privacy'
-  link.style.cssText='position:absolute;bottom:4px;left:4px;z-index:5;padding:10px;background:#001646de;color:white;font:14px sans-serif;border-radius:14px;text-decoration:none'
-  link.onclick=event=>{
-    if(!navigator.onLine) event.preventDefault()
-    // Android may have no browser, or a connection without internet access.
-    // Keep a readable copy available even if the browser cannot load the page.
+  link.onclick=()=>{
+    if(document.querySelector('dialog.privacy-dialog[open]')) return
     const dialog=document.createElement('dialog')
-    dialog.style.cssText='max-width:min(90vw,440px);max-height:85dvh;overflow:auto;background:#081c46;color:white;font:16px/1.4 sans-serif;border:1px solid cyan;border-radius:16px'
-    dialog.innerHTML='<small>Offline copy included with version '+import.meta.appVersion+'</small>'+privacy
+    dialog.className='privacy-dialog'
+    dialog.setAttribute('aria-label','Burst Grid privacy policy')
+    dialog.innerHTML='<small class="privacy-version">Version '+import.meta.appVersion+'</small>'+privacy
+    const online=document.createElement('a')
+    online.className='privacy-online'
+    online.href=PRIVACY_URL
+    online.rel='noreferrer'
+    const sync=()=>{
+      const available=navigator.onLine
+      online.classList.toggle('offline',!available)
+      if(available) online.removeAttribute('aria-disabled')
+      else online.setAttribute('aria-disabled','true')
+      online.textContent=available?'Open online policy':'Offline copy'
+    }
+    online.onclick=event=>{
+      if(!navigator.onLine){
+        event.preventDefault()
+        sync()
+        return
+      }
+      dialog.close()
+    }
+    const form=dialog.querySelector('form')
+    if(form) form.before(online)
+    else dialog.append(online)
+    sync()
     dialog.onclose=()=>dialog.remove()
     document.body.append(dialog)
     dialog.showModal()
+    // showModal focuses the online link near the bottom; start at the heading.
+    dialog.scrollTop=0
   }
   root.append(link)
 }

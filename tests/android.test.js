@@ -1,12 +1,36 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {readFileSync,readdirSync} from 'node:fs'
+import {readFileSync,readdirSync,existsSync} from 'node:fs'
+import {readFile} from 'node:fs/promises'
+import {createServer} from 'node:http'
+import {extname,resolve,sep} from 'node:path'
 import {createHash} from 'node:crypto'
+import {chromium} from 'playwright'
 import {defaults,initialLayout} from '../src/tuning.js'
+import {gitVersion} from '../scripts/version.mjs'
 
 const text=file=>readFileSync(file,'utf8')
 const main='android/app/src/main/'
+const privacyUrl='https://santooms.github.io/burst-grid-privacy/privacy.html'
+
+function stageServer(dir){
+  const root=resolve(dir)
+  const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8',
+    '.webp':'image/webp','.png':'image/png','.mp4':'video/mp4','.webmanifest':'application/manifest+json'}
+  return new Promise((ready,reject)=>{
+    const server=createServer(async(req,res)=>{
+      try{
+        const path=decodeURIComponent(new URL(req.url,'http://localhost').pathname)
+        const file=resolve(root,path.replace(/^\/+/,'')||'index.html')
+        if(file!==root && !file.startsWith(root+sep)) throw Error()
+        const data=await readFile(file)
+        res.setHeader('Content-Type',types[extname(file)]||'application/octet-stream')
+        res.end(data)
+      }catch{res.writeHead(404).end()}
+    }).once('error',reject).listen(0,'127.0.0.1',()=>ready(server))
+  })
+}
 
 test('Android staging bundles offline assets and production controls',()=>{
   execFileSync(process.execPath,['mobile/stage.mjs'])
@@ -19,8 +43,11 @@ test('Android staging bundles offline assets and production controls',()=>{
   }
   assert.deepEqual(files.filter(f=>/playtest\.js|harness|fixtures|\.jks$|\.keystore$|title logo animation|sw\.js$/.test(f)),[])
   const bundle=text('www/app.js')
-  assert.ok(bundle.includes('https://santooms.github.io/burst-grid-privacy/privacy.html'))
+  assert.ok(bundle.includes(privacyUrl))
   assert.ok(bundle.includes('Burst Grid privacy policy'))
+  for(const token of ['privacy-link','privacy-dialog','privacy-online','Open online policy']){
+    assert.ok(bundle.includes(token),'missing '+token)
+  }
   assert.doesNotMatch(bundle,/Save JSON|Shard limit|["']F2["']|burst-grid-tuning\.json/)
   for(const token of ['--layout-scale','mapLogo',String(defaults.scenery),String(initialLayout.logo.y),
     'burst-grid.v1','burst-grid.levels.v1','backButton','ScorePoster']){
@@ -62,4 +89,147 @@ test('Android launcher replaces Capacitor template resources',()=>{
     assert.equal(icon.readUInt32BE(16),icon.readUInt32BE(20))
     assert.ok(!templates.has(createHash('sha256').update(icon).digest('hex')),suffix+' still uses template')
   }
+})
+
+test('Android Home privacy button opens one offline-first dialog and clears the menu at phone sizes',async t=>{
+  execFileSync(process.execPath,['mobile/stage.mjs'])
+  const server=await stageServer('www')
+  t.after(()=>server.close())
+  const url='http://127.0.0.1:'+server.address().port+'/'
+  const browser=await chromium.launch(existsSync(chromium.executablePath())?{}:{channel:'chrome'})
+  t.after(()=>browser.close())
+  const context=await browser.newContext({viewport:{width:360,height:640},deviceScaleFactor:2,
+    isMobile:true,hasTouch:true,serviceWorkers:'block'})
+  const external=[]
+  await context.route('**/*',route=>{
+    if(route.request().url().startsWith(url)) return route.continue()
+    external.push(route.request().url())
+    return route.abort()
+  })
+  const page=await context.newPage()
+  page.setDefaultTimeout(6000)
+  await page.clock.install({time:new Date('2026-01-01T00:00Z')})
+  const version=gitVersion().name
+  const home=async()=>{
+    await page.goto(url)
+    await page.clock.runFor(6000)
+    await page.locator('.privacy-link').waitFor({state:'visible'})
+  }
+  const dialogs=page.locator('dialog.privacy-dialog')
+  const openDialogs=page.locator('dialog.privacy-dialog[open]')
+  const online=dialogs.locator('.privacy-online')
+
+  await home()
+  assert.equal(await page.locator('.privacy-link').evaluate(el=>el.tagName),'BUTTON')
+  assert.equal(await page.locator('.privacy-link').getAttribute('type'),'button')
+  assert.equal(await page.locator('.privacy-link').innerText(),'Privacy')
+
+  await page.locator('.privacy-link').tap()
+  assert.equal(await openDialogs.count(),1)
+  assert.equal(await dialogs.count(),1)
+  assert.equal(page.url(),url)
+  assert.equal(await dialogs.locator('.privacy-version').innerText(),'Version '+version)
+  assert.equal(await dialogs.locator('h2').innerText(),'Burst Grid privacy policy')
+  assert.equal(await dialogs.evaluate(el=>el.scrollTop),0)
+  assert.equal(await online.getAttribute('href'),privacyUrl)
+  assert.equal(await online.getAttribute('rel'),'noreferrer')
+  assert.equal(await online.innerText(),'Open online policy')
+  assert.equal(await online.evaluate(el=>el.classList.contains('offline')),false)
+  assert.equal(await online.getAttribute('aria-disabled'),null)
+  await page.locator('.privacy-link').evaluate(el=>{el.click();el.click()})
+  assert.equal(await openDialogs.count(),1)
+  assert.equal(await dialogs.count(),1)
+  assert.deepEqual(external,[])
+  assert.equal(page.url(),url)
+
+  await dialogs.getByRole('button',{name:'Close',exact:true}).tap()
+  await dialogs.waitFor({state:'detached'})
+  assert.equal(await dialogs.count(),0)
+
+  await page.locator('.privacy-link').tap()
+  assert.equal(await openDialogs.count(),1)
+  await page.evaluate(()=>{
+    window.__holdNav=event=>{if(event.target.closest?.('.privacy-online')) event.preventDefault()}
+    document.addEventListener('click',window.__holdNav,true)
+  })
+  assert.equal(await page.evaluate(()=>navigator.onLine),true)
+  await online.tap()
+  await dialogs.waitFor({state:'detached'})
+  assert.equal(await openDialogs.count(),0)
+  assert.equal(page.url(),url)
+  assert.deepEqual(external,[])
+  await page.evaluate(()=>document.removeEventListener('click',window.__holdNav,true))
+
+  await context.setOffline(true)
+  await page.waitForFunction(()=>navigator.onLine===false)
+  await page.locator('.privacy-link').tap()
+  assert.equal(await openDialogs.count(),1)
+  assert.equal(await online.innerText(),'Offline copy')
+  assert.equal(await online.getAttribute('aria-disabled'),'true')
+  assert.equal(await online.evaluate(el=>el.classList.contains('offline')),true)
+  assert.equal(await online.getAttribute('href'),privacyUrl)
+  await page.evaluate(()=>{
+    window.__offlineClick=null
+    document.addEventListener('click',event=>{
+      if(event.target.closest?.('.privacy-online')) window.__offlineClick=event.defaultPrevented
+    },false)
+  })
+  await online.dispatchEvent('click')
+  assert.equal(await page.evaluate(()=>window.__offlineClick),true)
+  assert.equal(await openDialogs.count(),1)
+  assert.equal(page.url(),url)
+  assert.deepEqual(external,[])
+  await dialogs.getByRole('button',{name:'Close',exact:true}).tap()
+  await dialogs.waitFor({state:'detached'})
+  await context.setOffline(false)
+  await page.waitForFunction(()=>navigator.onLine===true)
+
+  await page.locator('.privacy-link').tap()
+  assert.equal(await openDialogs.count(),1)
+  await context.setOffline(true)
+  await page.waitForFunction(()=>navigator.onLine===false)
+  await page.evaluate(()=>{
+    window.__onlineClick=null
+    document.addEventListener('click',event=>{
+      if(event.target.closest?.('.privacy-online')) window.__onlineClick=event.defaultPrevented
+    },false)
+  })
+  await online.dispatchEvent('click')
+  assert.equal(await page.evaluate(()=>window.__onlineClick),true)
+  assert.equal(await openDialogs.count(),1)
+  assert.equal(await online.innerText(),'Offline copy')
+  assert.equal(await online.getAttribute('aria-disabled'),'true')
+  assert.equal(await online.evaluate(el=>el.classList.contains('offline')),true)
+  await dialogs.getByRole('button',{name:'Close',exact:true}).tap()
+  await dialogs.waitFor({state:'detached'})
+  await context.setOffline(false)
+  await page.waitForFunction(()=>navigator.onLine===true)
+
+  for(const [width,height] of [[320,533],[320,568],[360,640],[385,640],[400,680],[390,844],[844,390]]){
+    await page.setViewportSize({width,height})
+    await home()
+    await page.evaluate(()=>Promise.all([...document.querySelectorAll('.mode-label')]
+      .map(image=>image.decode().catch(()=>{}))))
+    const layout=await page.evaluate(()=>{
+      const box=el=>{const r=el.getBoundingClientRect()
+        return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}}
+      const link=box(document.querySelector('.privacy-link'))
+      const obstacles=[...document.querySelectorAll('.menu-logo,.launch h1,.mode-label,.launch .top')]
+        .map(el=>({name:el.className||el.tagName.toLowerCase(),box:box(el)}))
+      const overlaps=obstacles.filter(({box:b})=>link.left<b.right && link.right>b.left &&
+        link.top<b.bottom && link.bottom>b.top).map(({name})=>name)
+      return {width:innerWidth,height:innerHeight,link,obstacles,overlaps,
+        labels:[...document.querySelectorAll('.mode-label')].length,
+        inside:link.left>=0 && link.top>=0 && link.right<=innerWidth && link.bottom<=innerHeight}
+    })
+    assert.equal(layout.width,width)
+    assert.equal(layout.height,height)
+    assert.equal(layout.labels,2)
+    assert.equal(layout.obstacles.length,5)
+    assert.ok(layout.inside,'privacy button outside viewport at '+width+'x'+height+' '+JSON.stringify(layout.link))
+    assert.ok(layout.link.height>=44,'privacy button touch target at '+width+'x'+height+' '+JSON.stringify(layout.link))
+    assert.deepEqual(layout.overlaps,[],'privacy button overlaps Home controls at '+width+'x'+height)
+    assert.equal(page.url(),url)
+  }
+  assert.deepEqual(external,[])
 })
