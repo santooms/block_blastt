@@ -45,6 +45,17 @@ Drop assist and a lifted grab (AC30–31), immediate out of moves with a 2.5 s p
 - **Performance leftovers** · The glowing dialog titles, the Home mist and stars, and the first board-fill stall are still open.
 - **Mouse drag** · Desktop drags keep the piece under the cursor and add no finger gap. This is by design (AC31), and the owner was told why.
 
+## Match-3 touch and HUD update (2026-12-20)
+
+Owner-approved after a phone test and merged to `main` at `2641020` (not pushed).
+
+- **Quick flick** · A release within 230 ms, at least 18 px and under 1.5 cells along one axis swaps with the next cell in that direction only. Invalid swaps snap back with `returnPiece()`. A flick off the board edge does nothing. Longer releases use the strict corridor (M3-02).
+- **Lift-off forgiveness** · A release within 0.3 cell of the last valid preview commits it.
+- **Praise** · The labels sit at 12% of the frame height, near the top of the board. The board is 96cqw wide, which leaves a side margin.
+- **Moves HUD** · The bar, a gold divider and a small "Moves" label over a large number, with no inner box. The number is white at 7 or more, yellow at 6–4 and red at 3–0. There is no glow, outline or pulse (M3-12, M3-13).
+- **Rejected, do not build** · Rail lock, parallel off-axis sliding, tap-to-select and multi-cell flick search.
+- **Next** · The praise voice clips `good.wav`, `great.wav` and `amazing.wav` are in `.work/praise-voices/` for experiments. They are not wired in yet.
+
 ## Who does what
 
 | Role | Agent and model | Job |
