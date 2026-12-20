@@ -45,6 +45,21 @@ Drop assist and a lifted grab (AC30–31), immediate out of moves with a 2.5 s p
 - **Performance leftovers** · The glowing dialog titles, the Home mist and stars, and the first board-fill stall are still open.
 - **Mouse drag** · Desktop drags keep the piece under the cursor and add no finger gap. This is by design (AC31), and the owner was told why.
 
+## Who does what
+
+| Role | Agent and model | Job |
+| --- | --- | --- |
+| Coordinator | Claude Opus 5.5 | Writes specs, reviews every diff, commits and reports. |
+| Aligner and diagnostician | Astra · GPT-6.3 Astra (Codex), medium | Aligns on owner intent, diagnoses bugs and makes images. |
+| Executor, first choice | Sonny · Claude Sonnet 5.5 (Antigravity), medium | Implements exact, closed specs. |
+| Executor, fallback or parallel | Donny · DeepSeek V4.1 Flash (OpenCode) | Takes over when Sonny hits a limit, or runs in parallel. |
+| `explorer` subagent | Claude Haiku (Read, Grep, Glob) | Searches the code and returns a summary under 200 words. |
+| `fixer` subagent | Claude Sonnet (Read, Edit, Bash) | Makes the smallest patch for one stated issue. |
+| `checker` subagent | Claude Sonnet (Read, Bash) | Reviews every patch against its callers before the coordinator does. |
+| Release reviewer | Fresh Claude Sonnet session | Gives the independent S3 approval of an exact commit. |
+
+No agent checks its own patch.
+
 ## Run the browser preview
 
 Run `npm start` for [desktop](http://127.0.0.1:4173/) or [playtest](http://127.0.0.1:4173/?debug). For the same-subnet phone preview, confirm the private address with `ipconfig` and run `npm start -- YOUR_PRIVATE_IPV4`. The PC must stay on. HTTP may lack native sharing and service workers. Local storage is specific to each origin.
