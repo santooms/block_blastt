@@ -168,6 +168,9 @@ test('touch feedback commits during hit stop, cancels shake and respects motion 
   }
   await play()
   await settle(page)
+  await session.send('Animation.enable')
+  await session.send('Animation.setPlaybackRate',{playbackRate:0})
+  await page.clock.runFor(await page.evaluate(()=> (16-performance.now()%16)%16))
   await drop(0,0)
   await page.clock.runFor(96)
   const pixels=()=>page.locator('.burst-layer canvas').evaluate(c=>c.toDataURL())
@@ -182,7 +185,12 @@ test('touch feedback commits during hit stop, cancels shake and respects motion 
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('burst-grid.v1')).score),160)
   assert.equal(await page.locator('.burst-combo').textContent(),'COMBO ×2')
   await page.clock.runFor(190)
-  if(evidence)await page.screenshot({path:join(evidence,'combo.png')})
+  if(evidence){
+    await page.locator('.burst-layer').evaluate(el=>{
+      for(const a of el.getAnimations({subtree:true})) a.currentTime=190
+    })
+    await page.screenshot({path:join(evidence,'combo.png')})
+  }
   await drop(2,3)
   await pass(page,['deal-in','polish','prize-spark'])
   assert.deepEqual(await page.evaluate(()=>pulses),[18,28,8])
@@ -194,6 +202,7 @@ test('touch feedback commits during hit stop, cancels shake and respects motion 
   await pass(page,['score-slide'])
   assert.equal(await page.locator('#score i').evaluate(el=>el.getAnimations({subtree:true}).length),1)
   await settle(page)
+  await session.send('Animation.setPlaybackRate',{playbackRate:1})
   await play()
   await page.getByRole('button',{name:'Sound on'}).tap()
   await drop(0,0)
