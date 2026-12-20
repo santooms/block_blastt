@@ -18,7 +18,8 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   play.className='m3-play'
   play.innerHTML=`<div class="m3-hud">
     <div class="m3-track"><div class="m3-fill"></div><span class="m3-score"></span><i class="m3-check" hidden>✓</i></div>
-    <div class="m3-moves" data-left=""><span class="m3-moves-label">Moves</span> <b></b></div>
+    <i class="m3-divider" aria-hidden="true"></i>
+    <div class="m3-moves" data-left=""><span class="m3-moves-label">Moves</span><b></b></div>
   </div>
   <div class="m3-frame well"><div class="m3-board" aria-label="Match-3 board" tabindex="0" role="application">
     <div class="m3-lane m3-row" hidden></div><div class="m3-lane m3-col" hidden></div>
@@ -169,6 +170,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     movesBox.dataset.left=state.moves
     movesText.textContent=state.moves===0 && locked && !panel ? 'Resolving…' : fmt(shownMoves)
     movesBox.classList.toggle('safe',wonCue)
+    movesBox.classList.toggle('resolving',state.moves===0 && locked && !panel)
     check.hidden=!wonCue
   }
 
@@ -251,7 +253,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     const c=cellAt(e.clientX,e.clientY)
     if(c===null)return
     board.setPointerCapture(e.pointerId)
-    hold={origin:c,el:elements[c],dest:null,order:elements.slice(),pointer:e.pointerId,moved:false}
+    hold={origin:c,el:elements[c],dest:null,order:elements.slice(),pointer:e.pointerId,moved:false,t0:now(),keep:null}
     hold.el.classList.add('held','lit')
     lanes(c)
     cue('m3Pickup')
@@ -264,6 +266,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       hold.el.style.top=(e.clientY-r.top)/r.height*100+'%'
       const d=target(e.clientX,e.clientY)
       if(d!==hold.dest) preview(d)
+      if(d!==null && findGroups(shift(state.board,hold.origin,d)).length) hold.keep={dest:d,x:e.clientX,y:e.clientY}
       return
     }
     if(locked||panel)return
@@ -281,8 +284,36 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     lanes(null)
     lit(null)
   }
+  function releaseAt(x,y){
+    const r=board.getBoundingClientRect()
+    const cw=r.width/8
+    const ch=r.height/7
+    if(hold.keep!==null && Math.hypot((x-hold.keep.x)/cw,(y-hold.keep.y)/ch)<=0.3){
+      finish(hold.keep.dest,false)
+      return
+    }
+    const ox=r.left+(hold.origin%8+.5)*cw
+    const oy=r.top+(Math.floor(hold.origin/8)+.5)*ch
+    const dx=x-ox
+    const dy=y-oy
+    const horizontal=Math.abs(dx)>=Math.abs(dy)
+    const along=horizontal?Math.abs(dx)/cw:Math.abs(dy)/ch
+    if(now()-hold.t0<=230 && Math.hypot(dx,dy)>=18 && along<1.5){
+      let dest
+      if(horizontal){
+        dest=hold.origin+Math.sign(dx)
+        if(Math.floor(dest/8)!==Math.floor(hold.origin/8)){cancelDrag();return}
+      }else{
+        dest=hold.origin+8*Math.sign(dy)
+        if(dest<0||dest>=56){cancelDrag();return}
+      }
+      finish(dest,false)
+      return
+    }
+    finish(target(x,y),cellAt(x,y)===null)
+  }
   function onPointerUp(e){
-    if(hold && e.pointerId===hold.pointer) finish(target(e.clientX,e.clientY),cellAt(e.clientX,e.clientY)===null)
+    if(hold && e.pointerId===hold.pointer) releaseAt(e.clientX,e.clientY)
   }
   function onPointerCancel(){
     if(hold) cancelDrag()
@@ -514,7 +545,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     const el=document.createElement('b')
     el.className='burst-label burst-praise'
     el.style.left='50%'
-    el.style.top='37.5%'
+    el.style.top='12%'
     el.textContent=text
     el.dataset.face=text
     praiseLayer.append(el)

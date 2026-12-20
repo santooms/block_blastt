@@ -547,3 +547,148 @@ test('M3 passes seven distinct cells for a five-by-three T',async t=>{
   await drag(page,12,20)
   assert.deepEqual(await page.evaluate(()=>window.waveArgs[0]),[0,1,[0],true,[],7])
 })
+
+test('quick flick swaps with the adjacent cell only',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:A,values:[0.95,0.3,0.7],seed:11})
+  const token=await page.locator('.m3-token[data-cell="29"]').elementHandle()
+  const [x,y]=await centre(page,29)
+  const box=await page.locator('.m3-board').boundingBox()
+  const cw=box.width/8
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  await page.mouse.move(x+cw*.6,y,{steps:2})
+  await page.mouse.up()
+  assert.equal(await token.getAttribute('data-cell'),'30')
+  await page.clock.runFor(3000)
+  assert.equal(await left(page),'19')
+})
+
+test('quick flick to a nonmatching neighbour snaps back with returnPiece',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:A})
+  const [x,y]=await centre(page,29)
+  const box=await page.locator('.m3-board').boundingBox()
+  const cw=box.width/8
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  await page.mouse.move(x-cw*.6,y,{steps:2})
+  await page.mouse.up()
+  await page.clock.runFor(3000)
+  assert.equal(await left(page),'20')
+  await expectFamilies(page,A)
+  assert.ok((await cues(page)).includes('returnPiece'))
+})
+
+test('slow short drag is not a flick',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:A})
+  const [x,y]=await centre(page,29)
+  const box=await page.locator('.m3-board').boundingBox()
+  const cw=box.width/8
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  await page.mouse.move(x+cw*.4,y,{steps:2})
+  await page.clock.runFor(400)
+  await page.mouse.up()
+  await page.clock.runFor(3000)
+  assert.equal(await left(page),'20')
+  assert.ok(!(await cues(page)).includes('returnPiece'))
+})
+
+test('flick at the board edge is free and silent',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:A})
+  const [x,y]=await centre(page,0)
+  const box=await page.locator('.m3-board').boundingBox()
+  const cw=box.width/8
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  await page.mouse.move(x-cw*.6,y,{steps:2})
+  await page.mouse.up()
+  await page.clock.runFor(3000)
+  assert.equal(await left(page),'20')
+  await expectFamilies(page,A)
+  assert.ok(!(await cues(page)).includes('returnPiece'))
+})
+
+test('lift-off jitter keeps the last glowing preview',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:A,values:[0.95,0.3,0.7],seed:11})
+  const [x,y]=await centre(page,29)
+  const box=await page.locator('.m3-board').boundingBox()
+  const ch=box.height/7
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  await page.clock.runFor(400)
+  const [tx,ty]=await centre(page,26)
+  await page.mouse.move(tx,ty+ch*.4,{steps:6})
+  await page.locator('.m3-board').dispatchEvent('pointerup',{pointerId:1,clientX:tx,clientY:ty+ch*.68})
+  await page.mouse.up()
+  await page.clock.runFor(3000)
+  assert.equal(await left(page),'19')
+  assert.equal(await score(page),'30 / 600')
+})
+
+test('jitter beyond 0.3 cell still cancels',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:A,values:[0.95,0.3,0.7],seed:11})
+  const [x,y]=await centre(page,29)
+  const box=await page.locator('.m3-board').boundingBox()
+  const ch=box.height/7
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  await page.clock.runFor(400)
+  const [tx,ty]=await centre(page,26)
+  await page.mouse.move(tx,ty+ch*.4,{steps:6})
+  await page.locator('.m3-board').dispatchEvent('pointerup',{pointerId:1,clientX:tx,clientY:ty+ch*.8})
+  await page.mouse.up()
+  await page.clock.runFor(3000)
+  assert.equal(await left(page),'20')
+  await expectFamilies(page,A)
+})
+
+
+test('M3-13 moves number is white at 7+, yellow at 6-4, red at 3-0',async t=>{
+  const page=await open(t)
+  const colour=()=>page.evaluate(()=>getComputedStyle(document.querySelector('.m3-moves b')).color)
+  const want={20:'rgb(255, 255, 255)',7:'rgb(255, 255, 255)',6:'rgb(255, 210, 58)',4:'rgb(255, 210, 58)',3:'rgb(255, 83, 103)',1:'rgb(255, 83, 103)'}
+  let first=true
+  for(const n of [20,7,6,4,3,1]){
+    if(!first) await page.evaluate(()=>window.view.dispose())
+    first=false
+    await mount(page,{rows:A,extra:{moves:n}})
+    assert.equal(await colour(),want[n],`moves ${n}`)
+  }
+  assert.equal(await page.locator('.m3-moves-label').isVisible(),true)
+  assert.equal(await page.locator('.m3-moves-label').textContent(),'Moves')
+})
+
+test('M3-13 moves box has no frame, glow or pulse',async t=>{
+  const page=await open(t)
+  await mount(page,{rows:A,extra:{moves:2}})
+  const style=await page.evaluate(()=>{
+    const s=getComputedStyle(document.querySelector('.m3-moves'))
+    return {outline:s.outlineStyle,shadow:s.boxShadow,border:s.borderTopStyle,animation:s.animationName}
+  })
+  assert.deepEqual(style,{outline:'none',shadow:'none',border:'none',animation:'none'})
+})
+
+test('M3-12 HUD has a gold divider between the bar and Moves',async t=>{
+  const page=await open(t)
+  await mount(page,{rows:A})
+  const r=await page.evaluate(()=>{
+    const box=s=>document.querySelector(s)?.getBoundingClientRect()
+    return {track:box('.m3-track'),divider:box('.m3-divider'),moves:box('.m3-moves')}
+  })
+  assert.ok(r.divider,'divider exists')
+  assert.ok(r.divider.left>=r.track.right)
+  assert.ok(r.divider.right<=r.moves.left)
+  assert.ok(Math.abs((r.track.top+r.track.bottom)/2-(r.moves.top+r.moves.bottom)/2)<=2)
+})
