@@ -96,10 +96,6 @@ h1 span,.finish h2 span{opacity:0;position:absolute;pointer-events:none}
 .launch .top [data-action=menu-tools] svg{fill:currentColor;stroke:none}
 .launch .top-actions{display:none;flex-direction:column;gap:6px;margin-top:6px}
 .launch [data-action=menu-tools][aria-expanded="true"]+.top-actions{display:flex}
-@container (min-aspect-ratio:1.6){
-  .launch [data-action=menu-tools]{display:none}
-  .launch .top-actions{display:flex;flex-direction:row;gap:8px;margin-top:0}
-}
 .launch h1{
   position:absolute;left:50%;transform:translateX(-50%);z-index:2;
   top:calc(21px + max(var(--inset-y),50% - var(--art)*.74));

@@ -313,27 +313,26 @@ test('Home voice toggle persists independently, dropdown dismisses cleanly and n
   // Zero overlap across portrait, square, and landscape viewports
   for(const [width,height] of [[320,533],[500,500],[640,360],[844,390],[1366,768]]){
     await page.setViewportSize({width,height})
-    const wide=width/height>=1.6
-    if(!wide){
-      assert.ok(await button('Home controls').isVisible(),`${width}x${height} Home controls visible`)
-      await button('Home controls').click()
-    }else{
-      assert.equal(await button('Home controls').isVisible(),false,`${width}x${height} Home controls hidden`)
-    }
+    assert.ok(await button('Home controls').isVisible(),`${width}x${height} Home controls visible`)
+    assert.equal(await button('Voice on').isVisible(),false,`${width}x${height} collapsed before click`)
+    await button('Home controls').click()
     const items=['Sound on','Music on','Voice on','Match-3']
     const boxes=[]
     for(const name of items){
       const box=await button(name).boundingBox()
       assert.ok(box && box.width>0 && box.height>0,`${width}x${height} ${name} visible`)
+      assert.ok(box.x>=0 && box.x+box.width<=width && box.y>=0 && box.y+box.height<=height,`${width}x${height} ${name} inside viewport`)
       boxes.push({name,box})
     }
     const logoBox=await page.locator('.menu-logo').boundingBox()
     for(let i=0;i<boxes.length;i++){
       assert.equal(overlap(boxes[i].box,logoBox),false,`${width}x${height} ${boxes[i].name} overlaps logo`)
+      assert.ok(Math.abs(boxes[i].box.x-boxes[0].box.x)<1,`${width}x${height} dropdown column aligned ${boxes[i].name}`)
       for(let j=i+1;j<boxes.length;j++){
         assert.equal(overlap(boxes[i].box,boxes[j].box),false,`${width}x${height} ${boxes[i].name} overlaps ${boxes[j].name}`)
       }
     }
-    if(!wide) await button('Home controls').click()
+    await button('Home controls').click()
+    assert.equal(await button('Voice on').isVisible(),false,`${width}x${height} collapsed after close`)
   }
 })

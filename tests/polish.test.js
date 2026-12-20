@@ -146,6 +146,7 @@ test('entering play gives audible click feedback unless muted',async t=>{
   await click(page,'Endless')
   assert.ok(await page.evaluate(()=>notes.length>0))
   await click(page,'Home')
+  await click(page,'Home controls')
   await click(page,'Sound on')
   await page.evaluate(()=>notes.length=0)
   await click(page,'Endless')
