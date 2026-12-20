@@ -1,11 +1,11 @@
 const scope=self.registration.scope
 const prefix='burst-grid:'+scope+':'
-const cacheName=prefix+'v28-qol18'
+const cacheName=prefix+'v28-qol19'
 const shell=['art/poster.webp','art/sky.webp','art/scenery.webp','art/burst-grid.png','art/endless.png','art/levels.png','art/island-base.webp','art/results.webp','art/tiles.webp','index.html','style.css','effects.css','src/match3/match3.css',
-  'art/burst-grid.webp','art/match3-discs.png',
+  'art/burst-grid.webp','art/burst-match.webp','art/burst-match-top.webp','art/match3-discs.png',
   'art/voice/good.wav','art/voice/great.wav','art/voice/amazing.wav',
   'manifest.webmanifest','art/icons/logo.png','art/icons/icon-192.png','art/icons/apple-touch-icon.png',
-  ...['audio','browser','catalog','effects','engine','hint','levels','main','markup','menu','match3/index','match3/engine','match3/view','match3/audio','match3/payoffs','platform','poster','shell','save','session','tuning','playtest']
+  ...['audio','browser','catalog','effects','engine','hint','levels','main','markup','menu','match3/index','match3/engine','match3/view','match3/audio','match3/payoffs','match3/levels','platform','poster','shell','save','session','tuning','playtest']
     .map(name=>'src/'+name+'.js')]
 
 self.addEventListener('install',event=>{

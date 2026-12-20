@@ -2,6 +2,7 @@
 // nothing in src/match3 imports Burst Grid game modules.
 import {mountMatch3} from './view.js'
 import {match3Cues} from './audio.js'
+export {MATCH3_LEVELS,MATCH3_ISLANDS} from './levels.js'
 
 const MATCH_ROW=[1,9,17].map(y=>`<path opacity="${y===9?1:.48}" stroke="none" fill="currentColor" d="M1 ${y}h6v6H1zM9 ${y}h6v6H9zM17 ${y}h6v6H17z"/>`).join('')
 
