@@ -39,6 +39,7 @@ The v17 release passed 82 tests. Record actual counts for each future candidate.
 
 - Check all four menu edges at rest and on hover. Confirm independent mode labels, 107.5% default scenery scale, looping transparent title and static fallback. Check one-tap Share Score and cancellation without download.
 - Check AC25–28 on mobile. Confirm that the blocking move freezes at once and shows Out of moves 2.5 seconds later for 1.1 seconds (AC32) and that a legacy pending save opens results. Use the eye on Game over and level results to see the final board and tray, then tap it again to return. Try fast, slightly off drops (AC30) and the lifted touch piece on row eight (AC31). Check interruptible board fill, placement splatter, Good! on the first single, Great! on doubles and streaks 2–4, then Amazing! from 5. Compare single-line impact through ×6 with simultaneous clears. Check mute, music only on Home and map, and reduced motion.
+- Check the menu on tall phones (for example 360×800, 390×844 and 440×956). The painting must reach every edge with no blurred band (AC20, AC38). Hover and press map islands: the ring and confetti play with no box (AC38). On the web build, load twice, publish a new sw.js cache name and reload. New update available must appear centred, Later must dismiss it and Update must reload (AC37).
 
 ## Browser v27.2 integration
 
