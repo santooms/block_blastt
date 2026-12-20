@@ -89,10 +89,17 @@ h1 span,.finish h2 span{opacity:0;position:absolute;pointer-events:none}
   mask-composite:intersect
 }
 .launch .top{
-  position:absolute;top:var(--inset-y);right:var(--inset-x);z-index:3;
-  width:clamp(38px,10cqmin,54px)
+  position:absolute;top:var(--inset-y);right:var(--inset-x);z-index:6;
+  display:flex;flex-direction:column;align-items:flex-end
 }
-.top .round{position:absolute;right:0;width:100%;height:100%;font-size:clamp(18px,5cqmin,25px)}
+.launch .top .round{position:relative;width:clamp(38px,10cqmin,54px);height:auto;font-size:clamp(18px,5cqmin,25px)}
+.launch .top [data-action=menu-tools] svg{fill:currentColor;stroke:none}
+.launch .top-actions{display:none;flex-direction:column;gap:6px;margin-top:6px}
+.launch [data-action=menu-tools][aria-expanded="true"]+.top-actions{display:flex}
+@container (min-aspect-ratio:1.6){
+  .launch [data-action=menu-tools]{display:none}
+  .launch .top-actions{display:flex;flex-direction:row;gap:8px;margin-top:0}
+}
 .launch h1{
   position:absolute;left:50%;transform:translateX(-50%);z-index:2;
   top:calc(21px + max(var(--inset-y),50% - var(--art)*.74));
@@ -689,13 +696,8 @@ button.pressed:enabled{filter:brightness(1.32) saturate(1.2)}
   .action.pressed:after{animation:trigger-sheen .33s ease-out both}
 }
 
-/* The music preference is independent of master mute. */
-.launch .top [data-action=music]{top:calc(100% + 6px);right:0}
-.launch .top{aspect-ratio:1}
-@container (min-aspect-ratio:1/1){
-  .launch .top [data-action=music]{top:0;right:calc(100% + 8px)}
-}
-.round[aria-label="Music off"] svg{color:#ffa7ba}
+/* The music and voice preferences are independent of master mute. */
+.round[aria-label="Music off"] svg,.round[aria-label="Voice off"] svg{color:#ffa7ba}
 .map header h1{min-width:0;flex:1}
 /* Peek: the eye shows the final board and tray behind a loss. */
 .shade:not(.finish) [role=dialog]>h2{grid-area:1/1}

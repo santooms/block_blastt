@@ -14,7 +14,7 @@ const controlled=page=>page.waitForFunction(()=>navigator.serviceWorker.controll
 async function switchableGame(t){
   const root=new URL('..',import.meta.url)
   const state={version:'a'}
-  const allowed=/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/(?:match3\/)?[a-z]+\.js|src\/match3\/match3\.css|art\/(?:burst-grid|island-base|scenery|sky|poster|results|tiles)\.webp|art\/(?:match3-discs|burst-grid|endless|levels)\.png|manifest\.webmanifest|art\/icons\/(?:logo|icon-192|apple-touch-icon)\.png)$/
+  const allowed=/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/(?:match3\/)?[a-z]+\.js|src\/match3\/match3\.css|art\/(?:burst-grid|island-base|scenery|sky|poster|results|tiles)\.webp|art\/(?:match3-discs|burst-grid|endless|levels)\.png|art\/voice\/(?:good|great|amazing)\.wav|manifest\.webmanifest|art\/icons\/(?:logo|icon-192|apple-touch-icon)\.png)$/
   const server=await new Promise((resolve,reject)=>{
     const s=createServer(async(req,res)=>{
       try{
@@ -37,7 +37,7 @@ async function switchableGame(t){
           return
         }
         const data=await readFile(new URL(file,root))
-        res.setHeader('Content-Type',({webmanifest:'application/manifest+json',webp:'image/webp',png:'image/png',html:'text/html',css:'text/css',js:'text/javascript'})[file.split('.').pop()]+'; charset=utf-8')
+        res.setHeader('Content-Type',({webmanifest:'application/manifest+json',webp:'image/webp',png:'image/png',wav:'audio/wav',html:'text/html',css:'text/css',js:'text/javascript'})[file.split('.').pop()]+'; charset=utf-8')
         res.setHeader('Cache-Control','no-store')
         res.end(data)
       }catch{res.writeHead(404).end()}

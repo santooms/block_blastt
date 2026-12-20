@@ -63,6 +63,49 @@ INTRO_NOTES.sort((a,b)=>a[1]-b[1])
 // each adapter keeps control of its own voices and mute/dispose lifecycle.
 let mixer
 
+const PRAISE_FILES={good:'./art/voice/good.wav',great:'./art/voice/great.wav',amazing:'./art/voice/amazing.wav'}
+let praiseBytes=null
+
+function loadPraiseBytes(){
+  if(praiseBytes) return praiseBytes
+  if(typeof fetch!=='function') return Promise.resolve(null)
+  praiseBytes=Promise.all(Object.entries(PRAISE_FILES).map(async ([k,url])=>{
+    const res=await fetch(url)
+    if(!res.ok) throw new Error('HTTP '+res.status)
+    return [k,await res.arrayBuffer()]
+  })).then(entries=>Object.fromEntries(entries)).catch(()=>{
+    praiseBytes=null
+    return null
+  })
+  return praiseBytes
+}
+
+function decodePraise(m){
+  if(!m || m.praiseClips) return Promise.resolve(m?.praiseClips ?? null)
+  if(m.praiseDecode) return m.praiseDecode
+  m.praiseDecode=loadPraiseBytes().then(async raw=>{
+    if(!raw || !m.context){ m.praiseDecode=null; return null }
+    const out={}
+    for(const k of ['good','great','amazing']) out[k]=await m.context.decodeAudioData(raw[k].slice(0))
+    m.praiseClips=out
+    return out
+  }).catch(()=>{
+    m.praiseDecode=null
+    return null
+  })
+  return m.praiseDecode
+}
+
+function ramp(param,value,start,end){
+  if(param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(start)
+  else {
+    const from=param.value
+    param.cancelScheduledValues(start)
+    param.setValueAtTime(from,start)
+  }
+  param.linearRampToValueAtTime(value,end)
+}
+
 export function updateMix(){
   if(!mixer)return
   for(const key of ['master','music','effects']){
@@ -80,14 +123,16 @@ function acquireMixer(){
       input.gain.value=.5
       const drive=1.995*.93*2.9/.98
       limiter.curve=Float32Array.from({length:4097},(_,i)=>.98*Math.tanh(drive*(i/2048-1)))
-      const master=context.createGain(), music=context.createGain(), effects=context.createGain()
+      const master=context.createGain(), music=context.createGain(), effects=context.createGain(), voice=context.createGain()
       master.gain.value=tuning.master/100
       music.gain.value=tuning.music/100
       effects.gain.value=tuning.effects/100
+      voice.gain.value=1
       music.connect(input)
       effects.connect(input)
+      voice.connect(input)
       input.connect(limiter).connect(master).connect(context.destination)
-      mixer={context,master,music,effects,users:0}
+      mixer={context,master,music,effects,voice,praiseClips:null,praiseDecode:null,users:0}
     } catch(error) {
       context.close?.().catch(()=>{})
       throw error
@@ -98,9 +143,10 @@ function acquireMixer(){
 }
 
 export function createAudio(extend){
-  let context, output, enabled=true, disposed=false
+  let context, output, enabled=true, voiceEnabled=true, disposed=false
   let score, music, debris, introTimer=null
   const voices=new Set()
+  const praiseVoices=new Set()
 
   function stop(){
     if(introTimer){ clearTimeout(introTimer); introTimer=null }
@@ -109,6 +155,13 @@ export function createAudio(extend){
     }
     voices.clear()
     music=null
+  }
+
+  function stopPraise(){
+    for(const v of praiseVoices){
+      try { v.source.disconnect(); v.gain.disconnect(); v.source.stop() } catch {}
+    }
+    praiseVoices.clear()
   }
 
   // Planar stereo PCM16 with 6 dB of headroom. Decode on first use only.
@@ -307,8 +360,51 @@ export function createAudio(extend){
       try {
         if(!context) ({context,effects:output}=acquireMixer())
         if(context.state==='suspended') context.resume().catch(()=>{})
+        decodePraise(mixer)
       } catch {}
     },
+    warm(){
+      try { loadPraiseBytes() } catch {}
+    },
+    async ready(){
+      if(disposed) return null
+      try {
+        if(!context) ({context,effects:output}=acquireMixer())
+        return await decodePraise(mixer)
+      } catch { return null }
+    },
+    praise(tier,delaySeconds=.09){
+      if(!enabled || !voiceEnabled || disposed) return
+      if(!PRAISE_FILES[tier]) return
+      withAudio(now=>{
+        if(!mixer.praiseClips) decodePraise(mixer)
+        const clip=mixer.praiseClips?.[tier]
+        if(!clip) return
+        const at=now+delaySeconds
+        for(const old of praiseVoices){
+          if(old.end>at){
+            const fadeStart=Math.max(now,at-.04)
+            ramp(old.gain.gain,0,fadeStart,at)
+            old.end=at
+            try { old.source.stop(at) } catch {}
+          }
+        }
+        const source=context.createBufferSource()
+        const gain=context.createGain()
+        source.buffer=clip
+        gain.gain.value=.30
+        gain.gain.setValueAtTime(.30,at)
+        source.connect(gain).connect(mixer.voice)
+        const entry={source,gain,tier,at,end:at+clip.duration}
+        praiseVoices.add(entry)
+        source.onended=()=>{
+          praiseVoices.delete(entry)
+          try { source.disconnect(); gain.disconnect() } catch {}
+        }
+        source.start(at)
+      })
+    },
+    stopPraise,
     intro(){
       withAudio(now=>{
         stop()
@@ -423,13 +519,15 @@ export function createAudio(extend){
         tone(369.99,start+.39,.89,.17,365,'triangle')
       })
     },
-    setSound(value){ enabled=value; if(!enabled) stop() },
+    setSound(value){ enabled=value; if(!enabled){ stop(); stopPraise() } },
+    setVoice(value){ voiceEnabled=Boolean(value); if(!voiceEnabled) stopPraise() },
     dispose(){
       buffers.clear()
       debris=null
       score=null
       disposed=true
       stop()
+      stopPraise()
       if(context && --mixer.users===0){
         mixer=null
         try {context.close?.().catch(()=>{})} catch {}

@@ -9,7 +9,7 @@ const contours={
     'M115 864L173 854L178 829L187 840L208 814L221 850L244 858L208 903L192 893L167 936Z M905 1034L945 1025L964 994L977 1028L1000 1035L969 1095L936 1071Z'
   ]
 }
-export function menuMarkup(logo,controls,btn){
+export function menuMarkup(logo,controls,btn,dots=''){
   function mode(id,label){
     const paths=contours[id].map(d=>`<path pathLength="100" d="${d}"/>`).join('')
     const art=`<svg class="mode-outline" aria-hidden="true" viewBox="0 0 1024 1536">
@@ -17,7 +17,8 @@ export function menuMarkup(logo,controls,btn){
       </svg><img class="mode-label" src="./art/${id}.png" alt="" draggable="false">`
     return btn(id,art,'mode '+id,label)
   }
+  const top=dots?`${dots}<div id="home-actions" class="top-actions" role="group" aria-label="Home actions">${controls}</div>`:controls
   return `<section class="launch"><div class="menu-scene" aria-hidden="true"></div>
-    ${logo}<div class="top">${controls}</div>
+    ${logo}<div class="top">${top}</div>
     <nav>${mode('endless','Endless')}${mode('levels','Levels')}</nav></section>`
 }

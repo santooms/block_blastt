@@ -40,7 +40,12 @@ for(const density of [1,3]) test('AC7/16/20 menu and Endless controls fit safe v
       })
     })
     assert.ok(await button(page,'Endless').isVisible(),'Endless choice on mount')
-    for(const name of ['Endless','Levels','Sound on']) await inside(button(page,name),width,height)
+    for(const name of ['Endless','Levels']) await inside(button(page,name),width,height)
+    if(width/height<1.6){
+      await inside(button(page,'Home controls'),width,height)
+      await button(page,'Home controls').tap()
+    }
+    await inside(button(page,'Sound on'),width,height)
     assert.match(await page.locator('#app').innerText(),/burst\s*grid/i)
     await button(page,'Sound on').tap()
     assert.ok(await button(page,'Sound off').isVisible())

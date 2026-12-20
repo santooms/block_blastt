@@ -9,6 +9,7 @@ const files=[
   'style.css','effects.css','src/match3/match3.css','manifest.webmanifest','art/video/intro.mp4','art/video/intro transition.mp4',
   'art/poster.webp','art/sky.webp','art/scenery.webp','art/burst-grid.png','art/burst-grid.webp',
   'art/endless.png','art/levels.png','art/island-base.webp','art/results.webp','art/tiles.webp','art/match3-discs.png',
+  'art/voice/good.wav','art/voice/great.wav','art/voice/amazing.wav',
   'art/icons/logo.png','art/icons/icon-192.png','art/icons/apple-touch-icon.png'
 ]
 // www is generated exclusively for Capacitor. Never carry over stale debug files.

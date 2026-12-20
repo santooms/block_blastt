@@ -16,29 +16,53 @@ async function open(t){
 
 test('Match-3 is a round Home button that leaves the logo, Endless and Levels untouched',async t=>{
   const {page}=await open(t)
-  async function check(){
-    for(const name of ['Endless','Levels','Match-3']) assert.ok(await button(page,name).isVisible(),name+' is visible')
+  async function check(wide){
+    for(const name of ['Endless','Levels']) assert.ok(await button(page,name).isVisible(),name+' is visible')
+    if(wide){
+      assert.equal(await button(page,'Home controls').isVisible(),false,'Home controls hidden on wide')
+      const names=['Sound on','Music on','Voice on','Match-3']
+      const boxes=[]
+      for(const name of names){
+        assert.ok(await button(page,name).isVisible(),name+' is visible on wide')
+        boxes.push(await button(page,name).boundingBox())
+      }
+      for(let i=0;i<boxes.length;i++){
+        assert.ok(Math.abs(boxes[i].y-boxes[0].y)<1,'wide row aligned '+names[i])
+        for(let j=i+1;j<boxes.length;j++){
+          assert.equal(overlap(boxes[i],boxes[j]),false,names[i]+' overlaps '+names[j])
+        }
+      }
+    }else{
+      assert.ok(await button(page,'Home controls').isVisible(),'Home controls visible on portrait')
+      assert.equal(await button(page,'Match-3').isVisible(),false,'Match-3 collapsed before tap')
+      await button(page,'Home controls').click()
+      assert.ok(await button(page,'Match-3').isVisible(),'Match-3 visible after opening Home controls')
+    }
     const match3=await button(page,'Match-3').boundingBox()
     for(const selector of ['.endless .mode-label','.levels .mode-label','.menu-logo']){
       const box=await page.locator(selector).boundingBox()
       assert.equal(overlap(match3,box),false,'Match-3 overlaps '+selector)
     }
+    const opacities=await button(page,'Match-3').locator('svg path').evaluateAll(ps=>ps.map(p=>p.getAttribute('opacity')))
+    assert.deepEqual(opacities,['0.48','1','0.48'],'Match-3 uses Option C 3-row icon')
     const endless=await button(page,'Endless').boundingBox()
     const levels=await button(page,'Levels').boundingBox()
     assert.ok(Math.abs(endless.height-levels.height)<1,'Endless and Levels keep equal halves')
+    if(!wide) await button(page,'Home controls').click()
   }
-  await check()
+  await check(false)
   await page.setViewportSize({width:360,height:646})
   await page.clock.runFor(300)
-  await check()
+  await check(false)
   await page.setViewportSize({width:1366,height:768})
   await page.clock.runFor(300)
-  await check()
+  await check(true)
 })
 
 test('Match-3 opens LEVEL 1, restarts, returns Home and leaves saves untouched',async t=>{
   const {page}=await open(t)
   const before=await page.evaluate(()=>[localStorage.getItem('burst-grid.v1'),localStorage.getItem('burst-grid.levels.v1')])
+  await button(page,'Home controls').click()
   await button(page,'Match-3').click()
   const title=page.locator('.m3-top strong.level-title')
   assert.equal(await title.innerText(),'LEVEL 1')

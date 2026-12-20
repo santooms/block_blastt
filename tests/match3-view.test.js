@@ -43,7 +43,8 @@ async function mount(page,{rows=null,extra={},values=[],seed=11,reduced=false,st
     }
     window.cues=[]
     window.waveArgs=[]
-    const audio=new Proxy({},{get:(_,name)=>(...args)=>{window.cues.push(name);if(name==='m3Wave')window.waveArgs.push(args)}})
+    window.praiseArgs=[]
+    const audio=new Proxy({},{get:(_,name)=>(...args)=>{window.cues.push(name);if(name==='m3Wave')window.waveArgs.push(args);if(name==='praise')window.praiseArgs.push(args[0])}})
     const state=rows?{version:1,board:parse(rows),score:0,moves:20,target:600,phase:'playing',secured:false,...extra}:undefined
     const shineRng=shineValues?scripted(shineValues,shineSeed):lcg(shineSeed)
     window.view=mountMatch3(document.querySelector('#m3host'),{audio,sound:true,rng:scripted(values,seed),reducedMotion:reduced,still,shineRng,state})
@@ -1057,4 +1058,47 @@ test('M3-02 cancellation, corner-tap, 17px/18px, outside-board, reversal, lane-s
     assert.equal(await left(page),commits?'19':'20',`jitter dy=${dy} intervene=${intervene}`)
     if(!commits) assert.ok(!(await cues(page)).includes('returnPiece'),`jitter silent dy=${dy} intervene=${intervene}`)
   }
+})
+
+test('M3-18 praise audio fires exact tiers including reduced motion and restart stops praise',async t=>{
+  // 1) Reduced motion: wave 0 single group -> 'good', no visual label, restart -> stopPraise
+  const page=await open(t,true)
+  await mount(page,{rows:A,extra:{},values:[0.95,0.3,0.7],seed:11,reduced:true})
+  await drag(page,29,26)
+  assert.deepEqual(await page.evaluate(()=>window.praiseArgs),['good'],'reducedMotion wave 0 single group fires good')
+  assert.equal(await page.locator('.burst-praise').count(),0,'reducedMotion hides visual praise label')
+  await page.evaluate(()=>window.view.restart())
+  assert.ok((await cues(page)).includes('stopPraise'),'restart calls stopPraise')
+  await page.evaluate(()=>window.view.dispose())
+
+  // 2) Wave 0 with 2 simultaneous groups -> 'great'
+  const page2=await open(t,true)
+  const twoGroup=[
+    'nmsnfmsn',
+    'snfmsnfm',
+    'fmsmfmsn',
+    'ffmfnsfm',
+    'smsmfmsn',
+    'mnfmsnfm',
+    'fmsnfmsn'
+  ]
+  await mount(page2,{rows:twoGroup,values:[0.99],seed:11,reduced:true})
+  await drag(page2,26,27)
+  assert.equal((await page2.evaluate(()=>window.praiseArgs))[0],'great','wave 0 double group -> great')
+  await page2.evaluate(()=>window.view.dispose())
+
+  // 3) 4-wave cascade -> ['good','great','great','amazing']
+  const clean4=[
+    'fmsnfmsn',
+    'snfmsnfm',
+    'fmsnfmsn',
+    'snfmfnsm',
+    'msfsnfms',
+    'fnmnsnnm',
+    'nffmmssn'
+  ]
+  await mount(page2,{rows:clean4,values:[0.99],seed:11,reduced:true})
+  await drag(page2,40,48)
+  const tiers=await page2.evaluate(()=>window.praiseArgs)
+  assert.deepEqual(tiers.slice(0,4),['good','great','great','amazing'],'4-wave cascade tiers')
 })

@@ -15,7 +15,7 @@ async function platform(t, methods){
 test('worker installs a complete subpath shell and preserves unrelated caches and local data',async t=>{
   const {page,url,context}=await browserTest(t)
   await page.goto(url+'harness.html')
-  const shell=['art/island-base.webp','index.html','style.css','effects.css',
+  const shell=['art/island-base.webp','art/voice/good.wav','art/voice/great.wav','art/voice/amazing.wav','index.html','style.css','effects.css',
     ...['audio','browser','catalog','effects','engine','hint','levels','main','markup','platform','poster','save','session'].map(name=>'src/'+name+'.js')]
   const installed=await page.evaluate(async ()=>{
     await caches.open('unrelated-app-v1')
@@ -43,7 +43,8 @@ test('worker installs a complete subpath shell and preserves unrelated caches an
   assert.deepEqual(await page.evaluate(async shell=>{
     const results=await Promise.all(shell.map(async f=>{
       const response=await fetch(f)
-      return response.ok && (await response.text()).length>0 ? null:f
+      const ok=f.endsWith('.wav') ? (await response.arrayBuffer()).byteLength>0 : (await response.text()).length>0
+      return response.ok && ok ? null:f
     }))
     return results.filter(Boolean)
   },shell),[])

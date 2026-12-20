@@ -4,6 +4,7 @@ import {load,save,loadLevels} from './save.js'
 
 export const musicKey='burst-grid.music.v1'
 export const musicModes=['on','half','off']
+export const voiceKey='burst-grid.voice.v1'
 export const openedKey='burst-grid.endless-opened.v1'
 
 export function restoreCampaign(data){
@@ -32,6 +33,8 @@ export function loadSession(storage,rng=Math.random){
     const mode=storage.getItem(musicKey)
     if(musicModes.includes(mode)) bgm=mode
   } catch {}
+  let voice=true
+  try { if(storage.getItem(voiceKey)==='off') voice=false } catch {}
   const saved=load(storage)
   const restoring=usable(saved)
   const endless=restoring?saved:fresh(rng)
@@ -48,5 +51,5 @@ export function loadSession(storage,rng=Math.random){
   }
   const campaign=loadLevels(storage)??{version:1,passed:Array(LEVELS.length).fill(false),active:null}
   const level=restoreCampaign(campaign)
-  return {bgm,endless,firstEndless,campaign,level}
+  return {bgm,voice,endless,firstEndless,campaign,level}
 }

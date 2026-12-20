@@ -9,6 +9,7 @@ const assets=[
   'style.css','effects.css','src/match3/match3.css','manifest.webmanifest','art/video/intro.mp4','art/video/intro transition.mp4',
   'art/poster.webp','art/sky.webp','art/scenery.webp','art/burst-grid.png','art/burst-grid.webp',
   'art/endless.png','art/levels.png','art/island-base.webp','art/results.webp','art/tiles.webp','art/match3-discs.png',
+  'art/voice/good.wav','art/voice/great.wav','art/voice/amazing.wav',
   'art/icons/logo.png','art/icons/icon-192.png','art/icons/apple-touch-icon.png'
 ]
 // Use copy entries so changes to CSS, videos and artwork trigger the same reload as JS.
@@ -16,7 +17,7 @@ const options={
   entryPoints:[{in:'src/browser.js',out:'app'},'index.html',...assets],
   outdir,outbase:'.',bundle:true,format:'esm',target:'edge110',minifySyntax:true,
   define:{'import.meta.desktop':'true','import.meta.desktopRelease':String(!dev),'import.meta.android':'false'},
-  loader:Object.fromEntries(['.css','.png','.mp4','.webmanifest','.webp'].map(ext=>[ext,'copy'])),
+  loader:Object.fromEntries(['.css','.png','.mp4','.webmanifest','.webp','.wav'].map(ext=>[ext,'copy'])),
   plugins:[{name:'desktop-html',setup(ctx){
     ctx.onLoad({filter:/index\.html$/},async ({path})=>({
       contents:(await readFile(path,'utf8')).replace('./src/browser.js','./app.js'),

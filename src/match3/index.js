@@ -3,25 +3,30 @@
 import {mountMatch3} from './view.js'
 import {match3Cues} from './audio.js'
 
-const ICON='M3 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M15 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0'
+const MATCH_ROW=[1,9,17].map(y=>`<path opacity="${y===9?1:.48}" stroke="none" fill="currentColor" d="M1 ${y}h6v6H1zM9 ${y}h6v6H9zM17 ${y}h6v6H17z"/>`).join('')
 
 export function match3Button(){
-  return `<button class="round" data-action="match3" aria-label="Match-3"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${ICON}"/></svg></button>`
+  return `<button class="round" data-action="match3" aria-label="Match-3"><svg aria-hidden="true" viewBox="0 0 24 24">${MATCH_ROW}</svg></button>`
 }
 
-export function openMatch3(container,{createAudio,sound=true,reducedMotion=false,still=false,rng=Math.random,shineRng=Math.random,clock=window,hint=null}){
+export function openMatch3(container,{createAudio,sound=true,voice=true,reducedMotion=false,still=false,rng=Math.random,shineRng=Math.random,clock=window,hint=null}){
   const audio=createAudio(match3Cues)
   audio.setSound(sound)
+  audio.setVoice?.(voice)
   const view=mountMatch3(container,{audio,sound,rng,reducedMotion,still,shineRng,clock,hint})
   return {
-    pause(){view.pause();audio.setSound(false)},
-    resume(){audio.setSound(sound);view.resume()},
+    pause(){view.pause();audio.stopPraise?.();audio.setSound(false)},
+    resume(){audio.setVoice?.(voice);audio.setSound(sound);view.resume()},
     restart:view.restart,
     cancelHint:view.cancelHint,
     setSound(on){
       sound=on
       audio.setSound(on)
       view.setSound(on)
+    },
+    setVoice(on){
+      voice=on
+      audio.setVoice?.(on)
     },
     dispose(){
       view.dispose()

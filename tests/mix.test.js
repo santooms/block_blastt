@@ -87,6 +87,7 @@ test('menu theme stops on entry and single clears earn praise in both modes',asy
   const tap=name=>page.getByRole('button',{name,exact:true}).tap()
   await skipIntro(page,'tap')
   assert.equal(await page.evaluate(()=>loops),1)
+  await tap('Home controls')
   await tap('Match-3')
   assert.equal(await page.evaluate(()=>loops),0)
   await tap('Home')
@@ -97,17 +98,20 @@ test('menu theme stops on entry and single clears earn praise in both modes',asy
   assert.equal(await page.evaluate(()=>loops),0)
   assert.equal(await page.locator('[data-action=music]').count(),0)
   await tap('Home')
+  await tap('Home controls')
   await tap('Music on')
   assert.equal(await page.locator('[data-action=music]').getAttribute('aria-label'),'Music half')
   assert.equal(await page.evaluate(()=>loops),1)
   await page.reload()
   await skipIntro(page)
   assert.equal(await page.evaluate(()=>loops),1)
+  await tap('Home controls')
   await tap('Music half')
   assert.equal(await page.evaluate(()=>loops),0)
   await page.reload()
   await skipIntro(page,'tap')
   assert.equal(await page.evaluate(()=>loops),0)
+  await tap('Home controls')
   await tap('Music off')
   assert.equal(await page.evaluate(()=>loops),1)
   assert.equal(await page.locator('[data-action=music]').getAttribute('aria-label'),'Music on')
@@ -170,4 +174,97 @@ test('island hover voices play once per entry on unlocked stages and respect mut
   await locked.click()
   await open.hover()
   assert.equal(await count(),muted)
+})
+
+test('praise voices follow Mode 3 latest-wins, survive placement and respect voice/sound mute',async t=>{
+  const {page,url}=await browserTest(t)
+  await page.goto(url+'harness.html')
+  const report=await page.evaluate(async()=>{
+    const {createAudio}=await import('./src/audio.js')
+    const {match3Cues}=await import('./src/match3/audio.js')
+    const rate=48000
+    function measure(data){
+      let peak=0,total=0
+      for(let i=0;i<data.length;i++){
+        const x=data[i]
+        peak=Math.max(peak,Math.abs(x))
+        total+=x*x
+      }
+      return {peak,rms:Math.sqrt(total/data.length)}
+    }
+    async function render(duration,fn,extend){
+      const ctx=new OfflineAudioContext(1,Math.round(rate*duration),rate)
+      window.AudioContext=class{constructor(){return ctx}}
+      const s=createAudio(extend)
+      const clips=await s.ready()
+      const cleanup=await fn(s,ctx,clips)
+      const data=(await ctx.startRendering()).getChannelData(0)
+      if(typeof cleanup==='function') cleanup()
+      s.dispose()
+      return {data,clips:clips?Object.keys(clips):null,...measure(data)}
+    }
+    const single={}
+    for(const tier of ['good','great','amazing']){
+      const r=await render(2,s=>s.praise(tier))
+      single[tier]={peak:r.peak,rms:r.rms,clips:r.clips}
+    }
+    const rapid=await render(2.2,s=>{
+      s.praise('good',0)
+      s.praise('great',.25)
+      s.praise('amazing',.50)
+    })
+    const burstCombo=await render(2,s=>{
+      s.play({rows:[0,1,2],cols:[2,3],streak:6})
+      s.praise('amazing')
+    })
+    const m3Combo=await render(2,s=>{
+      s.m3Wave(4,6,[0,1,2,3,4],true,[0,1,2,3],7)
+      s.praise('amazing')
+    },match3Cues)
+    const survival=await render(2,(s,ctx)=>{
+      s.praise('amazing',0)
+      ctx.suspend(.4).then(()=>{
+        s.play({rows:[],cols:[],streak:0})
+        if(ctx.state==='suspended') ctx.resume()
+      })
+    })
+    const tail=survival.data.subarray(Math.round(rate*.55))
+    const survivalTailRms=measure(tail).rms
+
+    const voiceOff=await render(1.5,s=>{s.setVoice(false);s.praise('amazing')})
+    const soundOff=await render(1.5,s=>{s.setSound(false);s.praise('amazing')})
+    const stopped=await render(1.5,s=>{s.praise('amazing',0);s.stopPraise()})
+    const disposed=await render(1.5,s=>{
+      const keep=createAudio()
+      keep.prime()
+      s.praise('amazing',0)
+      s.dispose()
+      s.praise('amazing',0)
+      return ()=>keep.dispose()
+    })
+
+    return {
+      single,
+      rapid:{peak:rapid.peak,rms:rapid.rms},
+      burstCombo:{peak:burstCombo.peak,rms:burstCombo.rms},
+      m3Combo:{peak:m3Combo.peak,rms:m3Combo.rms},
+      survivalTailRms,
+      voiceOff:voiceOff.peak,
+      soundOff:soundOff.peak,
+      stopped:stopped.peak,
+      disposed:disposed.peak
+    }
+  })
+  for(const tier of ['good','great','amazing']){
+    assert.deepEqual(report.single[tier].clips,['good','great','amazing'])
+    assert.ok(report.single[tier].peak>0.05 && report.single[tier].peak<0.80,tier+' peak '+report.single[tier].peak)
+  }
+  assert.ok(report.rapid.peak>0.05 && report.rapid.peak<0.85,'rapid overlap peak '+report.rapid.peak)
+  assert.ok(report.burstCombo.peak<1,'burstCombo peak '+report.burstCombo.peak)
+  assert.ok(report.m3Combo.peak<1,'m3Combo peak '+report.m3Combo.peak)
+  assert.ok(report.survivalTailRms>0.05,'placement cut off praise: tail rms '+report.survivalTailRms)
+  assert.equal(report.voiceOff,0,'voiceOff silence')
+  assert.equal(report.soundOff,0,'soundOff silence')
+  assert.equal(report.stopped,0,'stopPraise silence')
+  assert.equal(report.disposed,0,'dispose silence')
 })

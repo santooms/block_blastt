@@ -80,11 +80,6 @@
   .shade.m3-result h2{margin:0}
 }
 @media(prefers-reduced-motion:reduce){.m3 *,.m3-token:after{transition:none!important;animation:none!important}.m3-token.pop{animation:none;opacity:0}}
-/* Home entry: a round button stacked under the music button, beside it on wide screens. */
-.launch .top [data-action=match3]{top:calc(200% + 12px);right:0}
-@container (min-aspect-ratio:1/1){
-  .launch .top [data-action=match3]{top:0;right:calc(200% + 16px)}
-}
 .round[data-action=match3] svg{fill:#fff;stroke:none}
 
 /* AC39 / M3-15: one-time generic one-cell drag-gesture demo (no match spoilers). */

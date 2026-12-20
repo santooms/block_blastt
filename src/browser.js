@@ -93,6 +93,7 @@ const intro=document.querySelector('#intro')
 const REQUIRE_TAP_TO_START=false
 const [developer,transition]=intro.querySelectorAll('video')
 const audio=platform.createAudio()
+audio.warm?.()
 const app=document.querySelector('#app')
 const warm=['scenery.webp','endless.png','levels.png','burst-grid.png']
 if(matchMedia('(prefers-reduced-motion: no-preference)').matches) warm.push('burst-grid.webp')

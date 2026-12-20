@@ -130,7 +130,9 @@ export function createEffects(overlay,audio){
     }
     const award=(!levels || lines) && label('+'+(levels?lines:points),unit*.82,'burst-award')
     const comboY=unit*4.5
-    const praise=lines>0 && label(streak===1 && lines===1?'Good!':streak<5?'Great!':'Amazing!',unit*3,'burst-praise')
+    const tier=lines>0?(streak===1 && lines===1?'good':streak<5?'great':'amazing'):null
+    const praise=tier && label(tier==='good'?'Good!':tier==='great'?'Great!':'Amazing!',unit*3,'burst-praise')
+    if(tier) try { audio.praise?.(tier) } catch {}
     const combo=streak>1 && label('COMBO ×'+streak,comboY,'burst-combo')
     if(combo && combo.offsetWidth>size*.85) combo.style.fontSize=(size*.11*size*.85/combo.offsetWidth)+'px'
     if(!calm){
@@ -514,6 +516,8 @@ export function createEffects(overlay,audio){
     cancelIntro,
     cancelPreview,
     setSound(enabled){ try { audio.setSound(enabled) } catch {} },
+    setVoice(enabled){ try { audio.setVoice?.(enabled) } catch {} },
+    stopPraise(){ try { audio.stopPraise?.() } catch {} },
     dispose(){
       disposed=true
       clear()

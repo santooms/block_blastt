@@ -11,7 +11,10 @@ export const icons={
   lock:'M5 10H19V21H5Z M8 10V7A4 4 0 0 1 16 7V10',
   crown:'M4 17 2 6 8 11 12 4 16 11 22 6 20 17Z M5 21H19',
   check:'M4 12 10 18 21 6',
-  eye:'M2 12Q12 3 22 12Q12 21 2 12Z M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6'
+  eye:'M2 12Q12 3 22 12Q12 21 2 12Z M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6',
+  voice:'M3 4h18v13H10l-5 4v-4H3z M8 10v2 M12 7v7 M16 9v3',
+  voiceOff:'M3 4h18v13H10l-5 4v-4H3z M3 3L21 21',
+  dots:'M3 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M17 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0'
 }
 export const svg=name=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`
 export const btn=(id,text,cls='action',label=text)=>`<button class="${cls}" data-action="${id}" aria-label="${label}">${text}</button>`

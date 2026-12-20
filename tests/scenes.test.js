@@ -270,3 +270,70 @@ test('island replay leaves the wrapper transparent',async t=>{
       animations.some(a=>a.animationName==='crystal-shower'),s.backgroundColor,s.boxShadow]
   }),[true,true,'rgba(0, 0, 0, 0)','none'])
 })
+
+test('Home voice toggle persists independently, dropdown dismisses cleanly and never overlaps',async t=>{
+  const {page,url}=await browserTest(t,{viewport:{width:390,height:844},serviceWorkers:'block'})
+  const button=name=>page.getByRole('button',{name,exact:true})
+  const overlap=(a,b)=>a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y+a.height
+  await page.goto(url)
+  await skipIntro(page)
+
+  // Toggle Voice on -> off, verify independence from Sound and Music, and persistence across reload
+  await button('Home controls').click()
+  assert.equal(await button('Home controls').getAttribute('aria-expanded'),'true')
+  assert.ok(await button('Voice on').isVisible())
+  await button('Voice on').click()
+  assert.ok(await button('Voice off').isVisible())
+  assert.equal(await page.evaluate(()=>localStorage.getItem('burst-grid.voice.v1')),'off')
+  assert.ok(await button('Sound on').isVisible(),'Sound unaffected by Voice toggle')
+  assert.ok(await button('Music on').isVisible(),'Music unaffected by Voice toggle')
+
+  // Outside click closes dropdown (top-left margin outside nav and .top)
+  await page.mouse.click(4,4)
+  assert.equal(await button('Home controls').getAttribute('aria-expanded'),'false')
+  assert.equal(await button('Voice off').isVisible(),false)
+
+  // Escape closes dropdown and restores focus to Home controls
+  await button('Home controls').click()
+  assert.equal(await button('Home controls').getAttribute('aria-expanded'),'true')
+  await page.keyboard.press('Escape')
+  assert.equal(await button('Home controls').getAttribute('aria-expanded'),'false')
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-action')),'menu-tools')
+
+  // Persistence across reload
+  await page.reload()
+  await skipIntro(page)
+  await button('Home controls').click()
+  assert.ok(await button('Voice off').isVisible())
+  await button('Voice off').click()
+  assert.ok(await button('Voice on').isVisible())
+  assert.equal(await page.evaluate(()=>localStorage.getItem('burst-grid.voice.v1')),'on')
+  await button('Home controls').click()
+
+  // Zero overlap across portrait, square, and landscape viewports
+  for(const [width,height] of [[320,533],[500,500],[640,360],[844,390],[1366,768]]){
+    await page.setViewportSize({width,height})
+    const wide=width/height>=1.6
+    if(!wide){
+      assert.ok(await button('Home controls').isVisible(),`${width}x${height} Home controls visible`)
+      await button('Home controls').click()
+    }else{
+      assert.equal(await button('Home controls').isVisible(),false,`${width}x${height} Home controls hidden`)
+    }
+    const items=['Sound on','Music on','Voice on','Match-3']
+    const boxes=[]
+    for(const name of items){
+      const box=await button(name).boundingBox()
+      assert.ok(box && box.width>0 && box.height>0,`${width}x${height} ${name} visible`)
+      boxes.push({name,box})
+    }
+    const logoBox=await page.locator('.menu-logo').boundingBox()
+    for(let i=0;i<boxes.length;i++){
+      assert.equal(overlap(boxes[i].box,logoBox),false,`${width}x${height} ${boxes[i].name} overlaps logo`)
+      for(let j=i+1;j<boxes.length;j++){
+        assert.equal(overlap(boxes[i].box,boxes[j].box),false,`${width}x${height} ${boxes[i].name} overlaps ${boxes[j].name}`)
+      }
+    }
+    if(!wide) await button('Home controls').click()
+  }
+})

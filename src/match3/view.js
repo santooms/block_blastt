@@ -714,8 +714,10 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   // Same words, classes and keyframes as Burst Grid (src/effects.js).
   function praise(index,groups){
     praiseLayer.replaceChildren()
+    const tier=index===0&&groups===1?'good':index<3?'great':'amazing'
+    cue('praise',tier)
     if(reducedMotion)return
-    const text=index===0&&groups===1?'Good!':index<3?'Great!':'Amazing!'
+    const text=tier==='good'?'Good!':tier==='great'?'Great!':'Amazing!'
     const el=document.createElement('b')
     el.className='burst-label burst-praise'
     el.style.left='50%'
@@ -894,6 +896,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   window.addEventListener('resize',clearHint,{signal:lifetime.signal})
   window.addEventListener('blur',()=>{cancelDrag();clearHint()},{signal:lifetime.signal})
   function restart(){
+    try{audio?.stopPraise?.()}catch{}
     reveal()
     motions.clear()
     queue=[]

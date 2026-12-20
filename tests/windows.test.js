@@ -25,7 +25,7 @@ test('Windows staging ships the shared game and only its offline runtime assets'
   for(const file of assets) assert.ok(readFileSync(dir+file).equals(readFileSync(file)),file)
   assert.match(text(dir+'index.html'),/<script[^>]+src=["'](?:\.\/)?app\.js["']/)
   const js=text(dir+'app.js')
-  for(const key of ['burst-grid.v1','burst-grid.levels.v1','burst-grid.music.v1','--layout-scale'])
+  for(const key of ['burst-grid.v1','burst-grid.levels.v1','burst-grid.music.v1','burst-grid.voice.v1','--layout-scale'])
     assert.ok(js.includes(key),key)
   assert.ok(!/["']F2["']|burst-grid-tuning\.json|Save JSON|127\.0\.0\.1:4187/.test(js),'developer controls in release')
 })

@@ -118,7 +118,11 @@ test('a skip followed by a natural end starts one loop unless master muted',asyn
     await clip.evaluate(v=>{v.currentTime=v.duration-.1})
     await home.waitFor()
     assert.equal(await page.evaluate(()=>loops),muted?0:1)
-    if(!muted) await page.getByRole('button',{name:'Sound on',exact:true}).tap()
+    if(!muted){
+      const controls=page.getByRole('button',{name:'Home controls',exact:true})
+      if(await controls.isVisible()) await controls.tap()
+      await page.getByRole('button',{name:'Sound on',exact:true}).tap()
+    }
   }
 })
 

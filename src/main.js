@@ -6,13 +6,13 @@ import {createEffects} from './effects.js'
 import {openMatch3,match3Button} from './match3/index.js'
 import {fmt,svg,btn,round,dimensions,piece,tile,sky,title} from './markup.js'
 import {downloadPoster,showPoster} from './poster.js'
-import {musicKey,musicModes,openedKey,loadSession} from './session.js'
+import {musicKey,musicModes,voiceKey,openedKey,loadSession} from './session.js'
 import {DRAG_HINT_KEY,M3_HINT_KEY,HINT_IDLE_MS,HINT_CLEANUP_MS,createHintStore,findBurstHint,mountBurstHint} from './hint.js'
 
 export function mount(root,platform,launch={}){
   const {storage}=platform
   const clock=launch.clock ?? window
-  let {bgm,endless,firstEndless,campaign,level}=loadSession(storage)
+  let {bgm,voice,endless,firstEndless,campaign,level}=loadSession(storage)
   const dragHint=createHintStore(storage,DRAG_HINT_KEY)
   const m3Hint=createHintStore(storage,M3_HINT_KEY)
   let openedBefore=false
@@ -21,14 +21,20 @@ export function mount(root,platform,launch={}){
   if(hasProgress || (dragHint.read()===null && openedBefore)) dragHint.markDone()
   const musicIcon=()=>bgm==='off'?'quiet':'music'
   const musicButton=()=>round('music','Music '+bgm,musicIcon())
+  const voiceButton=()=>round('voice',voice?'Voice on':'Voice off',voice?'voice':'voiceOff')
+  const dotsButton=()=>'<button class="round" data-action="menu-tools" aria-label="Home controls" aria-controls="home-actions" aria-expanded="false">'+svg('dots')+'</button>'
   let view,drag,fx,reveal,hidden=false,disposed=false
   const uiAudio=launch.audio ?? platform.createAudio()
   hidden=Boolean(launch.hidden)
   let unlocked=false, grab=null
   let m3=null
+  function setMenuTools(open){ const t=find('[data-action=menu-tools]'); if(t) t.setAttribute('aria-expanded',String(Boolean(open))) }
   function syncAudio(){
     const enabled=unlocked && !hidden && endless.sound
     uiAudio.setSound(enabled)
+    uiAudio.setVoice?.(voice)
+    fx?.setVoice?.(voice)
+    m3?.setVoice?.(voice)
     uiAudio.menu?.(enabled && bgm!=='off' && (view==='home'||view==='map'),bgm==='half' ? .5 : 1)
   }
   function unlock(){
@@ -160,6 +166,7 @@ export function mount(root,platform,launch={}){
     if(hidden || !root.isConnected || !find('#overlay') || fx) return
     fx=createEffects(find('#overlay'),platform.createAudio())
     fx.setSound(endless.sound)
+    fx.setVoice?.(voice)
   }
   const weakDevice=(navigator.deviceMemory??Infinity)<=2 || (navigator.hardwareConcurrency??Infinity)<=4
   let routes
@@ -194,13 +201,13 @@ export function mount(root,platform,launch={}){
     syncAudio()
   }
   function home(){
-    screen('home',menuMarkup(title(),musicButton()+sound()+match3Button(),btn))
+    screen('home',menuMarkup(title(),sound()+musicButton()+voiceButton()+match3Button(),btn,dotsButton()))
     platform.addPrivacy?.(root)
     platform.addUpdateCheck?.(root,clock)
   }
   function match3(){
     screen('match3',`<section class="m3"><header class="m3-top">${round('home','Home')}<strong class="level-title">LEVEL 1</strong><div class="m3-tools">${sound()}${round('restart','Restart')}</div></header></section>`)
-    m3=openMatch3(find('.m3'),{createAudio:platform.createAudio,sound:endless.sound,reducedMotion:reducedMotion.matches,still:weakDevice,clock,hint:m3Hint})
+    m3=openMatch3(find('.m3'),{createAudio:platform.createAudio,sound:endless.sound,voice,reducedMotion:reducedMotion.matches,still:weakDevice,clock,hint:m3Hint})
   }
   function map(){
     const next=campaign.passed.indexOf(false)
@@ -505,6 +512,16 @@ export function mount(root,platform,launch={}){
         }
         home()
         break
+      case 'menu-tools':
+        b.setAttribute('aria-expanded',String(b.getAttribute('aria-expanded')!=='true'))
+        break
+      case 'voice':
+        voice=!voice
+        try { storage.setItem(voiceKey,voice?'on':'off') } catch {}
+        syncAudio()
+        b.setAttribute('aria-label',voice?'Voice on':'Voice off')
+        b.innerHTML=svg(voice?'voice':'voiceOff')
+        break
       case 'music':
         bgm=musicModes[(musicModes.indexOf(bgm)+1)%musicModes.length]
         try { storage.setItem(musicKey,bgm) } catch {}
@@ -518,7 +535,8 @@ export function mount(root,platform,launch={}){
         m3?.setSound(endless.sound)
         syncAudio()
         if(endless.sound) uiAudio.click?.()
-        b.outerHTML=sound()
+        b.setAttribute('aria-label',endless.sound?'Sound on':'Sound off')
+        b.innerHTML=svg(endless.sound?'speaker':'mute')
         persist()
         break
       case 'endless': play('endless',firstEndless); break
@@ -536,6 +554,25 @@ export function mount(root,platform,launch={}){
       case 'again': endless=fresh(Math.random,endless.best,endless.sound); play('endless',true); break
       case 'download':
       case 'share': share(b); break
+    }
+  })
+
+  listen(document,'click',e=>{
+    if(view!=='home') return
+    const top=find('.launch .top')
+    if(top && !e.composedPath().includes(top)) setMenuTools(false)
+  })
+  listen(document,'focusin',e=>{
+    if(view!=='home') return
+    const top=find('.launch .top')
+    if(top && !top.contains(e.target)) setMenuTools(false)
+  })
+  listen(document,'keydown',e=>{
+    if(view!=='home' || e.key!=='Escape') return
+    const t=find('[data-action=menu-tools]')
+    if(t?.getAttribute('aria-expanded')==='true'){
+      setMenuTools(false)
+      t.focus()
     }
   })
 
