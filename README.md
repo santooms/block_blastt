@@ -4,7 +4,7 @@ An ad-free, untimed puzzle for browsers, Android and Windows with two modes. In 
 
 For private-network preview, run `npm start -- YOUR_PRIVATE_IPV4` and open the displayed address on the same subnet. The HTTP preview can download the PNG directly and does not provide the HTTPS offline experience.
 
-**Current browser preview** · v27.2. See the [handoff](HANDOFF.md) for local changes and verification status. The last independent release sign-off applies to v17.
+**Current browser preview** · v28. See the [handoff](HANDOFF.md) for local changes and verification status. The last independent release sign-off (S3) applies to v28 at `95f5a86`.
 
 ## Windows
 
