@@ -14,7 +14,7 @@ const controlled=page=>page.waitForFunction(()=>navigator.serviceWorker.controll
 async function switchableGame(t){
   const root=new URL('..',import.meta.url)
   const state={version:'a'}
-  const allowed=/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/(?:match3\/)?[a-z]+\.js|src\/match3\/match3\.css|art\/(?:burst-grid|island-base|scenery|sky|poster|results|tiles)\.webp|art\/(?:match3-discs|burst-grid|endless|levels)\.png|art\/voice\/(?:good|great|amazing)\.wav|manifest\.webmanifest|art\/icons\/(?:logo|icon-192|apple-touch-icon)\.png)$/
+  const allowed=/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/(?:match3\/)?[a-z]+\.js|src\/match3\/match3\.css|art\/(?:burst-grid|burst-match|burst-match-top|island-base|scenery|sky|poster|results|tiles)\.webp|art\/(?:match3-discs|burst-grid|endless|levels)\.png|art\/voice\/(?:good|great|amazing)\.wav|manifest\.webmanifest|art\/icons\/(?:logo|icon-192|apple-touch-icon)\.png)$/
   const server=await new Promise((resolve,reject)=>{
     const s=createServer(async(req,res)=>{
       try{
@@ -295,8 +295,13 @@ test('Web Check for update is icon-only and clears the Home layout at six sizes'
         svg:!!button.querySelector('svg'),
         label:button.getAttribute('aria-label'),
         box:bounds(button),
-        targets:['.menu-logo','.endless .mode-label','.levels .mode-label','.launch .top'].map(selector=>{
-          const el=document.querySelector(selector)
+        targets:['.menu-logo','.endless .mode-label','.levels .mode-label','.launch .top','.game-switch'].map(selector=>{
+          const els=[...document.querySelectorAll(selector)]
+          const el=els.find(node=>{
+            const r=node.getBoundingClientRect()
+            const css=getComputedStyle(node)
+            return !node.hidden && r.width>0 && r.height>0 && css.visibility!=='hidden' && css.display!=='none'
+          })??els[0]
           return {selector,box:el?bounds(el):null}
         })
       }

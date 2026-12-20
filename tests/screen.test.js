@@ -223,12 +223,14 @@ for(const {size:[width,height],kind} of classes) test('AC40 unified responsive g
   }
 
   // Match-3
-  if(await button(page,'Home controls').isVisible()) await button(page,'Home controls').click()
-  await button(page,'Match-3').click()
+  await button(page,'Switch to Burst Match').click()
+  await button(page,'Levels').click()
+  await button(page,'Level 1').click()
   await page.locator('.m3-board').waitFor()
   label='Match-3 '+width+'x'+height
   await layout(page,width,height,label)
   await banner(page,kind,label)
+  if(kind==='tall') assert.equal((await page.locator('.shell-banner').innerText()).trim(),'BURST MATCH',label+' banner reads BURST MATCH')
   await top(page,kind,label)
   const m3=await box(page.locator('.m3-board'))
   widths.match3=m3.width
@@ -254,5 +256,5 @@ for(const {size:[width,height],kind} of classes) test('AC40 unified responsive g
 test('AC40 service worker cache is versioned for the shared shell',()=>{
   const sw=readFileSync(new URL('../sw.js',import.meta.url),'utf8')
   assert.ok(sw.includes('shell'))
-  assert.ok(sw.includes('v28-qol18'))
+  assert.ok(sw.includes('v28-qol19'))
 })

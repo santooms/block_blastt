@@ -157,6 +157,17 @@ test('one stationary menu scene with independently highlighted destinations',asy
       && el.getAnimations({subtree:true}).some(a=>a.playState==='running')))
     if(evidence)await page.screenshot({path:join(evidence,'menu-hover-'+mode+'.png')})
   }
+  await button(page,'Switch to Burst Match').click()
+  await page.clock.runFor(300)
+  assert.equal(await scene.count(),1)
+  assert.deepEqual(await frame(),initial)
+  const matchEndless=page.locator('.mode.endless')
+  const matchOutline=matchEndless.locator('.mode-outline')
+  await matchEndless.hover()
+  await page.clock.runFor(500)
+  assert.ok(await matchOutline.evaluate(el=>el.checkVisibility({opacityProperty:true,visibilityProperty:true}) &&
+    el.getAnimations({subtree:true}).some(a=>a.playState==='running')),'Burst Match endless outline runs on hover')
+  assert.deepEqual(await frame(),initial)
 })
 
 test('menu outline traces are paused at rest and run on hover',async t=>{

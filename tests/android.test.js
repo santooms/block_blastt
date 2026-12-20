@@ -14,6 +14,16 @@ const text=file=>readFileSync(file,'utf8')
 const main='android/app/src/main/'
 const privacyUrl='https://santooms.github.io/burst-grid-privacy/privacy.html'
 
+// Trigger the Capacitor backButton event exactly like the native Android shell.
+async function back(page){
+  await page.evaluate(async()=>{
+    const app=window.Capacitor?.Plugins?.App
+    if(!app) throw Error('Capacitor App plugin is not registered')
+    await app.notifyListeners('backButton',null)
+  })
+  await page.clock.runFor(300)
+}
+
 function stageServer(dir){
   const root=resolve(dir)
   const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8',
@@ -210,11 +220,16 @@ test('Android Home privacy button opens one offline-first dialog and clears the 
     await home()
     await page.evaluate(()=>Promise.all([...document.querySelectorAll('.mode-label')]
       .map(image=>image.decode().catch(()=>{}))))
-    const layout=await page.evaluate(()=>{
+    const measure=()=>page.evaluate(()=>{
       const box=el=>{const r=el.getBoundingClientRect()
         return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}}
+      const visible=el=>{
+        const r=el.getBoundingClientRect(),css=getComputedStyle(el)
+        return !el.hidden && r.width>0 && r.height>0 && css.visibility!=='hidden' && css.display!=='none'
+      }
       const link=box(document.querySelector('.privacy-link'))
-      const obstacles=[...document.querySelectorAll('.menu-logo,.launch h1,.mode-label,.launch .top')]
+      const obstacles=[...document.querySelectorAll('.launch h1,.mode-label,.launch .top,.game-switch')]
+        .filter(visible)
         .map(el=>({name:el.className||el.tagName.toLowerCase(),box:box(el)}))
       const overlaps=obstacles.filter(({box:b})=>link.left<b.right && link.right>b.left &&
         link.top<b.bottom && link.bottom>b.top).map(({name})=>name)
@@ -222,14 +237,38 @@ test('Android Home privacy button opens one offline-first dialog and clears the 
         labels:[...document.querySelectorAll('.mode-label')].length,
         inside:link.left>=0 && link.top>=0 && link.right<=innerWidth && link.bottom<=innerHeight}
     })
-    assert.equal(layout.width,width)
-    assert.equal(layout.height,height)
-    assert.equal(layout.labels,2)
-    assert.equal(layout.obstacles.length,5)
-    assert.ok(layout.inside,'privacy button outside viewport at '+width+'x'+height+' '+JSON.stringify(layout.link))
-    assert.ok(layout.link.height>=44,'privacy button touch target at '+width+'x'+height+' '+JSON.stringify(layout.link))
-    assert.deepEqual(layout.overlaps,[],'privacy button overlaps Home controls at '+width+'x'+height)
+    const check=async side=>{
+      const layout=await measure()
+      assert.equal(layout.width,width)
+      assert.equal(layout.height,height)
+      assert.equal(layout.labels,2)
+      assert.equal(layout.obstacles.length,5,side+' obstacles at '+width+'x'+height)
+      assert.ok(layout.inside,'privacy button outside viewport at '+width+'x'+height+' '+side+' '+JSON.stringify(layout.link))
+      assert.ok(layout.link.height>=44,'privacy button touch target at '+width+'x'+height+' '+side+' '+JSON.stringify(layout.link))
+      assert.deepEqual(layout.overlaps,[],'privacy button overlaps Home controls at '+width+'x'+height+' '+side)
+    }
+    assert.equal(await page.locator('.launch').getAttribute('data-game'),'burst','Burst Grid side at '+width+'x'+height)
+    await check('Burst Grid')
+    await page.getByRole('button',{name:'Switch to Burst Match',exact:true}).tap()
+    await page.clock.runFor(300)
+    assert.equal(await page.locator('.launch').getAttribute('data-game'),'match3','Burst Match side at '+width+'x'+height)
+    await check('Burst Match')
+    await page.getByRole('button',{name:'Back to Burst Grid',exact:true}).tap()
+    await page.clock.runFor(300)
+    assert.equal(await page.locator('.launch').getAttribute('data-game'),'burst','Burst Grid restored at '+width+'x'+height)
     assert.equal(page.url(),url)
   }
+
+  await page.setViewportSize({width:390,height:844})
+  await home()
+  await page.getByRole('button',{name:'Switch to Burst Match',exact:true}).tap()
+  await page.clock.runFor(300)
+  assert.equal(await page.locator('.launch').getAttribute('data-game'),'match3','Burst Match Home before Android Back')
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await back(page)
+  assert.equal(await page.locator('.launch').getAttribute('data-game'),'burst','Android Back flips Burst Match Home to Burst Grid')
+  assert.deepEqual(errors,[],'Android Back flipped side instead of calling exitApp')
+  assert.equal(page.url(),url)
   assert.deepEqual(external,[])
 })

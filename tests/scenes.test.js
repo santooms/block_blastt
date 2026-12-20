@@ -316,7 +316,7 @@ test('Home voice toggle persists independently, dropdown dismisses cleanly and n
     assert.ok(await button('Home controls').isVisible(),`${width}x${height} Home controls visible`)
     assert.equal(await button('Voice on').isVisible(),false,`${width}x${height} collapsed before click`)
     await button('Home controls').click()
-    const items=['Sound on','Music on','Voice on','Match-3']
+    const items=['Sound on','Music on','Voice on','Coming soon']
     const boxes=[]
     for(const name of items){
       const box=await button(name).boundingBox()
