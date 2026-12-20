@@ -51,12 +51,12 @@ Drop assist and a lifted grab (AC30–31), immediate out of moves with a 2.5 s p
 | --- | --- | --- |
 | Coordinator | Claude Opus 5.5 | Writes specs, reviews every diff, commits and reports. |
 | Aligner and diagnostician | Astra · GPT-6.3 Astra (Codex), medium | Aligns on owner intent, diagnoses bugs and makes images. |
-| Executor, first choice | Sonny · Claude Sonnet 5.5 (Antigravity), medium | Implements exact, closed specs. |
+| Executor, first choice | Sonny · Antigravity Claude Sonnet 5.5, medium (Antigravity's own Claude, separate from the subagents below) | Implements exact, closed specs. |
 | Executor, fallback or parallel | Donny · DeepSeek V4.1 Flash (OpenCode) | Takes over when Sonny hits a limit, or runs in parallel. |
-| `explorer` subagent | Claude Haiku (Read, Grep, Glob) | Searches the code and returns a summary under 200 words. |
-| `fixer` subagent | Claude Sonnet (Read, Edit, Bash) | Makes the smallest patch for one stated issue. |
-| `checker` subagent | Claude Sonnet (Read, Bash) | Reviews every patch against its callers before the coordinator does. |
-| Release reviewer | Fresh Claude Sonnet session | Gives the independent S3 approval of an exact commit. |
+| `explorer` subagent | Claude Code Haiku (Read, Grep, Glob) | Searches the code and returns a summary under 200 words. |
+| `fixer` subagent | Claude Code Sonnet (Read, Edit, Bash) | Makes the smallest patch for one stated issue. |
+| `checker` subagent | Claude Code Sonnet (Read, Bash) | Reviews every patch against its callers before the coordinator does. |
+| Release reviewer | Fresh Claude Code Sonnet session | Gives the independent S3 approval of an exact commit. |
 
 No agent checks its own patch.
 
