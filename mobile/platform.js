@@ -68,7 +68,8 @@ function connect(skip){
     if(document.querySelector('#intro')) return skip()
     const target=document.querySelector('.shade [data-action="cancel"]') ||
       document.querySelector('.shade [data-action="home"]') ||
-      document.querySelector('#app [data-action="home"]')
+      document.querySelector('#app [data-action="home"]') ||
+      document.querySelector('#app [data-back]')
     if(target) target.click()
     else App.exitApp()
   })

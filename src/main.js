@@ -1,9 +1,9 @@
 import {LEVELS} from './levels.js'
-import {menuMarkup} from './menu.js'
+import {menuMarkup,outlineMarkup} from './menu.js'
 import {fresh,preview,place,startLevel,playLevel} from './engine.js'
 import {save,saveLevels} from './save.js'
 import {createEffects} from './effects.js'
-import {openMatch3,match3Button} from './match3/index.js'
+import {openMatch3,MATCH3_LEVELS,MATCH3_ISLANDS} from './match3/index.js'
 import {fmt,svg,btn,round,dimensions,piece,tile,sky,title} from './markup.js'
 import {downloadPoster,showPoster} from './poster.js'
 import {musicKey,musicModes,voiceKey,openedKey,loadSession} from './session.js'
@@ -29,7 +29,84 @@ export function mount(root,platform,launch={}){
   hidden=Boolean(launch.hidden)
   let unlocked=false, grab=null
   let m3=null
+  let homeGame='burst', soonTimer=null, homeSwipe=null, swipeConsumed=false, swipeClearTimer=null
   function setMenuTools(open){ const t=find('[data-action=menu-tools]'); if(t) t.setAttribute('aria-expanded',String(Boolean(open))) }
+  const placeholderButton=()=>'<button class="round placeholder" data-action="placeholder" aria-label="Coming soon" disabled>'+svg('placeholder')+'</button>'
+  const switchButton=game=>game==='match3'
+    ? '<button class="game-switch" data-action="switch-game" data-to="burst" data-back="" aria-label="Back to Burst Grid"><span class="disc">'+svg('chevronLeft')+'</span></button>'
+    : '<button class="game-switch" data-action="switch-game" data-to="match3" aria-label="Switch to Burst Match"><span class="disc">'+svg('chevronRight')+'</span></button>'
+  function clearSoon(){
+    if(soonTimer!==null){ clock.clearTimeout(soonTimer); soonTimer=null }
+    const pill=find('.soon-pill')
+    if(pill) pill.hidden=true
+  }
+  function showSoon(){
+    clearSoon()
+    if(!hidden && endless.sound) uiAudio.locked?.()
+    const pill=find('.soon-pill')
+    if(pill){
+      pill.hidden=false
+      if(!reducedMotion.matches && !weakDevice) pill.animate([{scale:.92},{scale:1.05},{scale:1}],{duration:260,easing:'ease-out'})
+    }
+    soonTimer=clock.setTimeout(()=>{
+      soonTimer=null
+      const p=find('.soon-pill')
+      if(p) p.hidden=true
+    },1600)
+  }
+  function applyHomeGame(next,announce=true){
+    homeGame=next==='match3'?'match3':'burst'
+    clearSoon()
+    const launch=find('.launch')
+    if(!launch) return
+    launch.dataset.game=homeGame
+    launch.classList.remove('swiping')
+    launch.removeAttribute('data-mouse')
+    launch.style.setProperty('--m3',homeGame==='match3'?'1':'0')
+    const heading=launch.querySelector('h1 span')
+    if(heading) heading.textContent=homeGame==='match3'?'Burst Match':'Burst Grid'
+    const outline=launch.querySelector('.mode.endless .mode-outline')
+    if(outline) outline.innerHTML=outlineMarkup(homeGame==='match3'?'match3':'endless')
+    for(const logo of launch.querySelectorAll('h1 picture[data-game]')){
+      logo.classList.toggle('menu-logo',logo.dataset.game===homeGame)
+    }
+    const sw=launch.querySelector('.game-switch')
+    if(sw){
+      sw.dataset.to=homeGame==='match3'?'burst':'match3'
+      if(homeGame==='match3') sw.setAttribute('data-back','')
+      else sw.removeAttribute('data-back')
+      sw.setAttribute('aria-label',homeGame==='match3'?'Back to Burst Grid':'Switch to Burst Match')
+      sw.innerHTML='<span class="disc">'+svg(homeGame==='match3'?'chevronLeft':'chevronRight')+'</span>'
+    }
+    if(announce){
+      const live=launch.querySelector('.sr-live')
+      if(live) live.textContent=homeGame==='match3'?'Burst Match':'Burst Grid'
+    }
+  }
+  function finishHomeSwipe(e,commit){
+    if(!homeSwipe || homeSwipe.id!==e.pointerId) return
+    const s=homeSwipe
+    homeSwipe=null
+    const launch=find('.launch')
+    if(s.locked){
+      try{ if(launch?.hasPointerCapture?.(e.pointerId)) launch.releasePointerCapture(e.pointerId) }catch{}
+      launch?.classList.remove('swiping')
+      if(commit){
+        const dx=e.clientX-s.x
+        const dt=Math.max(1,performance.now()-s.t)
+        const threshold=Math.max(48,s.width*.18)
+        const fast=Math.abs(dx)>=24 && Math.abs(dx)/dt>=.45
+        if((Math.abs(dx)>=threshold || fast) && dx<0 && homeGame==='burst') applyHomeGame('match3')
+        else if((Math.abs(dx)>=threshold || fast) && dx>0 && homeGame==='match3') applyHomeGame('burst')
+        else applyHomeGame(homeGame,false)
+      } else applyHomeGame(homeGame,false)
+      if(swipeClearTimer!==null) clock.clearTimeout(swipeClearTimer)
+      swipeClearTimer=clock.setTimeout(()=>{
+        swipeConsumed=false
+        swipeClearTimer=null
+      },50)
+    }
+  }
   function syncAudio(){
     const enabled=unlocked && !hidden && endless.sound
     uiAudio.setSound(enabled)
@@ -172,6 +249,8 @@ export function mount(root,platform,launch={}){
   const weakDevice=(navigator.deviceMemory??Infinity)<=2 || (navigator.hardwareConcurrency??Infinity)<=4
   let routes
   function screen(name,html){
+    clearSoon()
+    homeSwipe=null
     routes?.disconnect()
     routes=null
     cancel()
@@ -184,10 +263,16 @@ export function mount(root,platform,launch={}){
     root.className=name
     if((name==='map' || name==='home') && weakDevice) root.classList.add('still')
     root.innerHTML=sky(name)+html
+    if(name==='home'){
+      for(const logo of root.querySelectorAll('.launch h1 picture[data-game]')){
+        logo.classList.toggle('menu-logo',logo.dataset.game===homeGame)
+      }
+    }
     if(name==='home' || name==='map'){
-      const logo=find('.menu-logo img')
-      if(weakDevice) find('.menu-logo source')?.remove()
-      logo.onerror=()=>logo.previousElementSibling?.remove()
+      if(weakDevice) for(const s of root.querySelectorAll('.menu-logo source')) s.remove()
+      for(const logo of root.querySelectorAll('.menu-logo img')){
+        logo.onerror=()=>logo.previousElementSibling?.remove()
+      }
       if(!weakDevice){
         const dust=document.createElement('div')
         dust.className='wind'
@@ -203,7 +288,7 @@ export function mount(root,platform,launch={}){
     syncAudio()
   }
   function home(){
-    screen('home',menuMarkup(title(),sound()+musicButton()+voiceButton()+match3Button(),btn,dotsButton()))
+    screen('home',menuMarkup(title(homeGame,true),sound()+musicButton()+voiceButton()+placeholderButton(),btn,dotsButton(),homeGame,switchButton(homeGame)))
     platform.addPrivacy?.(root)
     platform.addUpdateCheck?.(root,clock)
   }
@@ -213,9 +298,7 @@ export function mount(root,platform,launch={}){
     m3=openMatch3(find('.m3'),{createAudio:platform.createAudio,sound:endless.sound,voice,reducedMotion:reducedMotion.matches,still:weakDevice,clock,hint:m3Hint})
     fitShell(root)
   }
-  function map(){
-    const next=campaign.passed.indexOf(false)
-    const selected=level?.status==='playing'?level.id:next===-1?LEVELS.length:next+1
+  function map(game='burst'){
     const x=i=>50+29*Math.sin(i*1.33)
     // Interleave three fixed dash patterns. Non-scaling strokes keep the
     // 14px spacing and round caps even on wide or resized maps.
@@ -225,6 +308,31 @@ export function mount(root,platform,launch={}){
         ${[13,9,5].map(width=>`<path vector-effect="non-scaling-stroke" stroke-width="${width}" d="${curve}"/>`).join('')}
       </g>`).join('')
     }
+    if(game==='match3'){
+      const islands=Array.from({length:MATCH3_ISLANDS},(_,i)=>{
+        const locked=i>=MATCH3_LEVELS.length
+        const trail=i===MATCH3_ISLANDS-1?'':`<svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          ${route(i)}</svg>`
+        const sparks=locked?'':Array.from({length:14},(_,j)=>
+          `<i aria-hidden="true" class="spark" style="--angle:${j*360/14}deg;--lag:${j%4*65}ms;--reach:${81+j%3*12}"></i>`
+        ).join('')
+        return `<div class="stage">${trail}<div class="island" style="left:${x(i)}%">
+          <button aria-label="Level ${i+1}" data-m3-stage="${i+1}" ${locked?'disabled':''}
+            class="${i===0?'selected':''}"><span class="face">${i+1}${locked?svg('lock'):''}</span></button><i aria-hidden="true" class="thruster"></i>${sparks}</div></div>`
+      }).reverse().join('')
+      screen('map',`<header>${round('home','Home')}${musicButton()}${title('match3')}${sound()}</header>
+        <div class="islands">${islands}</div>${btn('m3start','▶  Play Level 1','action','Play Level 1')}`)
+      find('[data-action="m3start"]')?.setAttribute('data-start','1')
+      find('.selected')?.scrollIntoView({block:'center'})
+      if(weakDevice)return
+      routes=new IntersectionObserver(entries=>{
+        for(const {target,isIntersecting} of entries)target.classList.toggle('visible',isIntersecting)
+      },{root:find('.islands')})
+      for(const trail of root.querySelectorAll('.trail'))routes.observe(trail)
+      return
+    }
+    const next=campaign.passed.indexOf(false)
+    const selected=level?.status==='playing'?level.id:next===-1?LEVELS.length:next+1
     const islands=campaign.passed.map((passed,i)=>{
       const locked=i>0&&!campaign.passed[i-1]
       const trail=i===LEVELS.length-1?'':`<svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -469,6 +577,13 @@ export function mount(root,platform,launch={}){
   listen(root,'pointerdown',unlock)
   listen(window,'keydown',unlock)
   listen(window,'keydown',cancelHint)
+  root.addEventListener('click',e=>{
+    if(!swipeConsumed) return
+    swipeConsumed=false
+    if(swipeClearTimer!==null){ clock.clearTimeout(swipeClearTimer); swipeClearTimer=null }
+    e.stopImmediatePropagation()
+    e.preventDefault()
+  },{capture:true,signal:lifetime.signal})
   listen(root,'click',e=>{
     // Disabled stage buttons pass pointer events to their island. Native
     // scrolling and captured map drags do not click the island.
@@ -494,6 +609,7 @@ export function mount(root,platform,launch={}){
       else start(id)
       return
     }
+    if(b.dataset.m3Stage){ match3(); return }
     switch(b.dataset.action){
       case 'peek': {
         const on=find('.shade').classList.toggle('peeking')
@@ -535,8 +651,10 @@ export function mount(root,platform,launch={}){
         b.innerHTML=svg(endless.sound?'speaker':'mute')
         persist()
         break
-      case 'endless': play('endless',firstEndless); break
-      case 'levels': map(); break
+      case 'endless': if(homeGame==='match3') showSoon(); else play('endless',firstEndless); break
+      case 'levels': map(homeGame); break
+      case 'switch-game': setMenuTools(false); applyHomeGame(b.dataset.to); break
+      case 'm3start': match3(); break
       case 'match3': match3(); break
       case 'start': start(Number(b.dataset.start)); break
       case 'resume': play('level'); break
@@ -564,13 +682,69 @@ export function mount(root,platform,launch={}){
     if(top && !top.contains(e.target)) setMenuTools(false)
   })
   listen(document,'keydown',e=>{
-    if(view!=='home' || e.key!=='Escape') return
-    const t=find('[data-action=menu-tools]')
-    if(t?.getAttribute('aria-expanded')==='true'){
-      setMenuTools(false)
-      t.focus()
+    if(view!=='home') return
+    if(e.key==='Escape'){
+      const t=find('[data-action=menu-tools]')
+      if(t?.getAttribute('aria-expanded')==='true'){
+        setMenuTools(false)
+        t.focus()
+      }
+      return
+    }
+    if(hidden || find('.shade') || document.querySelector('dialog[open]')) return
+    if(e.key!=='ArrowRight' && e.key!=='ArrowLeft') return
+    if(find('[data-action=menu-tools]')?.getAttribute('aria-expanded')==='true') return
+    if(e.target?.closest?.('input,select,textarea,[contenteditable],#playtest,.top')) return
+    if(document.activeElement?.closest?.('input,select,textarea,[contenteditable],#playtest,.top')) return
+    if(e.key==='ArrowRight' && homeGame!=='match3'){
+      e.preventDefault()
+      applyHomeGame('match3')
+    } else if(e.key==='ArrowLeft' && homeGame!=='burst'){
+      e.preventDefault()
+      applyHomeGame('burst')
     }
   })
+  listen(root,'pointerdown',e=>{
+    if(view!=='home' || hidden) return
+    if(!e.isPrimary){
+      if(homeSwipe) finishHomeSwipe({pointerId:homeSwipe.id},false)
+      return
+    }
+    if(e.button!==0) return
+    if(e.target.closest('.top,.game-switch,.privacy-link,[class^=update],.shade,dialog')) return
+    swipeConsumed=false
+    const launch=find('.launch')
+    if(!launch) return
+    homeSwipe={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),locked:false,width:launch.clientWidth||innerWidth,startGame:homeGame}
+  })
+  listen(window,'pointermove',e=>{
+    if(!homeSwipe || homeSwipe.id!==e.pointerId || view!=='home') return
+    const launch=find('.launch')
+    if(!launch){ homeSwipe=null; return }
+    const dx=e.clientX-homeSwipe.x, dy=e.clientY-homeSwipe.y
+    if(!homeSwipe.locked){
+      if(Math.hypot(dx,dy)<10) return
+      if(Math.abs(dx)>1.5*Math.abs(dy)){
+        homeSwipe.locked=true
+        swipeConsumed=true
+        releasePress()
+        launch.classList.add('swiping')
+        try{ launch.setPointerCapture?.(e.pointerId) }catch{}
+      } else {
+        homeSwipe=null
+        return
+      }
+    }
+    if(!reducedMotion.matches && !weakDevice){
+      const span=Math.max(120,homeSwipe.width*.35)
+      const progress=homeSwipe.startGame==='burst'
+        ? Math.min(1,Math.max(0,-dx/span))
+        : Math.min(1,Math.max(0,1-dx/span))
+      launch.style.setProperty('--m3',progress.toFixed(3))
+    }
+  })
+  listen(window,'pointerup',e=>finishHomeSwipe(e,true))
+  listen(window,'pointercancel',e=>finishHomeSwipe(e,false))
 
   // A short release burst survives navigation, even when the pressed
   // button has already been replaced by the destination screen.
@@ -934,6 +1108,10 @@ export function mount(root,platform,launch={}){
   })
   return ()=>{
     routes?.disconnect()
+    clearSoon()
+    if(swipeClearTimer!==null){ clock.clearTimeout(swipeClearTimer); swipeClearTimer=null }
+    homeSwipe=null
+    swipeConsumed=false
     disposed=true
     m3?.dispose()
     uiAudio.dispose()

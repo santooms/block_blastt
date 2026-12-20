@@ -167,7 +167,14 @@ test('AC41 Burst Match Levels opens 5-island map, Level 1 launches with BURST MA
   assert.equal(overlap(await title.boundingBox(),await page.locator('.m3-tools').boundingBox()),false,'level title clears tools')
   const banner=page.locator('.shell-banner')
   assert.ok(await banner.isVisible(),'Burst Match banner is visible')
-  assert.equal((await banner.innerText()).trim(),'BURST MATCH')
+  const bannerImg=banner.locator('img')
+  assert.equal(await bannerImg.getAttribute('alt'),'BURST MATCH')
+  assert.ok((await bannerImg.getAttribute('src')??'').endsWith('art/burst-match.webp'))
+  const bannerFit=await banner.evaluate(node=>{
+    const img=node.querySelector('img'),pb=node.getBoundingClientRect(),cb=img.getBoundingClientRect()
+    return {loaded:img.complete&&img.naturalWidth>0,fits:cb.left>=pb.left-1&&cb.right<=pb.right+1&&cb.top>=pb.top-1&&cb.bottom<=pb.bottom+1}
+  })
+  assert.deepEqual(bannerFit,{loaded:true,fits:true},'Burst Match banner logo loads and fits without clipping')
   assert.ok(await page.getByLabel('Match-3 board').isVisible())
   assert.equal(await page.locator('.m3-token').count(),64)
   const m3Box=await page.locator('.m3-board').boundingBox()

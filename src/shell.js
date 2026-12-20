@@ -3,7 +3,7 @@
 
 export function brandMarkup(kind){
   if(kind==='burst') return '<img src="art/burst-grid.png" alt="" draggable="false">'
-  if(kind==='match3') return '<b>MATCH 3</b>'
+  if(kind==='match3') return '<img src="art/burst-match.webp" alt="BURST MATCH" draggable="false">'
   return ''
 }
 

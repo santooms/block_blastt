@@ -14,7 +14,10 @@ export const icons={
   eye:'M2 12Q12 3 22 12Q12 21 2 12Z M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6',
   voice:'M3 4h18v13H10l-5 4v-4H3z M8 10v2 M12 7v7 M16 9v3',
   voiceOff:'M3 4h18v13H10l-5 4v-4H3z M3 3L21 21',
-  dots:'M3 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M17 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0'
+  dots:'M3 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M17 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+  chevronRight:'M9 5l7 7-7 7',
+  chevronLeft:'M15 5l-7 7 7 7',
+  placeholder:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z'
 }
 export const svg=name=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`
 export const btn=(id,text,cls='action',label=text)=>`<button class="${cls}" data-action="${id}" aria-label="${label}">${text}</button>`
@@ -43,9 +46,14 @@ export function sky(name){
   }).join('')
   return '<div class="sky" aria-hidden="true">'+stars+'</div>'
 }
-export function title(){
-  return `<h1><span>Burst Grid</span><picture class="menu-logo">
+export function title(game='burst',both=false){
+  const label=game==='match3'?'Burst Match':'Burst Grid'
+  const burst=`<picture class="menu-logo" data-game="burst">
     <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="./art/burst-grid.webp">
     <img src="./art/burst-grid.png" alt="" draggable="false">
-  </picture></h1>`
+  </picture>`
+  const match3=`<picture class="menu-logo" data-game="match3">
+    <img src="./art/burst-match.webp" alt="" draggable="false">
+  </picture>`
+  return `<h1><span>${label}</span>${both?burst+match3:game==='match3'?match3:burst}</h1>`
 }

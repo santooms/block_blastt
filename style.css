@@ -68,7 +68,7 @@ h1 span,.finish h2 span{opacity:0;position:absolute;pointer-events:none}
 /* The central painting and its luminous contours use the same coordinate
    space. Only labels and lighting respond to the current destination. */
 .launch{
-  position:absolute;inset:0;isolation:isolate;
+  position:absolute;inset:0;isolation:isolate;touch-action:pan-y pinch-zoom;
   --inset-y:max(14px,env(safe-area-inset-top),env(safe-area-inset-bottom));
   --inset-x:max(14px,env(safe-area-inset-left),env(safe-area-inset-right));
   --art:min(100vw,66.666667dvh);
@@ -88,6 +88,13 @@ h1 span,.finish h2 span{opacity:0;position:absolute;pointer-events:none}
   mask-image:linear-gradient(transparent,black 4% 96%,transparent),linear-gradient(90deg,transparent,black 5% 95%,transparent);
   mask-composite:intersect
 }
+.menu-scene-top{
+  position:absolute;left:0;width:100%;top:16.927083%;height:25.434028%;
+  background:url(art/burst-match-top.webp) center/100% 100% no-repeat;
+  opacity:var(--m3,0);pointer-events:none;
+  mask-image:linear-gradient(transparent,black 6px calc(100% - 6px),transparent);
+  transition:opacity .22s ease
+}
 .launch .top{
   position:absolute;top:var(--inset-y);right:var(--inset-x);z-index:6;
   display:flex;flex-direction:column;align-items:flex-end
@@ -96,12 +103,46 @@ h1 span,.finish h2 span{opacity:0;position:absolute;pointer-events:none}
 .launch .top [data-action=menu-tools] svg{fill:currentColor;stroke:none}
 .launch .top-actions{display:none;flex-direction:column;gap:6px;margin-top:6px}
 .launch [data-action=menu-tools][aria-expanded="true"]+.top-actions{display:flex}
+.launch .top .round.placeholder{opacity:.42;filter:saturate(.45)}
+.launch .top .round.placeholder svg{fill:currentColor;stroke:none;opacity:.85}
 .launch h1{
   position:absolute;left:50%;transform:translateX(-50%);z-index:2;
   top:calc(21px + max(var(--inset-y),50% - var(--art)*.74));
   width:min(calc(100% - 2*var(--inset-x) - 90px),var(--art)*.75);aspect-ratio:5
 }
+.launch h1 picture{position:absolute;inset:0;display:block;width:100%;height:100%;transition:opacity .22s ease}
+.launch h1 picture img{position:absolute;left:0;top:50%;transform:translateY(-50%);width:100%;height:284%;object-fit:contain;pointer-events:none}
+.launch h1 picture[data-game=burst]{opacity:calc(1 - var(--m3,0))}
+.launch h1 picture[data-game=match3]{opacity:var(--m3,0)}
+.launch[data-game=burst] h1 picture[data-game=match3],
+.launch[data-game=match3] h1 picture[data-game=burst]{visibility:hidden}
+.launch.swiping h1 picture{visibility:visible!important;transition:none}
+.launch.swiping .menu-scene-top{transition:none}
 .launch nav{position:absolute;inset:var(--inset-y) var(--inset-x);display:grid;grid-template-rows:1fr 1fr}
+.game-switch{
+  position:absolute;top:50%;translate:0 -50%;z-index:6;width:44px;height:44px;padding:0;
+  left:calc(50% + min(50% - max(4px,env(safe-area-inset-right)) - 22px,var(--paint)/2 + 26px) - 22px)
+}
+.game-switch[data-back]{
+  left:calc(50% - min(50% - max(4px,env(safe-area-inset-left)) - 22px,var(--paint)/2 + 26px) - 22px)
+}
+.game-switch .disc{
+  width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+  background:#04164ac8;border:1.5px solid #66d9ff99;color:#eef9ff;
+  box-shadow:0 2px 8px #000a28cc,inset 0 0 8px #269dff55;
+  transition:transform .16s ease,background .16s ease,border-color .16s ease
+}
+.game-switch:hover .disc,.game-switch:focus-visible .disc{
+  background:#082775eb;border-color:#9beeff;transform:scale(1.08)
+}
+.soon-pill{
+  position:absolute;left:50%;translate:-50% 0;top:calc(var(--label-y) + var(--art)*.165);z-index:4;
+  padding:4px 12px;border-radius:999px;font-size:clamp(11px,2.9cqmin,14px);letter-spacing:.04em;
+  color:#eef9ff;background:#04164ae6;border:1.5px solid #66d9ffaa;
+  box-shadow:0 3px 10px #000826cc;white-space:nowrap;pointer-events:none
+}
+.soon-pill[hidden]{display:none}
+.sr-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .launch .mode{
   --beam:#64faff;--rim:#068fff;--label-y:calc(100% - var(--art)*.21);
   position:relative;scale:1;filter:none;outline-offset:-5px
@@ -125,9 +166,12 @@ h1 span,.finish h2 span{opacity:0;position:absolute;pointer-events:none}
 }
 @media(prefers-reduced-motion:no-preference){
   .mode-outline{transition:opacity .32s ease}
+  .launch[data-game=match3] .mode-outline{transition:none}
   .mode-outline .trace{animation:trace-light 2.6s linear infinite}
   .mode-outline .trace{animation-play-state:paused}
   .launch .mode:is(:focus-visible,.pressed,:active) .trace,.launch[data-mouse] .mode:hover .trace{animation-play-state:running}
+  .game-switch .disc svg{animation:switch-nudge 2.6s ease-in-out 3}
+  .game-switch[data-back] .disc svg{animation-name:switch-nudge-back}
   .mode-label{
     transform:scale(calc(1 + var(--shine,0)*.1));
     transition:transform .28s cubic-bezier(.2,.8,.3,1)
@@ -145,6 +189,8 @@ h1 span,.finish h2 span{opacity:0;position:absolute;pointer-events:none}
   .launch .mode:is(:focus-visible,.pressed,:active):after{animation:solar-flare 1.4s ease-out infinite}
 }
 @keyframes trace-light{to{stroke-dashoffset:-50}}
+@keyframes switch-nudge{0%,72%,100%{translate:0 0}82%{translate:3px 0}92%{translate:0 0}}
+@keyframes switch-nudge-back{0%,72%,100%{translate:0 0}82%{translate:-3px 0}92%{translate:0 0}}
 .map .round[aria-label="Music half"]{position:relative}
 .round[aria-label="Music half"]:before{
   content:"\00bd";position:absolute;right:-.35em;bottom:-.15em;
@@ -255,6 +301,7 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 @media(prefers-reduced-motion:reduce){
  #score{animation:none}
  button{transition:none}
+ .menu-scene-top,.launch .menu-logo,.launch h1 picture{transition:none}
 }
 
 
@@ -764,7 +811,7 @@ button.pressed:enabled{filter:brightness(1.32) saturate(1.2)}
 .shell-banner{margin:0 auto;width:var(--brandW);height:var(--brandH);container-type:inline-size;pointer-events:none}
 .shell-banner[hidden]{display:none}
 .shell-banner img{display:block;width:100%;height:100%;object-fit:contain}
-.shell-banner b{display:grid;place-items:center;height:100%;white-space:nowrap;font:italic 1000 19cqw/1 "Arial Black",system-ui;letter-spacing:-.065em;background:linear-gradient(#fff 30%,#8bffff 51%,#15acff 53%,#fff 72%);background-clip:text;color:transparent;filter:drop-shadow(0 3px #023cb1) drop-shadow(0 4px 3px #000c)}
+.shell-banner b{display:grid;place-items:center;height:100%;white-space:nowrap;font:italic 1000 13cqw/1 "Arial Black",system-ui;letter-spacing:-.05em;background:linear-gradient(#fff 30%,#8bffff 51%,#15acff 53%,#fff 72%);background-clip:text;color:transparent;filter:drop-shadow(0 3px #023cb1) drop-shadow(0 4px 3px #000c)}
 
 #app.game-screen .game-shell header{
   grid-area:1/-2/4/-1;display:grid;grid-template-columns:100%;grid-template-rows:var(--hero) var(--space) var(--sub);

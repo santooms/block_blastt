@@ -138,6 +138,29 @@ async function banner(page,kind,label){
   const el=page.locator('.shell-banner')
   const visible=await el.count()>0&&await el.first().isVisible()&&(await el.first().boundingBox())?.width>0
   assert.equal(visible,kind==='tall',label+' banner '+(kind==='tall'?'visible':'hidden'))
+  if(kind!=='tall') return
+  const fit=await el.first().evaluate(node=>{
+    const pb=node.getBoundingClientRect()
+    const bad=[]
+    if(node.scrollWidth>node.clientWidth+1||node.scrollHeight>node.clientHeight+1){
+      bad.push(`banner scroll overflow ${node.scrollWidth}x${node.scrollHeight} > ${node.clientWidth}x${node.clientHeight}`)
+    }
+    for(const child of node.children){
+      const cb=child.getBoundingClientRect()
+      if(cb.width<=0||cb.height<=0) bad.push(`zero-size child ${child.tagName}`)
+      if(cb.left<pb.left-1||cb.right>pb.right+1||cb.top<pb.top-1||cb.bottom>pb.bottom+1){
+        bad.push(`child ${child.tagName} overflows banner`)
+      }
+      if(child.scrollWidth>child.clientWidth+1||child.scrollHeight>child.clientHeight+1){
+        bad.push(`child ${child.tagName} text clipped ${child.scrollWidth}x${child.scrollHeight} > ${child.clientWidth}x${child.clientHeight}`)
+      }
+      if(child.tagName==='IMG'&&(!child.complete||child.naturalWidth===0)){
+        bad.push(`img not loaded ${child.getAttribute('src')}`)
+      }
+    }
+    return bad
+  })
+  assert.deepEqual(fit,[],label+' banner inner content clipped or unloaded')
 }
 
 async function top(page,kind,label){
@@ -230,7 +253,11 @@ for(const {size:[width,height],kind} of classes) test('AC40 unified responsive g
   label='Match-3 '+width+'x'+height
   await layout(page,width,height,label)
   await banner(page,kind,label)
-  if(kind==='tall') assert.equal((await page.locator('.shell-banner').innerText()).trim(),'BURST MATCH',label+' banner reads BURST MATCH')
+  if(kind==='tall'){
+    const img=page.locator('.shell-banner img')
+    assert.equal(await img.getAttribute('alt'),'BURST MATCH',label+' banner alt reads BURST MATCH')
+    assert.ok((await img.getAttribute('src')??'').endsWith('art/burst-match.webp'),label+' banner uses burst-match.webp')
+  }
   await top(page,kind,label)
   const m3=await box(page.locator('.m3-board'))
   widths.match3=m3.width

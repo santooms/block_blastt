@@ -1,5 +1,5 @@
 // Both contours share the original 1024 x 1536 painting, now centred in the 1024 x 2304 scenery.webp.
-const contours={
+export const contours={
   endless:[
     'M84 358C90 205 309 157 509 346S912 499 937 353C961 208 739 101 512 347S71 509 84 358Z',
     'M146 320L165 299L214 301L229 353L319 353L334 395L314 410L174 432Z M278 281L308 205L329 195L403 230L376 309L356 315Z M462 216L530 177L545 199L474 244Z M660 228L790 188L805 229L763 248L775 283L731 301L715 262L670 273Z M801 305L882 272L915 354L828 386Z M594 383L618 344L753 400L759 418L737 459L599 400Z M367 390L396 381L404 405L425 401L433 422L381 439Z M512 462L527 436L556 447L543 477Z M901 480L907 458L929 457L935 434L962 437L949 488Z'
@@ -7,18 +7,25 @@ const contours={
   levels:[
     'M47 1094L75 1071L147 1067L164 1076L159 1041L181 1054L164 1013L178 980L209 1012L223 967L282 917L303 981L294 1024L315 969L340 953L350 962L390 914L399 956L442 895L454 958L474 949L506 854L531 817L538 906L548 868L565 936L592 900L606 882L623 840L634 878L656 866L679 833L701 827L721 805L731 817L731 746Q762 744 784 764L817 766L794 784Q762 773 735 789L735 822L750 810L770 838L786 833L799 866L807 850L833 919L855 881L865 913L877 910L875 928L929 947L895 1007L868 1034L854 982L844 1064L801 1053L780 1077L840 1091L817 1159L791 1140L760 1212L739 1188L694 1246L679 1238L643 1297L617 1278L540 1334L510 1301L468 1382L415 1303L386 1297L351 1251L309 1297L270 1254L249 1278L204 1225L177 1237L143 1185L131 1208L87 1144L75 1163Z',
     'M115 864L173 854L178 829L187 840L208 814L221 850L244 858L208 903L192 893L167 936Z M905 1034L945 1025L964 994L977 1028L1000 1035L969 1095L936 1071Z'
+  ],
+  match3:[
+    'M72 336L84 327Q88 287 133 279L142 269L151 279Q169 282 183 294Q204 289 225 294Q239 282 257 279L266 269L275 279Q293 282 307 294Q328 289 348 294Q362 282 380 279L389 269L398 279Q416 282 430 294Q451 289 471 294Q485 282 503 279L512 269L521 279Q539 282 553 294Q574 289 595 294Q609 282 627 279L636 269L645 279Q663 282 677 294Q698 289 718 294Q732 282 750 279L759 269L768 279Q786 282 800 294Q821 289 842 294Q856 282 874 279L883 269L892 279Q936 287 940 327L952 336L940 345Q936 385 892 393L883 403L874 393Q856 390 842 378Q821 383 800 378Q786 390 768 393L759 403L750 393Q732 390 718 378Q697 383 677 378Q663 390 645 393L636 403L627 393Q609 390 595 378Q574 383 553 378Q539 390 521 393L512 403L503 393Q485 390 471 378Q450 383 430 378Q416 390 398 393L389 403L380 393Q362 390 348 378Q327 383 307 378Q293 390 275 393L266 403L257 393Q239 390 225 378Q204 383 183 378Q169 390 151 393L142 403L133 393Q88 385 84 345Z'
   ]
 }
-export function menuMarkup(logo,controls,btn,dots=''){
+export function outlineMarkup(key){
+  const paths=contours[key].map(d=>`<path pathLength="100" d="${d}"/>`).join('')
+  return `<g>${paths}</g><g class="trace">${paths}</g>`
+}
+export function menuMarkup(logo,controls,btn,dots='',game='burst',switchBtn=''){
   function mode(id,label){
-    const paths=contours[id].map(d=>`<path pathLength="100" d="${d}"/>`).join('')
+    const outlineKey=id==='endless' && game==='match3' ? 'match3' : id
     const art=`<svg class="mode-outline" aria-hidden="true" viewBox="0 0 1024 1536">
-        <g>${paths}</g><g class="trace">${paths}</g>
-      </svg><img class="mode-label" src="./art/${id}.png" alt="" draggable="false">`
+        ${outlineMarkup(outlineKey)}
+      </svg><img class="mode-label" src="./art/${id}.png" alt="" draggable="false">${id==='endless'?'<span class="soon-pill" role="status" aria-live="polite" hidden>Coming soon</span>':''}`
     return btn(id,art,'mode '+id,label)
   }
   const top=dots?`${dots}<div id="home-actions" class="top-actions" role="group" aria-label="Home actions">${controls}</div>`:controls
-  return `<section class="launch"><div class="menu-scene" aria-hidden="true"></div>
+  return `<section class="launch" data-game="${game}" style="--m3:${game==='match3'?1:0}"><div class="menu-scene" aria-hidden="true"><div class="menu-scene-top"></div></div>
     ${logo}<div class="top">${top}</div>
-    <nav>${mode('endless','Endless')}${mode('levels','Levels')}</nav></section>`
+    <nav>${mode('endless','Endless')}${mode('levels','Levels')}</nav>${switchBtn}<span class="sr-live" aria-live="polite"></span></section>`
 }

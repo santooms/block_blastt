@@ -104,10 +104,12 @@ const ready=Promise.allSettled(warm.map(file=>{
 }))
 let warmTiles
 ready.then(()=>{
-  const img=new Image()
-  img.src='./art/tiles.webp'
-  warmTiles=img
-  img.decode().catch(()=>{})
+  warmTiles=['./art/tiles.webp','./art/burst-match.webp','./art/burst-match-top.webp'].map(src=>{
+    const img=new Image()
+    img.src=src
+    img.decode().catch(()=>{})
+    return img
+  })
 })
 
 function launch(clock){
