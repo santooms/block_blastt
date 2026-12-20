@@ -11,7 +11,7 @@ You are the Architect. Inspect the repo file tree and key exports first.
            "objective": "Single clear objective",
            "requirements": ["Specific requirement for this task only"],
            "allowed_files": ["src/moduleA.js"],
-           "test_cmd": "npm test -- tests/moduleA.test.js"
+           "test_cmd": "node --test tests/moduleA.test.js"
          }
        ]
      }

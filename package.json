@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node server.js",
     "lint": "node check.js",
-    "test": "node --test --test-reporter=tap --test-concurrency=1",
+    "test": "node --test --test-reporter=tap --test-concurrency=1 \"tests/*.test.js\"",
+    "test:unit": "node --test --test-concurrency=1 tests/chance.test.js tests/engine.test.js tests/match3.test.js tests/qol-deals.test.js tests/qol-levels.test.js tests/save.test.js tests/version.test.js",
     "android:stage": "node mobile/stage.mjs",
     "android:sync": "npm run android:stage && cap sync android",
     "windows:stage": "node desktop/stage.mjs",
