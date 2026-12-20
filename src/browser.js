@@ -33,6 +33,61 @@ function offerUpdate(){
 }
 addEventListener('burst-update',offerUpdate)
 if(!import.meta.desktop) platform.registerOffline?.()
+if(!import.meta.android && !import.meta.desktop){
+  platform.addUpdateCheck=(root,clock=window)=>{
+    const button=document.createElement('button')
+    button.type='button'
+    button.className='update-check'
+    button.setAttribute('aria-label','Check for update')
+    button.title='Check for update'
+    button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 9M20 4v5h-5"/></svg>'
+    const status=document.createElement('div')
+    status.className='update-status'
+    status.setAttribute('role','status')
+    status.setAttribute('aria-live','polite')
+    status.hidden=true
+    let clearTimer=null
+    function showStatus(text){
+      if(clearTimer!==null){ clock.clearTimeout(clearTimer); clearTimer=null }
+      if(!status.isConnected) return
+      if(!text){ status.hidden=true; status.textContent=''; return }
+      status.textContent=text
+      status.hidden=false
+      clearTimer=clock.setTimeout(()=>{
+        clearTimer=null
+        if(!status.isConnected) return
+        status.hidden=true
+        status.textContent=''
+      },3000)
+    }
+    button.onclick=async()=>{
+      if(button.disabled) return
+      button.disabled=true
+      button.setAttribute('aria-busy','true')
+      button.classList.add('checking')
+      showStatus('')
+      let result='offline'
+      try {
+        result=await platform.checkForUpdate({clock})
+      } catch {
+        result='offline'
+      } finally {
+        if(button.isConnected){
+          button.disabled=false
+          button.removeAttribute('aria-busy')
+          button.classList.remove('checking')
+        }
+      }
+      if(!button.isConnected || result==='update') return
+      const message=result==='current' ? 'Up to date'
+        : result==='downloading' ? 'Downloading update…'
+        : result==='unsupported' ? (!window.isSecureContext ? 'Updates need HTTPS' : 'Updates unavailable')
+        : navigator.onLine===false ? 'Offline' : 'Could not check'
+      showStatus(message)
+    }
+    root.append(button,status)
+  }
+}
 
 const intro=document.querySelector('#intro')
 const REQUIRE_TAP_TO_START=false

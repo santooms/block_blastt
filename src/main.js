@@ -196,6 +196,7 @@ export function mount(root,platform,launch={}){
   function home(){
     screen('home',menuMarkup(title(),musicButton()+sound()+match3Button(),btn))
     platform.addPrivacy?.(root)
+    platform.addUpdateCheck?.(root,clock)
   }
   function match3(){
     screen('match3',`<section class="m3"><header class="m3-top">${round('home','Home')}<strong class="level-title">LEVEL 1</strong><div class="m3-tools">${sound()}${round('restart','Restart')}</div></header></section>`)

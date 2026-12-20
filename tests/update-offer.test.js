@@ -1,6 +1,7 @@
 import {createServer} from 'node:http'
+import {execFileSync} from 'node:child_process'
 import {readFile} from 'node:fs/promises'
-import {existsSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
 import {chromium} from 'playwright'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -184,4 +185,146 @@ test('AC37 real service worker Update activates once, reloads once and cleans th
   assert.ok(state.keys.includes('unrelated-app-v1'),'unrelated cache kept')
   assert.equal(state.save,'saved')
   assert.equal(await poster(page),'POSTER-B')
+})
+
+test('Web Check for update re-opens the offer after Later and reloads once to version B',async t=>{
+  const {page,url}=await stageUpdate(t)
+  await button(page,'Later').click()
+  assert.equal(await page.locator('.update-offer').count(),0)
+  await button(page,'Check for update').click()
+  const offer=page.locator('.update-offer')
+  await offer.waitFor()
+  assert.equal(await offer.count(),1)
+  await Promise.all([page.waitForEvent('load'),button(page,'Update').click()])
+  await skipIntro(page)
+  await controlled(page)
+  await page.waitForFunction(marker=>caches.has(marker),cacheKey(url,'b'))
+  const state=await page.evaluate(async()=>{
+    const registration=await navigator.serviceWorker.getRegistration()
+    return {
+      loads:sessionStorage.getItem('loads'),
+      waiting:!!registration.waiting,
+      controlled:!!navigator.serviceWorker.controller,
+      offer:document.querySelectorAll('.update-offer').length
+    }
+  })
+  assert.equal(state.loads,'2','exactly one reload')
+  assert.equal(state.waiting,false)
+  assert.equal(state.controlled,true)
+  assert.equal(state.offer,0)
+  assert.equal(await poster(page),'POSTER-B')
+})
+
+test('Web Check for update reports Up to date without offering an update',async t=>{
+  const {page,url}=await browserTest(t,{serviceWorkers:'allow'})
+  await page.goto(url)
+  await skipIntro(page)
+  await controlled(page)
+  await button(page,'Check for update').click()
+  const status=page.locator('.update-status')
+  await status.waitFor({state:'visible'})
+  assert.equal(await status.innerText(),'Up to date')
+  assert.equal(await page.locator('.update-offer').count(),0)
+})
+
+test('Web Check for update shows Offline gracefully without crashing',async t=>{
+  const {page,context,url}=await browserTest(t,{serviceWorkers:'allow'})
+  const errors=[]
+  page.on('pageerror',error=>errors.push(error.message))
+  await page.goto(url)
+  await skipIntro(page)
+  await controlled(page)
+  await context.setOffline(true)
+  await button(page,'Check for update').click()
+  const status=page.locator('.update-status')
+  await status.waitFor({state:'visible'})
+  const text=await status.innerText()
+  assert.ok(text==='Offline' || text==='Could not check','unexpected offline status: '+text)
+  assert.equal(await page.locator('.update-offer').count(),0)
+  assert.deepEqual(errors,[])
+})
+
+test('Web Check for update explains insecure contexts and missing service worker support',async t=>{
+  const errors=[]
+  const insecure=await browserTest(t,{serviceWorkers:'block'})
+  insecure.page.on('pageerror',error=>errors.push(error.message))
+  await insecure.context.addInitScript(()=>{
+    Object.defineProperty(window,'isSecureContext',{configurable:true,value:false})
+  })
+  await insecure.page.goto(insecure.url)
+  await skipIntro(insecure.page)
+  await button(insecure.page,'Check for update').click()
+  const insecureStatus=insecure.page.locator('.update-status')
+  await insecureStatus.waitFor({state:'visible'})
+  assert.equal(await insecureStatus.innerText(),'Updates need HTTPS')
+  assert.equal(await insecure.page.locator('.update-offer').count(),0)
+
+  const missing=await browserTest(t,{serviceWorkers:'block'})
+  missing.page.on('pageerror',error=>errors.push(error.message))
+  await missing.context.addInitScript(()=>{
+    Object.defineProperty(window,'isSecureContext',{configurable:true,value:true})
+    Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:undefined})
+  })
+  await missing.page.goto(missing.url)
+  await skipIntro(missing.page)
+  await button(missing.page,'Check for update').click()
+  const missingStatus=missing.page.locator('.update-status')
+  await missingStatus.waitFor({state:'visible'})
+  assert.equal(await missingStatus.innerText(),'Updates unavailable')
+  assert.equal(await missing.page.locator('.update-offer').count(),0)
+  assert.deepEqual(errors,[])
+})
+
+test('Web Check for update is icon-only and clears the Home layout at six sizes',async t=>{
+  const {page,url}=await browserTest(t,{serviceWorkers:'block',viewport:{width:320,height:533}})
+  await page.goto(url)
+  await skipIntro(page)
+  const check=page.locator('.update-check')
+  await check.waitFor({state:'visible'})
+  for(const [width,height] of [[320,533],[360,640],[390,844],[500,500],[844,390],[1366,768]]){
+    await page.setViewportSize({width,height})
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+    const info=await page.evaluate(()=>{
+      const bounds=el=>{
+        const r=el.getBoundingClientRect()
+        return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}
+      }
+      const button=document.querySelector('.update-check')
+      return {
+        innerText:button.innerText.trim(),
+        svg:!!button.querySelector('svg'),
+        label:button.getAttribute('aria-label'),
+        box:bounds(button),
+        targets:['.menu-logo','.endless .mode-label','.levels .mode-label','.launch .top'].map(selector=>{
+          const el=document.querySelector(selector)
+          return {selector,box:el?bounds(el):null}
+        })
+      }
+    })
+    const at=width+'x'+height
+    assert.equal(info.innerText,'',at+' should have no text')
+    assert.ok(info.svg,at+' should show an SVG symbol')
+    assert.equal(info.label,'Check for update',at+' accessible name')
+    const b=info.box
+    assert.ok(b.width>0 && b.height>0,at+' should be visible')
+    assert.ok(b.left>=0 && b.top>=0 && b.right<=width+.5 && b.bottom<=height+.5,
+      at+' stays inside viewport: '+JSON.stringify(b))
+    for(const {selector,box} of info.targets){
+      assert.ok(box,at+' missing '+selector)
+      const overlap=Math.min(b.right,box.right)-Math.max(b.left,box.left)>0.01 &&
+        Math.min(b.bottom,box.bottom)-Math.max(b.top,box.top)>0.01
+      assert.equal(overlap,false,at+' update button overlaps '+selector+': '+JSON.stringify({b,box}))
+    }
+  }
+})
+
+test('Web-only update check is excluded from Android and desktop bundles',()=>{
+  execFileSync(process.execPath,['mobile/stage.mjs'])
+  execFileSync(process.execPath,['desktop/stage.mjs'])
+  for(const file of ['www/app.js','desktop/dist/app.js']){
+    const bundle=readFileSync(file,'utf8')
+    for(const token of ['update-check','Updates need HTTPS']){
+      assert.ok(!bundle.includes(token),file+' includes '+token)
+    }
+  }
 })

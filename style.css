@@ -762,3 +762,25 @@ button.pressed:enabled{filter:brightness(1.32) saturate(1.2)}
 }
 .drag-hint.static *{animation:none!important}
 @media(prefers-reduced-motion:reduce){.drag-hint *{animation:none!important}}
+/* Web-only subtle top-left Check for update symbol button and status pill. */
+.update-check{
+  position:absolute;top:max(14px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));z-index:5;
+  width:clamp(38px,10cqmin,44px);height:auto;aspect-ratio:1;padding:0;border-radius:50%;
+  background:#04164a78;border:1.5px solid #4cc9ff66;
+  box-shadow:inset 0 1px 2px #ffffff2e,0 2px 6px #00082880;
+  color:#e8f7ff;opacity:.72;font-size:clamp(17px,4.4cqmin,21px)
+}
+.update-check:hover:enabled,.update-check:focus-visible{opacity:1;background:#04164ad0;border-color:#66d9ffbb}
+.update-check:disabled{opacity:.88}
+.update-status{
+  position:absolute;top:calc(max(14px,env(safe-area-inset-top)) + clamp(38px,10cqmin,44px) + 6px);
+  left:max(8px,env(safe-area-inset-left));z-index:5;pointer-events:none;
+  max-width:min(220px,calc(100% - 24px));padding:6px 11px;border-radius:999px;
+  background:#04164ae6;border:1px solid #4cc9ff88;box-shadow:0 4px 12px #000828b3;
+  color:#ebf8ff;font:600 12px/1.25 system-ui,sans-serif
+}
+.update-status[hidden]{display:none}
+@media(prefers-reduced-motion:no-preference){
+  .update-check.checking svg{animation:update-spin .85s linear infinite}
+}
+@keyframes update-spin{to{rotate:1turn}}
