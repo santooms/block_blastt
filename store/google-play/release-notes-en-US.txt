@@ -1,0 +1,18 @@
+What's new
+• New block shapes
+• Different starting blocks every Endless game
+• Redesigned early levels
+• Peek button on the results screen
+
+Improvements
+• Easier block dropping
+• Blocks no longer hidden under your finger
+• Clearer "Out of moves" moment
+• Louder sound
+• Menu picture fills every screen
+
+Performance
+• Much faster loading (about 8× smaller download)
+
+Bug fixes
+• Fixed a box appearing around islands on the map
