@@ -2,6 +2,30 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
 import {browserTest,skipIntro} from '../fixtures.js'
+import {startLevel,playLevel} from '../src/engine.js'
+import {SHAPES} from '../src/catalog.js'
+
+// Level 1 data changes with campaign layouts. Find a non-clearing first move
+// and a second move that clears exactly one line, as [slot,row,col,shape].
+function levelOnePlan(){
+  const run=startLevel(1)
+  const lines=e=>e.rows.length+e.cols.length
+  for(const s of [0,1,2])for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const a=playLevel(run,s,r,c)
+    if(!a||lines(a.event))continue
+    for(const s2 of [0,1,2])for(let r2=0;r2<8;r2++)for(let c2=0;c2<8;c2++){
+      const b=playLevel(a.run,s2,r2,c2)
+      if(b&&lines(b.event)===1)return [[s,r,c,run.tray[s].shape],[s2,r2,c2,a.run.tray[s2].shape]]
+    }
+  }
+  throw new Error('level 1 has no two-move single clear')
+}
+// The mouse centers the piece, so aim at the middle of its footprint.
+function aim(b,[,row,col,shape]){
+  const cells=SHAPES[shape]
+  const w=Math.max(...cells.map(p=>p[1]))+1, h=Math.max(...cells.map(p=>p[0]))+1
+  return [b.x+(col+w/2)*b.width/8,b.y+(row+h/2)*b.height/8]
+}
 
 const evidence=process.env.BURST_EVIDENCE
 const moving=(page,selector)=>page.locator(selector).evaluateAll(nodes=>nodes.some(el=>
@@ -81,24 +105,26 @@ test('snapped line preview and progress have independent motion without committi
   await pass(page,['gauge-sheen','next-segment','next-glow','polish'])
   await settle(page)
   const b=await page.locator('#board').boundingBox()
-  await page.locator('[data-slot="0"]').hover()
+  const plan=levelOnePlan()
+  await page.locator('[data-slot="'+plan[0][0]+'"]').hover()
   assert.ok(await page.locator('.tray').evaluate(el=>el.getAnimations({subtree:true})
     .some(a=>a.animationName==='pickup-rays' && a.effect.getTiming().duration===1250)))
   await settle(page,'.tray')
   await page.mouse.down()
-  await page.mouse.move(b.x+b.width/8,b.y+7*b.height/8)
+  await page.mouse.move(...aim(b,plan[0]))
   await page.mouse.up()
   await pass(page,['gauge-sheen','next-segment','next-glow','polish'])
   assert.deepEqual(await pulse(),['::after','::before'])
-  await page.locator('[data-slot="1"]').hover()
+  await page.locator('[data-slot="'+plan[1][0]+'"]').hover()
   await page.mouse.down()
-  await page.mouse.move(b.x+3*b.width/8,b.y+7*b.height/8)
+  const [x,y]=aim(b,plan[1])
+  await page.mouse.move(x,y)
   assert.equal(await page.locator('.projection .lit').count(),8)
   const sweep=await moving(page,'.projection')
   if(evidence) await page.screenshot({path:join(evidence,'line-preview.png')})
   await pass(page,['charged-line','aim-pulse'])
   await settle(page,'.projection')
-  await page.mouse.move(b.x+3*b.width/8+1,b.y+7*b.height/8)
+  await page.mouse.move(x+1,y)
   assert.equal(await moving(page,'.projection'),false)
   assert.ok(await page.locator('.projection .lit').evaluateAll(cells=>cells.length===8 &&
     cells.every(c=>getComputedStyle(c).boxShadow!=='none') &&
@@ -134,11 +160,17 @@ test('touch feedback commits during hit stop, cancels shake and respects motion 
     const s=await page.locator('[data-slot="'+slot+'"]').boundingBox()
     await touch('touchStart',s.x+s.width/2,s.y+s.height/2)
     const b=await page.locator('#board').boundingBox()
-    await touch('touchMove',b.x+b.width*7.5/8,b.y+(row+1)*b.width/8+22)
+    const unit=b.width/8
+    const viewport=await page.evaluate(()=>innerHeight)
+    const gap=Math.min(Math.min(84,Math.max(48,1.5*unit)),Math.max(0,viewport-(b.y+b.height)-26))
+    await touch('touchMove',b.x+b.width*7.5/8,b.y+(row+1)*unit+gap)
     await touch('touchEnd')
   }
   await play()
   await settle(page)
+  await session.send('Animation.enable')
+  await session.send('Animation.setPlaybackRate',{playbackRate:0})
+  await page.clock.runFor(await page.evaluate(()=> (16-performance.now()%16)%16))
   await drop(0,0)
   await page.clock.runFor(96)
   const pixels=()=>page.locator('.burst-layer canvas').evaluate(c=>c.toDataURL())
@@ -153,7 +185,12 @@ test('touch feedback commits during hit stop, cancels shake and respects motion 
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('burst-grid.v1')).score),160)
   assert.equal(await page.locator('.burst-combo').textContent(),'COMBO ×2')
   await page.clock.runFor(190)
-  if(evidence)await page.screenshot({path:join(evidence,'combo.png')})
+  if(evidence){
+    await page.locator('.burst-layer').evaluate(el=>{
+      for(const a of el.getAnimations({subtree:true})) a.currentTime=190
+    })
+    await page.screenshot({path:join(evidence,'combo.png')})
+  }
   await drop(2,3)
   await pass(page,['deal-in','polish','prize-spark'])
   assert.deepEqual(await page.evaluate(()=>pulses),[18,28,8])
@@ -165,6 +202,7 @@ test('touch feedback commits during hit stop, cancels shake and respects motion 
   await pass(page,['score-slide'])
   assert.equal(await page.locator('#score i').evaluate(el=>el.getAnimations({subtree:true}).length),1)
   await settle(page)
+  await session.send('Animation.setPlaybackRate',{playbackRate:1})
   await play()
   await page.getByRole('button',{name:'Sound on'}).tap()
   await drop(0,0)
@@ -196,11 +234,12 @@ for(const [memory,cores,motion] of [[2,8,'no-preference'],[8,4,'no-preference'],
     await click('Play Level 1')
     await still()
     const b=await page.locator('#board').boundingBox()
+    const plan=levelOnePlan()
     for(const i of [0,1]){
-      await page.locator('[data-slot="'+i+'"]').hover()
+      await page.locator('[data-slot="'+plan[i][0]+'"]').hover()
       await still()
       await page.mouse.down()
-      await page.mouse.move(b.x+(1+2*i)*b.width/8,b.y+7*b.height/8)
+      await page.mouse.move(...aim(b,plan[i]))
       if(i) assert.equal(await page.locator('.projection .lit').count(),8)
       await still()
       await page.mouse.up()

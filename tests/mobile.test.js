@@ -40,7 +40,7 @@ test('AC7/16 portrait art keeps its ratio and 345 stays legible across phone siz
         for(const el of document.querySelectorAll('.launch,.mode,.menu-scene')){
           for(const pseudo of [null,'::before','::after']){
             const css=getComputedStyle(el,pseudo)
-            if(!css.backgroundImage.includes('scenery.png'))continue
+            if(!css.backgroundImage.includes('scenery.webp'))continue
             const sizes=css.backgroundSize.split(' ')
             if(sizes.length!==2||sizes.includes('auto'))continue
             const px=(v,base)=>v.endsWith('%')?parseFloat(v)*base/100:v.endsWith('px')?parseFloat(v):NaN

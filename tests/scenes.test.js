@@ -169,3 +169,22 @@ for(const [key,value] of [['deviceMemory',2],['hardwareConcurrency',4],['reduced
     assert.equal(await page.locator('.island.lit').count(),0)
   })
 }
+test('island replay leaves the wrapper transparent',async t=>{
+  const {page,url}=await browserTest(t,{viewport:{width:1280,height:900}})
+  await page.addInitScript(()=>{
+    for(const k of ['deviceMemory','hardwareConcurrency'])Object.defineProperty(navigator,k,{value:undefined})
+  })
+  await page.goto(url)
+  await skipIntro(page)
+  await page.getByRole('button',{name:'Levels',exact:true}).click()
+  const island=page.locator('.island:has(button.selected)')
+  await page.mouse.move(1,1)
+  await island.hover()
+  assert.deepEqual(await island.evaluate(el=>{
+    const animations=el.getAnimations({subtree:true})
+    for(const a of animations){a.pause();a.currentTime=720}
+    const s=getComputedStyle(el)
+    return [animations.some(a=>a.animationName==='magic-ring'),
+      animations.some(a=>a.animationName==='crystal-shower'),s.backgroundColor,s.boxShadow]
+  }),[true,true,'rgba(0, 0, 0, 0)','none'])
+})

@@ -62,10 +62,10 @@ Level IDs are one-based. The `LEVELS` array and board coordinates are zero-based
 | Looping transparent logo on Home and the map | [art/burst-grid.webp](art/burst-grid.webp) |
 | Static logo for reduced motion or animation failure | [art/burst-grid.png](art/burst-grid.png) |
 | Separate mode labels | [art/endless.png](art/endless.png) and [art/levels.png](art/levels.png) |
-| Scenery without lettering | [art/scenery.png](art/scenery.png) |
+| Scenery without lettering | [art/scenery.webp](art/scenery.webp) |
 
 On HTTPS or localhost, use the browser’s install or Add to Home Screen action where available. Windows and phone web app shortcuts use the supplied logo. For standalone builds see [Android](ANDROID.md) and [Windows](WINDOWS.md).
 
-The original [art/menu.png](art/menu.png) is retained for reference. Position the three foreground images independently in [style.css](style.css). The WebP loops silently at 6 fps. Keep its transparent margins for the sparks. The original green-screen MP4 is unnecessary at runtime.
+Position the three foreground images independently in [style.css](style.css). The WebP loops silently at 6 fps. Keep its transparent margins for the sparks. The original green-screen MP4 is unnecessary at runtime.
 
 When changing runtime asset paths, check [server.js](server.js), the browser shell in [sw.js](sw.js), [Android staging](mobile/stage.mjs) and [Windows staging](desktop/stage.mjs). Bump the cache suffix for changed shell content. Restart the preview server after changing its routes.

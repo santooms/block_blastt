@@ -1,4 +1,4 @@
-// Both contours share scenery.png's original 1024 x 1536 coordinates.
+// Both contours share the original 1024 x 1536 painting, now centred in the 1024 x 2304 scenery.webp.
 const contours={
   endless:[
     'M84 358C90 205 309 157 509 346S912 499 937 353C961 208 739 101 512 347S71 509 84 358Z',

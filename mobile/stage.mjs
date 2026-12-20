@@ -7,8 +7,8 @@ import {gitVersion} from '../scripts/version.mjs'
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const files=[
   'style.css','effects.css','src/match3/match3.css','manifest.webmanifest','art/video/intro.mp4','art/video/intro transition.mp4',
-  'art/poster.png','art/sky.png','art/scenery.png','art/burst-grid.png','art/burst-grid.webp',
-  'art/endless.png','art/levels.png','art/island-base.webp','art/results.png','art/tiles.png','art/match3-discs.png',
+  'art/poster.webp','art/sky.webp','art/scenery.webp','art/burst-grid.png','art/burst-grid.webp',
+  'art/endless.png','art/levels.png','art/island-base.webp','art/results.webp','art/tiles.webp','art/match3-discs.png',
   'art/icons/logo.png','art/icons/icon-192.png','art/icons/apple-touch-icon.png'
 ]
 // www is generated exclusively for Capacitor. Never carry over stale debug files.

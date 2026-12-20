@@ -4,7 +4,8 @@ const bases = {
   dot:['x'], pair:['xx'], bar:['xxx'], four:['xxxx'], five:['xxxxx'],
   box:['xx','xx'], big:['xxx','xxx','xxx'], rect:['xxx','xxx'],
   corner:['x.','xx'], hook:['x.','x.','xx'], tee:['xxx','.x.'], zig:['xx.','.xx'],
-  diagonalPair:['x.','.x'], diagonalBar:['x..','.x.','..x']
+  diagonalPair:['x.','.x'], diagonalBar:['x..','.x.','..x'],
+  largeCorner:['x..','x..','xxx']
 }
 for (const [name,rows] of Object.entries(bases)) {
   let cells = rows.flatMap((row,r)=>[...row].flatMap((c,i)=>c==='x'?[[r,i]]:[]))
