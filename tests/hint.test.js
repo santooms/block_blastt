@@ -202,7 +202,7 @@ test('Home to Match-3 persists the one-time gesture demo, cancels on Restart mod
   assert.equal(await page.locator('.m3-hint').count(),0)
   await page.clock.runFor(1400)
   assert.equal(await page.locator('.m3-hint').count(),1)
-  assert.equal(await page.locator('.m3-token').count(),56)
+  assert.equal(await page.locator('.m3-token').count(),64)
   assert.equal(await m3Stored(),'1')
   await button(page,'Restart').click()
   assert.equal(await page.locator('.shade').count(),1)

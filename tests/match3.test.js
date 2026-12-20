@@ -7,11 +7,11 @@ const FAMILIES='fmsng'
 function parse(rows){
   return rows.join('').split('').map(ch=>({family:FAMILIES.indexOf(ch.toLowerCase()),tier:ch===ch.toUpperCase()?2:1}))
 }
-const FILL=['fmsnfmsn','snfmsnfm','fmsnfmsn','snfmsnfm','fmsnfmsn','snfmsnfm','fmsnfmsn']
-const A=['fmsnfmsn','snfmsnfm','fmsnfmsn','snmgnsfm','fmsnfmsn','snfmsnfm','fmsnfmsn']
-const B=['fmsnfmsn','snfmsnfm','fmsnfmsn','snmgnsfm','fmsnfmsn','snSmsnfm','fmmnfmsn']
-const C=['fmsnfmsn','snfmsnfm','fmgnfmsn','snmsngfm','fmgnfmsn','snfmsnfm','fmsnfmsn']
-const D=['fmsnfmsn','snmmmnfm','fmsmfmsn','snfmsnfm','fmsnfmsn','nNnmsnfm','fmsnfmsn']
+const FILL=['fmsnfmsn','snfmsnfm','fmsnfmsn','snfmsnfm','fmsnfmsn','snfmsnfm','fmsnfmsn','snfmsnfm']
+const A=['fmsnfmsn','snfmsnfm','fmsnfmsn','snmgnsfm','fmsnfmsn','snfmsnfm','fmsnfmsn','snfmsnfm']
+const B=['fmsnfmsn','snfmsnfm','fmsnfmsn','snmgnsfm','fmsnfmsn','snSmsnfm','fmmnfmsn','snfmsnfm']
+const C=['fmsnfmsn','snfmsnfm','fmgnfmsn','snmsngfm','fmgnfmsn','snfmsnfm','fmsnfmsn','snfmsnfm']
+const D=['fmsnfmsn','snmmmnfm','fmsmfmsn','snfmsnfm','fmsnfmsn','nNnmsnfm','fmsnfmsn','snfmsnfm']
 const state=(rows,extra={})=>({version:1,board:parse(rows),score:0,moves:20,target:600,phase:'playing',secured:false,...extra})
 function lcg(seed){
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32)
@@ -34,7 +34,7 @@ test('M3-01 fresh deals a deterministic tier 1 board with no group and a legal d
   assert.equal(s.target,600)
   assert.equal(s.phase,'playing')
   assert.equal(s.secured,false)
-  assert.equal(s.board.length,56)
+  assert.equal(s.board.length,64)
   for(const cell of s.board){
     assert.equal(cell.tier,1)
     assert.ok(Number.isInteger(cell.family))
@@ -52,13 +52,18 @@ test('M3-01 fresh deals a deterministic tier 1 board with no group and a legal d
 test('M3-02 shift inserts along a row or column and shifts crossed discs toward the origin',()=>{
   const F=parse(FILL)
   const before=JSON.stringify(F)
-  assert.deepEqual(shift(F,30,27),parse(['fmsnfmsn','snfmsnfm','fmsnfmsn','snffmsnm','fmsnfmsn','snfmsnfm','fmsnfmsn']))
-  assert.deepEqual(shift(F,25,29),parse(['fmsnfmsn','snfmsnfm','fmsnfmsn','sfmsnnfm','fmsnfmsn','snfmsnfm','fmsnfmsn']))
-  assert.deepEqual(shift(F,0,24),parse(['smsnfmsn','fnfmsnfm','smsnfmsn','fnfmsnfm','fmsnfmsn','snfmsnfm','fmsnfmsn']))
+  assert.deepEqual(shift(F,30,27),parse(['fmsnfmsn','snfmsnfm','fmsnfmsn','snffmsnm','fmsnfmsn','snfmsnfm','fmsnfmsn','snfmsnfm']))
+  assert.deepEqual(shift(F,25,29),parse(['fmsnfmsn','snfmsnfm','fmsnfmsn','sfmsnnfm','fmsnfmsn','snfmsnfm','fmsnfmsn','snfmsnfm']))
+  assert.deepEqual(shift(F,0,24),parse(['smsnfmsn','fnfmsnfm','smsnfmsn','fnfmsnfm','fmsnfmsn','snfmsnfm','fmsnfmsn','snfmsnfm']))
   assert.equal(shift(F,5,5),null)
   assert.equal(shift(F,0,9),null)
   assert.equal(shift(F,-1,3),null)
-  assert.equal(shift(F,0,56),null)
+  const s56=shift(F,0,56)
+  assert.equal(s56.length,64)
+  assert.deepEqual(s56[56],F[0])
+  assert.deepEqual(s56[0],F[8])
+  assert.deepEqual(s56[48],F[56])
+  assert.equal(shift(F,0,64),null)
   assert.equal(JSON.stringify(F),before)
 })
 
@@ -155,4 +160,30 @@ test('M3-08 M3-11 reaching the target latches the win once and completes the lev
   const again=release(r.state,29,26,noDraw)
   assert.equal(again.valid,false)
   assert.equal(again.state,r.state)
+})
+
+test('M3-01/04/07 8x8 bottom-row (56..63) match, shift to 63, and gravity refill',()=>{
+  const F=parse(FILL)
+  const s63=shift(F,56,63)
+  assert.equal(s63.length,64)
+  assert.deepEqual(s63[63],F[56])
+  assert.deepEqual(s63[56],F[57])
+  assert.deepEqual(s63.slice(0,56),F.slice(0,56))
+  const rows=['fmsnfmsn','snfmsnfm','fmsnfmsn','snfmsnfm','fmsnfmsn','snfmsnfm','fmsnfmsn','mmsmnfsn']
+  assert.deepEqual(findGroups(parse(rows)),[])
+  assert.equal(hasLegalMove(parse(rows)),true)
+  const r=release(state(rows),58,59,scripted([0.95,0.3,0.7]))
+  assert.equal(r.valid,true)
+  assert.deepEqual(r.waves[0].groups,[{family:1,cells:[56,57,58],points:30,gold:false,created:null}])
+  const w=r.waves[0].board
+  assert.equal(w.length,64)
+  // gravity: every column 0..2 drops one row, the bottom row takes the old row 6 discs
+  assert.deepEqual(w[56],disc(0))
+  assert.deepEqual(w[57],disc(1))
+  assert.deepEqual(w[58],disc(2))
+  assert.deepEqual(w[48],parse(rows)[40])
+  assert.deepEqual(w[59],disc(2))
+  assert.equal(r.state.score,30)
+  assert.equal(r.state.moves,19)
+  assert.equal(r.state.board.length,64)
 })

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {browserTest} from '../fixtures.js'
 
-const A=['fmsnfmsn','snfmsnfm','fmsnfmsn','snmgnsfm','fmsnfmsn','snfmsnfm','fmsnfmsn']
+const A=['fmsnfmsn','snfmsnfm','fmsnfmsn','snmgnsfm','fmsnfmsn','snfmsnfm','fmsnfmsn','snfmsnfm']
 
 async function open(t,reduced=false){
   const {page,url}=await browserTest(t,{viewport:{width:390,height:844},reducedMotion:reduced?'reduce':'no-preference'})
@@ -60,7 +60,7 @@ async function mount(page,{rows=null,values=[],seed=11,reduced=false,still=false
 
 async function centre(page,i){
   const box=await page.locator('.m3-board').boundingBox()
-  return [box.x+(i%8+.5)*box.width/8,box.y+(Math.floor(i/8)+.5)*box.height/7]
+  return [box.x+(i%8+.5)*box.width/8,box.y+(Math.floor(i/8)+.5)*box.height/8]
 }
 
 async function drag(page,from,to){
@@ -81,7 +81,7 @@ test('AC39 / M3-15 fresh deal timing, visual contract, and auto-removal',async t
 
   await page.clock.runFor(1400)
   assert.equal(await page.locator('.m3-hint').count(),1)
-  assert.equal(await page.locator('.m3-token').count(),56)
+  assert.equal(await page.locator('.m3-token').count(),64)
   const info=await page.evaluate(()=>{
     const el=document.querySelector('.m3-hint')
     return {
@@ -162,7 +162,7 @@ test('AC39 / M3-15 2-session cap, first-valid-move retirement, and RNG invarianc
   const snapshot=()=>page.evaluate(()=>({
     left:document.querySelector('.m3-moves').getAttribute('data-left'),
     score:document.querySelector('.m3-score').textContent.trim(),
-    board:Array.from({length:56},(_,i)=>{
+    board:Array.from({length:64},(_,i)=>{
       const el=document.querySelector(`.m3-token[data-cell="${i}"]`)
       return `${el.dataset.family}:${el.dataset.tier}`
     })
@@ -219,7 +219,7 @@ test('AC39 / M3-15 reduced motion and weak device show static outlines with zero
 })
 
 test('Match-3 architecture invariant: zero imports from outside src/match3/',()=>{
-  for(const rel of ['src/match3/index.js','src/match3/view.js']){
+  for(const rel of ['src/match3/index.js','src/match3/view.js','src/match3/engine.js','src/match3/audio.js']){
     const src=readFileSync(new URL('../'+rel,import.meta.url),'utf8')
     assert.ok(!/\b(?:import|export)\b[^;\n]*['"]\.\.\//.test(src),`${rel} must not import from ../`)
     assert.ok(!/import\s*\(\s*['"]\.\.\//.test(src),`${rel} must not dynamically import from ../`)

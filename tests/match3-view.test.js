@@ -7,7 +7,7 @@ const FAMILIES='fmsng'
 function parse(rows){
   return rows.join('').split('').map(ch=>({family:FAMILIES.indexOf(ch.toLowerCase()),tier:ch===ch.toUpperCase()?2:1}))
 }
-const A=['fmsnfmsn','snfmsnfm','fmsnfmsn','snmgnsfm','fmsnfmsn','snfmsnfm','fmsnfmsn']
+const A=['fmsnfmsn','snfmsnfm','fmsnfmsn','snmgnsfm','fmsnfmsn','snfmsnfm','fmsnfmsn','smnfsmnf']
 
 async function open(t,reduced=false){
   const {page,url}=await browserTest(t,{viewport:{width:390,height:844},reducedMotion:reduced?'reduce':'no-preference'})
@@ -53,7 +53,7 @@ async function mount(page,{rows=null,extra={},values=[],seed=11,reduced=false,st
 
 async function centre(page,i){
   const box=await page.locator('.m3-board').boundingBox()
-  return [box.x+(i%8+.5)*box.width/8,box.y+(Math.floor(i/8)+.5)*box.height/7]
+  return [box.x+(i%8+.5)*box.width/8,box.y+(Math.floor(i/8)+.5)*box.height/8]
 }
 
 async function drag(page,from,to){
@@ -72,16 +72,16 @@ const cues=page=>page.evaluate(()=>window.cues)
 
 async function expectFamilies(page,rows){
   const board=parse(rows)
-  for(let i=0;i<56;i++){
+  for(let i=0;i<64;i++){
     const family=await page.locator('.m3-token[data-cell="'+i+'"]').getAttribute('data-family')
     assert.equal(Number(family),board[i].family,'cell '+i)
   }
 }
 
-test('M3 view deals the injected seed into 56 tokens with a readable HUD',async t=>{
+test('M3 view deals the injected seed into 64 tokens with a readable HUD',async t=>{
   const page=await open(t)
   await mount(page,{rows:null,values:[],seed:5})
-  assert.equal(await page.locator('.m3-token').count(),56)
+  assert.equal(await page.locator('.m3-token').count(),64)
   const board=page.locator('.m3-board')
   assert.equal(await board.getAttribute('aria-label'),'Match-3 board')
   assert.equal(await board.getAttribute('tabindex'),'0')
@@ -94,7 +94,7 @@ test('M3 view deals the injected seed into 56 tokens with a readable HUD',async 
     }
     return fresh(lcg(5)).board
   })
-  for(let i=0;i<56;i++){
+  for(let i=0;i<64;i++){
     const token=page.locator('.m3-token[data-cell="'+i+'"]')
     assert.equal(Number(await token.getAttribute('data-family')),expected[i].family,'cell '+i+' family')
     assert.equal(Number(await token.getAttribute('data-tier')),expected[i].tier,'cell '+i+' tier')
@@ -105,7 +105,7 @@ test('Fresh deals rise bottom up, pause and replay without delaying input',async
   const page=await open(t)
   await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
   await mount(page)
-  const poses=()=>page.evaluate(()=>[0,48].map(i=>{
+  const poses=()=>page.evaluate(()=>[0,56].map(i=>{
     const el=document.querySelector(`.m3-token[data-cell="${i}"]`)
     return [el.style.opacity,el.style.transform]
   }))
@@ -286,6 +286,27 @@ test('M3 keyboard picks up, moves and releases from cell 0',async t=>{
   for(let i=0;i<5;i++) await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Enter')
   for(let i=0;i<3;i++) await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Enter')
+  await page.clock.runFor(3000)
+  assert.equal(await left(page),'19')
+  assert.equal(await score(page),'30 / 600')
+})
+
+test('M3 8x8 keyboard ArrowDown stops at row 7 and bottom row 56..63 stays inside the board',async t=>{
+  const page=await open(t)
+  const rows=['fmsnfmsn','snfmsnfm','fmsnfmsn','snfmsnfm','fmsnfmsn','snfmsnfm','fmsnfmsn','mmsmnfsn']
+  await mount(page,{rows,values:[0.95,0.3,0.7],seed:11})
+  const board=await page.locator('.m3-board').boundingBox()
+  for(const i of [56,63]){
+    const box=await page.locator('.m3-token[data-cell="'+i+'"]').boundingBox()
+    assert.ok(box.y>=board.y-1&&box.y+box.height<=board.y+board.height+1,'cell '+i+' inside the board')
+    assert.ok(Math.abs(box.y+box.height/2-(board.y+board.height*15/16))<=2,'cell '+i+' sits in row 7')
+  }
+  await page.locator('.m3-board').focus()
+  for(let i=0;i<10;i++) await page.keyboard.press('ArrowDown')
+  for(let i=0;i<2;i++) await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Enter')
   await page.clock.runFor(3000)
   assert.equal(await left(page),'19')
@@ -549,7 +570,7 @@ test('Only the second wave clears the warning and reveals the check',async t=>{
 
 test('M3 passes seven distinct cells for a five-by-three T',async t=>{
   const page=await open(t)
-  await mount(page,{rows:['mmsmmsfg','fnnsfngf','fmffmffs','mnmsfsms','sfgffsmn','nnsnsfgn','gffmfmfm']})
+  await mount(page,{rows:['mmsmmsfg','fnnsfngf','fmffmffs','mnmsfsms','sfgffsmn','nnsnsfgn','gffmfmfm','smnfsmnf']})
   await drag(page,12,20)
   assert.deepEqual(await page.evaluate(()=>window.waveArgs[0]),[0,1,[0],true,[],7])
 })
@@ -628,7 +649,7 @@ test('lift-off jitter keeps the last glowing preview',async t=>{
   await mount(page,{rows:A,values:[0.95,0.3,0.7],seed:11})
   const [x,y]=await centre(page,29)
   const box=await page.locator('.m3-board').boundingBox()
-  const ch=box.height/7
+  const ch=box.height/8
   await page.mouse.move(x,y)
   await page.mouse.down()
   await page.clock.runFor(400)
@@ -647,7 +668,7 @@ test('jitter beyond 0.3 cell still cancels',async t=>{
   await mount(page,{rows:A,values:[0.95,0.3,0.7],seed:11})
   const [x,y]=await centre(page,29)
   const box=await page.locator('.m3-board').boundingBox()
-  const ch=box.height/7
+  const ch=box.height/8
   await page.mouse.move(x,y)
   await page.mouse.down()
   await page.clock.runFor(400)
@@ -785,9 +806,9 @@ test('S2c random periodic shine is bounded, pausable, still-safe and independent
   assert.deepEqual(movedHud,{left:'19',score:'30 / 600'})
 })
 
-const V=['sgnmsfnn','gsfmffnm','fngffggn','fssnmsnm','nnsngfms','fmffmmfm','fgsnmnsm']
-const INT=['mnsfsmgm','sgnmsfnn','gsfmffnm','fngffggn','fssnmsnm','nnsngfms','fmffmmfm']
-const BOTH=['mffnsmns','snmsffnm','sffnmnsm','mnsfnmsn','sgmnsmns','mnsmnsmn','fgmnsmns']
+const V=['sgnmsfnn','gsfmffnm','fngffggn','fssnmsnm','nnsngfms','fmffmmfm','fgsnmnsm','smnfsmnf']
+const INT=['mnsfsmgm','sgnmsfnn','gsfmffnm','fngffggn','fssnmsnm','nnsngfms','fmffmmfm','smnfsmnf']
+const BOTH=['mffnsmns','snmsffnm','sffnmnsm','mnsfnmsn','sgmnsmns','mnsmnsmn','fgmnsmns','smnfsmnf']
 
 async function touchEvent(page,type,x,y,pointerId=7){
   await page.evaluate(({type,x,y,pointerId})=>{
@@ -907,7 +928,7 @@ test('M3-02 axial distance boundaries 1.49/1.51 and 2.49/2.51 on interior fixtur
     await mount(page,{rows:INT,values:[0.95,0.5,0.3],seed:11})
     const [ox,oy]=await centre(page,27)
     const box=await page.locator('.m3-board').boundingBox()
-    const ch=box.height/7
+    const ch=box.height/8
     await touchEvent(page,'pointerdown',ox,oy)
     await page.clock.runFor(100)
     await touchEvent(page,'pointermove',ox,oy-ch*c.along)
@@ -967,7 +988,7 @@ test('M3-02 cancellation, corner-tap, 17px/18px, outside-board, reversal, lane-s
   // Corner tap inside origin (< 18 px actual travel even though > 18 px from cell centre)
   await mount(page,{rows:A})
   let box=await page.locator('.m3-board').boundingBox()
-  let cw=box.width/8,ch=box.height/7
+  let cw=box.width/8,ch=box.height/8
   const [ox29,oy29]=await centre(page,29)
   await page.mouse.move(ox29+cw*0.45,oy29+ch*0.45)
   await page.mouse.down()
@@ -996,7 +1017,7 @@ test('M3-02 cancellation, corner-tap, 17px/18px, outside-board, reversal, lane-s
   await page.evaluate(()=>window.view.dispose())
   await mount(page,{rows:BOTH,values:[0.95,0.95,0.95],seed:11})
   box=await page.locator('.m3-board').boundingBox()
-  cw=box.width/8; ch=box.height/7
+  cw=box.width/8; ch=box.height/8
   const p48=await centre(page,48)
   const [x0]=await centre(page,0)
   await page.mouse.move(...p48)
@@ -1080,7 +1101,8 @@ test('M3-18 praise audio fires exact tiers including reduced motion and restart 
     'ffmfnsfm',
     'smsmfmsn',
     'mnfmsnfm',
-    'fmsnfmsn'
+    'fmsnfmsn',
+    'smnfsmnf'
   ]
   await mount(page2,{rows:twoGroup,values:[0.99],seed:11,reduced:true})
   await drag(page2,26,27)
@@ -1095,7 +1117,8 @@ test('M3-18 praise audio fires exact tiers including reduced motion and restart 
     'snfmfnsm',
     'msfsnfms',
     'fnmnsnnm',
-    'nffmmssn'
+    'nffmmssn',
+    'smnfsmnf'
   ]
   await mount(page2,{rows:clean4,values:[0.99],seed:11,reduced:true})
   await drag(page2,40,48)
