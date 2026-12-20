@@ -33,7 +33,7 @@ export const tile=color=>{
   return `<i class="gem c${color}" style="--x:${x};--y:${y};--w0:${w};--h0:${h}"></i>`
 }
 export function sky(name){
-  if(name==="map") return '<div class="sky" aria-hidden="true"></div>'
+  if(name==="map" || name==="home") return '<div class="sky" aria-hidden="true"></div>'
   const stars=Array.from({length:180},(_,i)=>{
     const size=1+i%3
     return `<b style="left:${i*137%181/1.81}%;top:${(i*i*59+i)%197/1.97}%;width:${size}px;height:${size}px;opacity:${.2+(i%7)/9}"></b>`

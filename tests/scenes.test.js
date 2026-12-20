@@ -79,12 +79,30 @@ test('level win has its own animated reveal and reachable next stage',async t=>{
   // Finite board passes are paused behind the dialog and cannot finish here.
   assert.ok(await page.locator('.play').evaluate(el=>el.getAnimations({subtree:true})
     .filter(a=>a.animationName).every(a=>a.playState==='paused')))
+  const panel=page.locator('[role=dialog]')
+  const entrance=await panel.evaluate(el=>el.getAnimations({subtree:true})
+    .filter(a=>a.playState==='running' && !a.effect.target.closest('button'))
+    .map(a=>({name:a.animationName,iterations:a.effect.getTiming().iterations})))
+  for(const name of ['title-lift','title-halo','prize-rays','prize-burst']){
+    const pass=entrance.find(a=>a.name===name)
+    assert.ok(pass,`${name} missing from ${entrance.map(a=>a.name)}`)
+    assert.equal(pass.iterations,1,`${name} must run once`)
+  }
+  assert.ok(entrance.every(a=>a.iterations===1),'win entrance must be finite')
   await page.locator('.shade.presented').evaluate(el=>Promise.all(el.getAnimations({subtree:true})
     .filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))))
   if(evidence) await page.screenshot({path:join(evidence,'victory.png')})
-  const panel=page.locator('[role=dialog]')
-  assert.ok(await panel.evaluate(el=>el.getAnimations({subtree:true}).some(a=>
-    !a.effect.target.closest('button') && a.playState==='running')),'win panel should animate beyond button feedback')
+  const settled=await page.locator('.shade').evaluate(el=>{
+    const animations=el.getAnimations({subtree:true})
+    return {
+      runningInfinite:animations.filter(a=>a.playState==='running' && a.effect.getTiming().iterations===Infinity)
+        .map(a=>a.animationName),
+      filtered:animations.filter(a=>['glory','spectrum'].includes(a.animationName) ||
+        a.effect.getKeyframes().some(k=>k.filter && k.filter!=='none')).map(a=>a.animationName)
+    }
+  })
+  assert.deepEqual(settled.runningInfinite,[],'win dialog must settle without looping')
+  assert.deepEqual(settled.filtered,[],'win dialog must not run filter animations like glory or spectrum')
   await next.click()
   assert.equal(await page.locator('.level-title').textContent(),'Level 2')
 })
@@ -169,6 +187,70 @@ for(const [key,value] of [['deviceMemory',2],['hardwareConcurrency',4],['reduced
     assert.equal(await page.locator('.island.lit').count(),0)
   })
 }
+test('Home skips occluded stars and weak devices keep it static',async t=>{
+  const {page,url}=await browserTest(t,{serviceWorkers:'block'})
+  await page.addInitScript(()=>{
+    for(const key of ['hardwareConcurrency','deviceMemory'])Object.defineProperty(navigator,key,{value:8})
+  })
+  await page.goto(url)
+  await skipIntro(page)
+  assert.equal(await page.locator('.home .sky').count(),1)
+  assert.equal(await page.locator('.home .sky b').count(),0,'Home stars are fully occluded and must not be rendered')
+  assert.equal(await page.locator('.home .wind').count(),1)
+  const weak=await browserTest(t,{serviceWorkers:'block'})
+  await weak.page.addInitScript(()=>{
+    Object.defineProperty(navigator,'deviceMemory',{value:2})
+    Object.defineProperty(navigator,'hardwareConcurrency',{value:8})
+  })
+  await weak.page.goto(weak.url)
+  await skipIntro(weak.page)
+  assert.equal(await weak.page.locator('#app.home.still').count(),1)
+  assert.equal(await weak.page.locator('.home .sky b').count(),0)
+  assert.equal(await weak.page.locator('.home .wind').count(),0,'weak Home skips mist and sparkles')
+  assert.equal(await weak.page.locator('.menu-logo source').count(),0,'weak Home uses the static PNG logo')
+  assert.equal(await weak.page.locator('.menu-logo img').count(),1)
+  assert.equal(await weak.page.locator('#app.home').evaluate(el=>
+    el.getAnimations({subtree:true}).filter(a=>a.playState==='running').length),0,'weak Home runs no animations')
+})
+
+test('restart and level dialogs settle with zero infinite animations',async t=>{
+  const {page,url}=await browserTest(t,{serviceWorkers:'block',viewport:{width:1280,height:900}})
+  await page.addInitScript(()=>{
+    for(const key of ['hardwareConcurrency','deviceMemory'])Object.defineProperty(navigator,key,{value:8})
+  })
+  await page.goto(url)
+  await skipIntro(page)
+  await page.getByRole('button',{name:'Levels',exact:true}).click()
+  await page.getByRole('button',{name:'Play Level 1'}).click()
+  await page.getByRole('button',{name:'Restart',exact:true}).click()
+  assert.ok(await page.getByRole('dialog').isVisible())
+  const shade=page.locator('.shade')
+  const entrance=await shade.evaluate(el=>el.getAnimations({subtree:true})
+    .filter(a=>a.playState==='running')
+    .map(a=>({name:a.animationName,iterations:a.effect.getTiming().iterations})))
+  for(const name of ['title-lift','title-halo','prize-rays','prize-burst']){
+    const pass=entrance.find(a=>a.name===name)
+    assert.ok(pass,`${name} missing from ${entrance.map(a=>a.name)}`)
+    assert.equal(pass.iterations,1,`${name} must run once`)
+  }
+  assert.ok(!entrance.some(a=>a.name==='glory'),'title lift must not use the filter-based glory')
+  assert.ok(entrance.every(a=>a.iterations===1),'restart entrance must be finite')
+  await shade.evaluate(el=>{
+    for(const a of el.getAnimations({subtree:true})) a.finish()
+  })
+  const settled=await shade.evaluate(el=>{
+    const animations=el.getAnimations({subtree:true})
+    return {
+      infinite:animations.filter(a=>a.effect.getTiming().iterations===Infinity).map(a=>a.animationName),
+      runningInfinite:animations.filter(a=>a.playState==='running' && a.effect.getTiming().iterations===Infinity)
+        .map(a=>a.animationName),
+      filtered:animations.filter(a=>['glory','spectrum'].includes(a.animationName) ||
+        a.effect.getKeyframes().some(k=>k.filter && k.filter!=='none')).map(a=>a.animationName)
+    }
+  })
+  assert.deepEqual(settled,{infinite:[],runningInfinite:[],filtered:[]})
+})
+
 test('island replay leaves the wrapper transparent',async t=>{
   const {page,url}=await browserTest(t,{viewport:{width:1280,height:900}})
   await page.addInitScript(()=>{

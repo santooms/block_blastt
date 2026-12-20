@@ -121,7 +121,7 @@ test('record loss counts from zero, lands on final score with a scale impact and
   assert.ok(await page.locator(crown).isVisible())
 })
 
-test('Endless record keeps ambient motion after pagehide and pageshow',async t=>{
+test('Endless record plays finite entrance passes and settles after pagehide and pageshow',async t=>{
   const page=await launch(t,'Endless',false)
   await page.locator('[data-slot="0"]').hover()
   await page.mouse.down()
@@ -131,24 +131,58 @@ test('Endless record keeps ambient motion after pagehide and pageshow',async t=>
   // AC32: the dot blocks the board, so the run ends without another drag.
   const run=await saved(page)
   assert.ok(run.over && run.score===run.best)
+  // Finish the out-of-moves hold reveal so celebrate() starts its entrance.
   await page.evaluate(()=>{for(const a of document.querySelector('.shade').getAnimations()) a.finish()})
-  await page.clock.runFor(4000)
-  const ambient=()=>page.evaluate(()=>[...new Set(document.querySelector('.finish')
+  await page.clock.runFor(50)
+  const expected=['prize-rays','prize-burst','trophy-lift','trophy-shine','final-polish']
+  const entrance=await page.evaluate(()=>document.querySelector('.finish')
     .getAnimations({subtree:true})
-    .filter(a=>a.playState==='running' && a.effect.getTiming().iterations===Infinity)
-    .map(a=>a.animationName))])
-  const expected=['prize-rays','prize-burst','trophy-lift','trophy-shine','polish']
+    .map(a=>({name:a.animationName,iterations:a.effect.getTiming().iterations,playState:a.playState})))
+  for(const name of expected){
+    const pass=entrance.find(a=>a.name===name)
+    assert.ok(pass,`${name} missing from ${entrance.map(a=>a.name)}`)
+    assert.equal(pass.iterations,1,`${name} must run once`)
+    assert.equal(pass.playState,'running',`${name} should start automatically`)
+  }
+  assert.ok(entrance.every(a=>a.iterations!==Infinity),'results entrance must not loop')
+  // Finish the finite entrance passes; no animation inside results may loop.
+  await page.evaluate(()=>{
+    for(const a of document.querySelector('.finish').getAnimations({subtree:true})) a.finish()
+  })
+  await page.clock.runFor(4000)
+  const motion=()=>page.evaluate(()=>{
+    const animations=document.querySelector('.finish').getAnimations({subtree:true})
+    const infinite=animations.filter(a=>a.effect.getTiming().iterations===Infinity)
+    return {
+      infinite:infinite.map(a=>a.animationName),
+      runningInfinite:infinite.filter(a=>a.playState==='running').map(a=>a.animationName),
+      running:animations.filter(a=>a.playState==='running').map(a=>a.animationName)
+    }
+  })
   async function check(stage){
     assert.equal(Number((await page.locator(score).textContent()).replaceAll(',','')),run.score,stage)
     assert.equal(await page.locator(crown).count(),1,stage)
-    const names=await ambient()
-    for(const name of expected) assert.ok(names.includes(name),`${stage}: ${name} missing from ${names}`)
+    const {infinite,runningInfinite}=await motion()
+    assert.deepEqual(infinite,[],`${stage}: looping animations should stay absent`)
+    assert.deepEqual(runningInfinite,[],`${stage}: no infinite animation should be running`)
   }
   await check('before hide')
   assert.equal(await page.locator('.play').evaluate(e=>getComputedStyle(e).display),'none')
   assert.equal(await page.evaluate(()=>document.querySelector('.play').getAnimations({subtree:true}).filter(a=>a.playState==='running' && a.effect.getTiming().iterations===Infinity).length),0)
   await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')))
   assert.equal(await page.locator('.finish .coin').count(),0)
+  await check('after pagehide')
+  assert.deepEqual((await motion()).running,[],'settled results should rest completely')
+  assert.deepEqual(await page.locator('.finish h2').evaluate(el=>[
+    getComputedStyle(el).animationName,getComputedStyle(el,'::after').animationName
+  ]),['none','none'],'settled trophy and shine must rest')
+  const glints=await page.locator('.final-grid .gem:not(.c0)').evaluateAll(gems=>gems.map(el=>{
+    const style=getComputedStyle(el,'::after')
+    return {animation:style.animationName,opacity:style.opacity}
+  }))
+  assert.ok(glints.length>0,'results grid should contain occupied gems')
+  assert.ok(glints.every(glint=>glint.animation==='none'),'settled tile glints must rest')
+  assert.ok(glints.every(glint=>glint.opacity==='0'),'settled tile glints must not leave a visible stripe')
   await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')))
   await page.clock.runFor(50)
   await check('after pageshow')

@@ -249,7 +249,8 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 .trail path:first-child{stroke:#ff970043}
 .trail path:nth-child(2){stroke:#ffbd328c}
 .map button{transition-property:scale}
-.map.still *,.map.still *:before,.map.still *:after{animation:none!important;transition:none!important}
+:is(.map,.home).still *,:is(.map,.home).still *:before,:is(.map,.home).still *:after{animation:none!important;transition:none!important}
+.home.still .wind{display:none!important}
 .map.still button:is(:active,.pressed):enabled{scale:1}
 .map.still .island button.selected:enabled{scale:1.17}
 .island button.rejected .face{background:#b31c49;box-shadow:0 0 0 3px #ffb29d,0 0 24px #ff344e}
@@ -402,14 +403,15 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   background:linear-gradient(110deg,#fff,#ffed38 50%,#ff8600 52%);border-radius:45%;
   box-shadow:0 0 7px gold;opacity:0;animation:scatter .88s var(--lag) ease-out}
 @media(prefers-reduced-motion:no-preference){
-  .finish.entered h2{animation:trophy-drop .58s cubic-bezier(.19,.79,.27,1) both,trophy-lift 3.2s .6s infinite ease-in-out}
-  .finish:is(.entered,.settled) h2::after{animation:trophy-shine 3.2s .6s infinite ease-in-out}
+  .finish.entered h2{animation:trophy-drop .58s cubic-bezier(.19,.79,.27,1) both,trophy-lift 3.2s .6s 1 ease-in-out}
+  .finish.entered h2::after{animation:trophy-shine 3.2s .6s 1 ease-in-out}
   .finish.entered .stats{animation:slide-in .36s .09s both}
   .finish.entered .final-grid{animation:slide-in .44s .18s both}
   .finish.entered .actions{animation:slide-in .44s .25s both}
   .stats .hit{animation:hit .34s ease-out}
   .stats .record svg{animation:crown-drop .56s both}
-  .finish.settled h2{animation:trophy-lift 3.2s .6s infinite ease-in-out}
+  .finish.settled h2{animation:none}
+  .finish.settled h2::after{animation:none}
   .finish.settled .stats,.finish.settled .final-grid,.finish.settled .actions,
   .finish.settled .stats .hit,.finish.settled .stats .record svg{animation:none}
 }
@@ -514,9 +516,9 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   .action:after{
     content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;
     background:linear-gradient(115deg,transparent 34%,#ffffff36 39%,#ffffffe6 46%,transparent 47% 49%,#ffffff94 50%,transparent 59%);
-    animation:arcade-sheen 3.6s ease-in-out infinite both
+    animation:arcade-sheen 1.2s ease-out 1 both
   }
-  .action.alt:after{animation-delay:-1.8s}
+  .action.alt:after{animation-delay:.12s}
   .action:is(:hover,:focus-visible):after{animation:trigger-sheen .64s ease-out both}
   .action:is(:hover,:focus-visible) svg,.round:is(:hover,:focus-visible,:active) svg{animation:icon-kick .48s ease-out}
   .round[data-action=restart]:is(:hover,:focus-visible) svg{animation:icon-spin .54s ease-out}
@@ -537,7 +539,7 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 @keyframes route-middle{0%,33%,67%{opacity:.65}50%,100%{opacity:1}}
 @keyframes route-end{0%,67%{opacity:.65}83.33%,100%{opacity:1}}
 @keyframes map-sheen{from{transform:translateX(-86%)}to{transform:translateX(86%)}}
-@keyframes arcade-sheen{0%,76%{translate:-86% 0}100%{translate:86% 0}}
+@keyframes arcade-sheen{0%{translate:-86% 0}100%{translate:86% 0}}
 @keyframes trigger-sheen{from{translate:-86% 0}to{translate:86% 0}}
 @keyframes icon-kick{40%{scale:1.28;rotate:-13deg}70%{scale:1.06;rotate:7deg}}
 @keyframes icon-spin{to{rotate:-1turn}}
@@ -566,6 +568,7 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   box-shadow:inset 0 3px 6px #ffffffe6,inset 0 -3px 12px #009cff,0 0 0 5px #000530,0 9px #001271,0 0 28px 5px var(--aura)
 }
 .shade:not(.finish) h2{
+  position:relative;isolation:isolate;
   font-size:min(8cqw,6cqh,40px);font-style:italic;letter-spacing:-.04em;text-transform:uppercase;
   text-wrap:balance;color:white;text-shadow:0 .09em #0646ef,0 .15em #001960,0 .21em .15em #00062b;
   -webkit-text-stroke:.11em #000635;paint-order:stroke fill;margin-bottom:.35em
@@ -602,21 +605,29 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   .finish .action{font-size:clamp(14px,min(4.8cqh,3cqw),22px)}
 }
 @media(prefers-reduced-motion:no-preference){
-  .shade [role=dialog]:before{animation:prize-rays 36s linear infinite}
-  .shade [role=dialog]:after{animation:prize-burst 2.1s ease-out infinite}
+  .shade:not(.finish) h2::after{
+    content:'';position:absolute;inset:-35% -12%;z-index:-1;pointer-events:none;opacity:0;
+    background:radial-gradient(closest-side,color-mix(in srgb,var(--glint) 55%,transparent),transparent)
+  }
+  .shade [role=dialog]:before{animation:prize-rays 2.1s ease-out 1 both}
+  .shade [role=dialog]:after{animation:prize-burst 2.1s ease-out 1 both}
   .shade[data-outcome=lost] [role=dialog]:after{animation-direction:reverse}
-  .shade[data-outcome=complete] [role=dialog]:before{animation:prize-rays 14s linear infinite,spectrum 5s linear infinite}
-  .shade.presented:not(.finish) h2{animation:var(--punch) .56s ease-out,glory 2.6s .6s ease-in-out infinite}
+  .shade[data-outcome=complete] [role=dialog]:before{animation:prize-rays-complete 2.1s ease-out 1 both}
+  .shade.presented:not(.finish) h2{animation:var(--punch) .56s ease-out,title-lift 2.6s .6s ease-in-out 1}
+  .shade.presented:not(.finish) h2::after{animation:title-halo 2.6s .6s ease-in-out 1}
   .finish .final-grid .gem:not(.c0){overflow:hidden;position:relative}
   .finish .final-grid .gem:not(.c0):after{
-    content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 25%,#fffb 48%,transparent 70%);
-    animation:polish 6.5s ease-in-out infinite
+    content:'';position:absolute;inset:0;opacity:0;background:linear-gradient(115deg,transparent 25%,#fffb 48%,transparent 70%);
+    animation:final-polish .65s .25s ease-in-out 1 both
   }
+  .finish.settled .final-grid .gem:not(.c0):after{animation:none}
 }
-@keyframes prize-rays{to{rotate:1turn}}
+@keyframes prize-rays{to{rotate:21deg}}
+@keyframes prize-rays-complete{to{rotate:54deg}}
 @keyframes prize-burst{0%{scale:.55;opacity:0}45%{opacity:.8}100%{scale:1.32;opacity:0}}
-@keyframes spectrum{to{filter:hue-rotate(360deg)}}
-@keyframes glory{50%{filter:drop-shadow(0 0 6px var(--glint));translate:0 -4%}}
+@keyframes title-lift{50%{translate:0 -4%}}
+@keyframes title-halo{50%{opacity:.65}}
+@keyframes final-polish{0%{transform:translateX(-110%);opacity:0}45%{opacity:.86}100%{transform:translateX(110%);opacity:0}}
 @keyframes headline{from{scale:.5;rotate:-12deg}60%{scale:1.12;rotate:4deg}}
 @keyframes triumph{from{scale:1.6;translate:0 -60%;opacity:0}56%{scale:.86;translate:0 10%}76%{scale:1.12}}
 @keyframes miss{0%{translate:0 -40%;opacity:0}45%{translate:-7% 6%}62%{translate:5%}78%{translate:-2%}}

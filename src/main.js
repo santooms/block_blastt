@@ -127,20 +127,23 @@ export function mount(root,platform,launch={}){
     poster=null
     view=name
     root.className=name
-    if(name==='map' && weakDevice) root.classList.add('still')
+    if((name==='map' || name==='home') && weakDevice) root.classList.add('still')
     root.innerHTML=sky(name)+html
     if(name==='home' || name==='map'){
       const logo=find('.menu-logo img')
+      if(weakDevice) find('.menu-logo source')?.remove()
       logo.onerror=()=>logo.previousElementSibling?.remove()
-      const dust=document.createElement('div')
-      dust.className='wind'
-      dust.setAttribute('aria-hidden','true')
-      for(let i=0;i<26;i++){
-        const mote=document.createElement('i')
-        mote.style.cssText=`left:${(i*47+9)%99}%;top:${(i*31+12)%98}%;--phase:-${i*.83}s;--speed:${4+i%6}s`
-        dust.append(mote)
+      if(!weakDevice){
+        const dust=document.createElement('div')
+        dust.className='wind'
+        dust.setAttribute('aria-hidden','true')
+        for(let i=0;i<26;i++){
+          const mote=document.createElement('i')
+          mote.style.cssText=`left:${(i*47+9)%99}%;top:${(i*31+12)%98}%;--phase:-${i*.83}s;--speed:${4+i%6}s`
+          dust.append(mote)
+        }
+        root.append(dust)
       }
-      root.append(dust)
     }
     syncAudio()
   }
