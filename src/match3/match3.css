@@ -1,5 +1,5 @@
 /* Match-3 shares the sky, controls, title, result dialogs and board lighting. */
-.m3{width:min(100cqw,79cqh,740px);container-type:inline-size;font-family:system-ui,sans-serif;text-align:center;position:relative}
+.m3{width:min(96cqw,79cqh,740px);container-type:inline-size;font-family:system-ui,sans-serif;text-align:center;position:relative}
 .m3-play{position:relative}
 #app.match3 .m3{display:grid;gap:2cqw}
 .m3-top,.m3-hud{display:flex;align-items:center;justify-content:space-between}
