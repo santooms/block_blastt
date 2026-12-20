@@ -28,8 +28,8 @@ async function open(t,reduced=false){
   return page
 }
 
-async function mount(page,{rows=null,extra={},values=[],seed=11,reduced=false}={}){
-  await page.evaluate(async ({rows,extra,values,seed,reduced})=>{
+async function mount(page,{rows=null,extra={},values=[],seed=11,reduced=false,still=false,shineValues=null,shineSeed=17}={}){
+  await page.evaluate(async ({rows,extra,values,seed,reduced,still,shineValues,shineSeed})=>{
     const {mountMatch3}=await import('./src/match3/view.js')
     const FAMILIES='fmsng'
     const parse=rows=>rows.join('').split('').map(ch=>({family:FAMILIES.indexOf(ch.toLowerCase()),tier:ch===ch.toUpperCase()?2:1}))
@@ -45,8 +45,9 @@ async function mount(page,{rows=null,extra={},values=[],seed=11,reduced=false}={
     window.waveArgs=[]
     const audio=new Proxy({},{get:(_,name)=>(...args)=>{window.cues.push(name);if(name==='m3Wave')window.waveArgs.push(args)}})
     const state=rows?{version:1,board:parse(rows),score:0,moves:20,target:600,phase:'playing',secured:false,...extra}:undefined
-    window.view=mountMatch3(document.querySelector('#m3host'),{audio,sound:true,rng:scripted(values,seed),reducedMotion:reduced,state})
-  },{rows,extra,values,seed,reduced})
+    const shineRng=shineValues?scripted(shineValues,shineSeed):lcg(shineSeed)
+    window.view=mountMatch3(document.querySelector('#m3host'),{audio,sound:true,rng:scripted(values,seed),reducedMotion:reduced,still,shineRng,state})
+  },{rows,extra,values,seed,reduced,still,shineValues,shineSeed})
 }
 
 async function centre(page,i){
@@ -127,14 +128,18 @@ test('Fresh deals rise bottom up, pause and replay without delaying input',async
   await page.mouse.up()
 })
 
-test('M3-14 uses the painted sheet, staggered gloss and shared edge lights',async t=>{
+test('M3-14 uses the painted sheet, static fill and shared edge lights',async t=>{
   const page=await open(t)
   await mount(page,{rows:['FMSNfmsn',...A.slice(1)]})
   const lighting=()=>page.evaluate(()=>{
     const css=(selector,pseudo)=>getComputedStyle(document.querySelector(selector),pseudo)
     const gloss=i=>css(`[data-cell="${i}"] .m3-gloss`,'::before')
-    return [css('.m3-frame.well','::before').animationName,gloss(0).animationName,
-      gloss(0).animationDelay,gloss(1).animationDelay,gloss(8).animationDelay]
+    return {
+      fill:css('.m3-fill').animationName,
+      frame:css('.m3-frame.well','::before').animationName,
+      gloss:gloss(0).animationName,
+      shine:document.querySelectorAll('.m3-token.shine').length
+    }
   })
   const sheet=await page.evaluate(async()=>{
     const positions=Array.from({length:9},(_,i)=>{
@@ -151,12 +156,12 @@ test('M3-14 uses the painted sheet, staggered gloss and shared edge lights',asyn
   const expected=[['0%','100%'],['25%','100%'],['50%','100%'],['75%','100%'],
     ['0%','0%'],['25%','0%'],['50%','0%'],['75%','0%'],['100%','0%']]
   assert.deepEqual(sheet.positions,expected.map(pos=>[...pos,'500% 200%',`url("${sheet.url}")`]))
-  assert.deepEqual(await lighting(),['edge-run','polish','-5.6s','-5.48s','-5.6s'])
+  assert.deepEqual(await lighting(),{fill:'none',frame:'edge-run',gloss:'none',shine:0})
   await page.mouse.move(...await centre(page,0))
   assert.equal(await page.locator('.m3-token.lit .m3-gloss').count(),1)
   assert.equal(await page.locator('.m3-col').isVisible(),true)
   await page.emulateMedia({reducedMotion:'reduce'})
-  assert.deepEqual((await lighting()).slice(0,2),['none','none'])
+  assert.deepEqual(await lighting(),{fill:'none',frame:'none',gloss:'none',shine:0})
 })
 
 test('M3-03 M3-04 a valid drag spends one move and scores',async t=>{
@@ -691,4 +696,90 @@ test('M3-12 HUD has a gold divider between the bar and Moves',async t=>{
   assert.ok(r.divider.left>=r.track.right)
   assert.ok(r.divider.right<=r.moves.left)
   assert.ok(Math.abs((r.track.top+r.track.bottom)/2-(r.moves.top+r.moves.bottom)/2)<=2)
+})
+
+test('S2c random periodic shine is bounded, pausable, still-safe and independent of gameplay rng',async t=>{
+  const page=await open(t)
+  const shineState=()=>page.evaluate(()=>Array.from(document.querySelectorAll('.m3-token.shine')).map(el=>({
+    family:el.dataset.family,
+    lag:el.style.getPropertyValue('--shine-lag'),
+    delay:getComputedStyle(el.querySelector('.m3-gloss'),'::before').animationDelay,
+    animation:getComputedStyle(el.querySelector('.m3-gloss'),'::before').animationName
+  })))
+  const boardHash=()=>page.evaluate(()=>Array.from(document.querySelectorAll('.m3-token'))
+    .sort((a,b)=>Number(a.dataset.cell)-Number(b.dataset.cell))
+    .map(el=>el.dataset.cell+':'+el.dataset.family+':'+el.dataset.tier).join('|'))
+
+  // At rest there is no running gloss animation; after 8100 ms one staggered wave of up to three non-hourglass discs runs.
+  await mount(page,{rows:A,seed:11,shineSeed:17})
+  assert.equal((await shineState()).length,0)
+  await page.clock.runFor(8100)
+  const wave=await shineState()
+  assert.ok(wave.length>=1&&wave.length<=3,'expected 1-3 shining tokens, got '+wave.length)
+  assert.ok(wave.every(item=>item.family!=='4'),'hourglass must never shine')
+  assert.ok(wave.every(item=>item.animation==='m3-shine'),JSON.stringify(wave))
+  const asMs=value=>(value.endsWith('ms')?parseFloat(value):parseFloat(value)*1000)
+  const lags=wave.map(item=>parseInt(item.lag)).sort((a,b)=>a-b)
+  assert.deepEqual(lags,[0,100,200].slice(0,wave.length))
+  assert.deepEqual(wave.map(item=>asMs(item.delay)).sort((a,b)=>a-b),lags)
+
+  // Pause clears the active wave and produces none while paused; resume re-arms the calm schedule.
+  await page.evaluate(()=>window.view.pause())
+  assert.equal((await shineState()).length,0)
+  assert.equal(await page.evaluate(()=>Array.from(document.querySelectorAll('.m3-token')).every(el=>!el.style.getPropertyValue('--shine-lag'))),true)
+  await page.clock.runFor(10000)
+  assert.equal((await shineState()).length,0)
+  await page.evaluate(()=>window.view.resume())
+  await page.clock.runFor(8100)
+  const resumed=await shineState()
+  assert.ok(resumed.length>=1&&resumed.length<=3,'resume must re-arm shine')
+
+  // Tapping a disc (no match) must not permanently kill the periodic shine.
+  const [tapX,tapY]=await centre(page,29)
+  await page.mouse.move(tapX,tapY)
+  await page.mouse.down()
+  await page.mouse.up()
+  assert.equal((await shineState()).length,0)
+  await page.clock.runFor(8100)
+  const afterTap=await shineState()
+  assert.ok(afterTap.length>=1&&afterTap.length<=3,'tap must re-arm shine')
+  await page.evaluate(()=>window.view.dispose())
+
+  // Weak devices suppress shine entirely.
+  await mount(page,{rows:A,seed:11,shineSeed:23,still:true})
+  assert.equal(await page.locator('#m3host.still').count(),1)
+  await page.clock.runFor(10000)
+  assert.equal((await shineState()).length,0)
+  await page.evaluate(()=>window.view.dispose())
+
+  // Reduced motion suppresses shine entirely.
+  await mount(page,{rows:A,seed:11,shineSeed:29,reduced:true})
+  await page.clock.runFor(10000)
+  assert.equal((await shineState()).length,0)
+  await page.evaluate(()=>window.view.dispose())
+
+  // Gameplay rng is untouched by shine ticks: fresh deals match, and a move matches.
+  await mount(page,{rows:null,values:[],seed:5,shineSeed:3})
+  await page.clock.runFor(8100)
+  const freshTicked=await boardHash()
+  await page.evaluate(()=>window.view.dispose())
+  await mount(page,{rows:null,values:[],seed:5,shineSeed:777})
+  await page.clock.runFor(1500)
+  const freshCalm=await boardHash()
+  assert.equal(freshTicked,freshCalm)
+  await page.evaluate(()=>window.view.dispose())
+
+  await mount(page,{rows:A,values:[0.95,0.3,0.7],seed:11,shineSeed:5})
+  await page.clock.runFor(8100)
+  await drag(page,29,26)
+  const movedTicked=await boardHash()
+  const movedHud=await page.evaluate(()=>({left:document.querySelector('.m3-moves').dataset.left,score:document.querySelector('.m3-score').textContent}))
+  await page.evaluate(()=>window.view.dispose())
+  await mount(page,{rows:A,values:[0.95,0.3,0.7],seed:11,shineSeed:5555})
+  await drag(page,29,26)
+  const movedCalm=await boardHash()
+  const movedHudCalm=await page.evaluate(()=>({left:document.querySelector('.m3-moves').dataset.left,score:document.querySelector('.m3-score').textContent}))
+  assert.equal(movedTicked,movedCalm)
+  assert.deepEqual(movedHud,movedHudCalm)
+  assert.deepEqual(movedHud,{left:'19',score:'30 / 600'})
 })

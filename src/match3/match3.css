@@ -11,8 +11,7 @@
 .m3-hud{padding:1.54cqw 1.8cqw;margin-bottom:calc(2cqw + 10px);font-size:4cqw;font-style:italic;line-height:6cqw;text-shadow:0 .25cqw .3cqw #001546,0 0 .6cqw #01083b}
 #app .m3-hud,.m3-hud{display:grid;grid-template-columns:68% 6% 26%;align-items:center;justify-content:stretch}
 .m3-track{width:100%;height:6.4cqw;display:grid;place-items:center;position:relative;overflow:hidden;background:#020d32;border-radius:4cqw;box-shadow:inset 0 0 1cqw #1e6ed2}
-.m3-fill{position:absolute;inset:0;clip-path:inset(0 var(--gap,100%) 0 0 round 4cqw);background:linear-gradient(#fff5,transparent 45%,#07105933),linear-gradient(90deg,#ad50ff,#22e3ff,#8dea22,#ffcf21,#ff8823,#ad50ff);background-size:100%,200%;animation:m3-flow 6s linear infinite}
-@keyframes m3-flow{to{background-position:0,200%}}
+.m3-fill{position:absolute;inset:0;clip-path:inset(0 var(--gap,100%) 0 0 round 4cqw);background:linear-gradient(#fff5,transparent 45%,#07105933),linear-gradient(90deg,#ad50ff,#22e3ff,#8dea22,#ffcf21,#ff8823,#ad50ff);background-size:100%,100%}
 .m3-track.cleared:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,#fff7c2cc 50%,transparent 70%);background-size:250% 100%;animation:m3-sweep 700ms ease-out both}
 @keyframes m3-sweep{from{background-position:120% 0}to{background-position:-20% 0}}
 .m3-score{position:relative;z-index:1;font-size:4cqw;font-weight:800;font-style:italic;color:#fff;-webkit-text-stroke:.25cqw #08134a;paint-order:stroke}
@@ -30,11 +29,19 @@
 @media(prefers-reduced-motion:no-preference){
   .m3-gloss{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
   .m3-gloss:before{
-    content:'';position:absolute;inset:0;
-    background:linear-gradient(115deg,transparent 23%,#fff4 39%,#fffd 48%,#fff6 54%,transparent 70%);
-    animation:polish 8s ease-in-out var(--m3-phase) infinite
+    content:'';position:absolute;inset:0;opacity:0;transform:translateX(-110%);
+    background:linear-gradient(115deg,transparent 23%,#fff4 39%,#fffd 48%,#fff6 54%,transparent 70%)
+  }
+  .m3-token.shine .m3-gloss:before{
+    animation:m3-shine 550ms ease-in-out var(--shine-lag,0ms) 1 both
   }
 }
+@keyframes m3-shine{
+  0%{transform:translateX(-110%);opacity:0}
+  45%{opacity:.86}
+  100%{transform:translateX(110%);opacity:0}
+}
+.m3.still .m3-frame.well::before,.m3.still .m3-frame.well::after,.m3.still .m3-gloss:before{animation:none!important}
 .m3-board{position:relative;aspect-ratio:8/7;border-radius:2cqw;overflow:hidden;cursor:grab;touch-action:none;background:conic-gradient(#102d62 25%,#0b2151 0 50%,#102d62 0 75%,#0b2151 0) 0 0/25% 28.57143%}
 .m3-board:focus-visible{outline:2px solid #afeaff}
 .m3-lane{position:absolute;background:#e5f5ff24;box-shadow:inset 0 0 0 1px #e4f4ff40;pointer-events:none}

@@ -13,7 +13,8 @@ function flightGlyph(family){
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[family]}"/></svg>`
 }
 
-export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedMotion=false,state:initial}={}){
+export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedMotion=false,still=false,shineRng=Math.random,clock=window,state:initial}={}){
+  if(still) container.classList.add('still')
   const play=document.createElement('div')
   play.className='m3-play'
   play.innerHTML=`<div class="m3-hud">
@@ -53,6 +54,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   let hoverCell=null
   let focusCell=0
   let panel=null,notice=null
+  let shineTimer=null
   let wonCue=state.secured
   const cue=(name,...args)=>{if(soundOn && !hidden) audio?.[name]?.(...args)}
   const lifetime=new AbortController()
@@ -87,6 +89,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   function pause(){
     if(hidden)return
     hidden=true
+    clearShine()
     cancelDrag()
     cancelAnimationFrame(frame)
     frame=0
@@ -99,11 +102,48 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     motions.forEach(item=>{item.start+=gap})
     hidden=false
     wake()
+    scheduleShine()
+  }
+
+  function clearShine(){
+    if(shineTimer!==null){
+      clock.clearTimeout(shineTimer)
+      shineTimer=null
+    }
+    for(const el of elements){
+      if(!el) continue
+      el.classList.remove('shine')
+      el.style.removeProperty('--shine-lag')
+    }
+  }
+  function canShine(){
+    return !hidden && !still && !reducedMotion && !hold && !locked && !panel && !notice && !opening && !document.querySelector('.shade') && !container.inert
+  }
+  function scheduleShine(){
+    if(hidden || still || reducedMotion || lifetime.signal.aborted) return
+    if(shineTimer!==null) return
+    const wait=5000+Math.floor(shineRng()*3000)
+    shineTimer=clock.setTimeout(runShine,wait)
+  }
+  function runShine(){
+    shineTimer=null
+    if(hidden || still || reducedMotion || lifetime.signal.aborted) return
+    if(canShine()){
+      const candidates=elements.filter(el=>el && el.dataset.family!=='4' && !el.classList.contains('held') && !el.classList.contains('pop') && !el.classList.contains('lit') && !el.classList.contains('shine'))
+      const count=Math.min(3,candidates.length)
+      for(let k=0;k<count;k++){
+        const j=k+Math.floor(shineRng()*(candidates.length-k))
+        ;[candidates[k],candidates[j]]=[candidates[j],candidates[k]]
+        const el=candidates[k]
+        el.style.setProperty('--shine-lag',(k*100)+'ms')
+        el.classList.add('shine')
+      }
+    }
+    scheduleShine()
   }
 
   function place(el,cell){
     el.dataset.cell=cell
-    el.style.setProperty('--m3-phase',(-5.6+(cell%8)*.12).toFixed(2)+'s')
     el.style.left=((cell%8)+.5)*12.5+'%'
     el.style.top=(Math.floor(cell/8)+.5)*100/7+'%'
   }
@@ -130,6 +170,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       el.style.removeProperty('transform')
       el.style.removeProperty('opacity')
     }
+    scheduleShine()
   }
   // Player input during the deal skips it and silences the shared intro.
   function interrupt(){
@@ -223,6 +264,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     elements.forEach(el=>el.classList.remove('held','valid'))
     hold=null
     onPointerLeave()
+    if(!opening && !locked && !panel && !hidden) scheduleShine()
   }
 
   function finish(dest,outside){
@@ -252,6 +294,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     interrupt()
     const c=cellAt(e.clientX,e.clientY)
     if(c===null)return
+    clearShine()
     board.setPointerCapture(e.pointerId)
     hold={origin:c,el:elements[c],dest:null,order:elements.slice(),pointer:e.pointerId,moved:false,t0:now(),keep:null}
     hold.el.classList.add('held','lit')
@@ -626,6 +669,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     })
   }
   function showResult(won){
+    clearShine()
     if(won) cue('m3Victory')
     const heading=won?'LEVEL PASSED!':'LEVEL FAILED'
     panel=document.createElement('section')
@@ -656,12 +700,13 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     if(result.shuffled){
       // Keep input locked until the shuffled board is on screen.
       note.textContent='Shuffling'
-      after(300,()=>{locked=false;render();note.textContent=''})
+      after(300,()=>{locked=false;render();note.textContent='';scheduleShine()})
       return
     }
     if(state.phase==='playing'){
       locked=false
       hud()
+      scheduleShine()
       return
     }
     after(reducedMotion?0:1000,()=>{
@@ -673,6 +718,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   }
 
   function commit(result){
+    clearShine()
     locked=true
     const before=state
     state=result.state
@@ -696,6 +742,20 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   board.addEventListener('pointercancel',onPointerCancel,{signal:lifetime.signal})
   board.addEventListener('lostpointercapture',onPointerCancel,{signal:lifetime.signal})
   board.addEventListener('keydown',onKeyDown,{signal:lifetime.signal})
+  board.addEventListener('animationend',e=>{
+    if(e.animationName!=='m3-shine')return
+    const el=e.target.closest?.('.m3-token')
+    if(!el)return
+    el.classList.remove('shine')
+    el.style.removeProperty('--shine-lag')
+  },{signal:lifetime.signal})
+  if(typeof matchMedia==='function'){
+    matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change',e=>{
+      reducedMotion=e.matches
+      if(e.matches) clearShine()
+      else if(!opening && !locked && !panel) scheduleShine()
+    },{signal:lifetime.signal})
+  }
   window.addEventListener('blur',cancelDrag,{signal:lifetime.signal})
   function restart(){
     reveal()
@@ -717,22 +777,26 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     locked=false
     wonCue=false
     focusCell=0
+    clearShine()
     deal()
+    if(reducedMotion) scheduleShine()
   }
   function setSound(on){
     soundOn=on
   }
   function dispose(){
+    lifetime.abort()
     reveal()
     motions.clear()
     queue=[]
     cancelAnimationFrame(frame)
-    lifetime.abort()
     closeResult()
+    clearShine()
+    if(still) container.classList.remove('still')
     play.remove()
   }
 
-  if(initial) render()
+  if(initial){render();scheduleShine()}
   else deal()
   return {pause,resume,setSound,restart,dispose}
 }

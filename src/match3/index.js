@@ -9,10 +9,10 @@ export function match3Button(){
   return `<button class="round" data-action="match3" aria-label="Match-3"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${ICON}"/></svg></button>`
 }
 
-export function openMatch3(container,{createAudio,sound=true,reducedMotion=false,rng=Math.random}){
+export function openMatch3(container,{createAudio,sound=true,reducedMotion=false,still=false,rng=Math.random,shineRng=Math.random,clock=window}){
   const audio=createAudio(match3Cues)
   audio.setSound(sound)
-  const view=mountMatch3(container,{audio,sound,rng,reducedMotion})
+  const view=mountMatch3(container,{audio,sound,rng,reducedMotion,still,shineRng,clock})
   return {
     pause(){view.pause();audio.setSound(false)},
     resume(){audio.setSound(sound);view.resume()},

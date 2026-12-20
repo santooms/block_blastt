@@ -153,7 +153,7 @@ export function mount(root,platform,launch={}){
   }
   function match3(){
     screen('match3',`<section class="m3"><header class="m3-top">${round('home','Home')}<strong class="level-title">LEVEL 1</strong><div class="m3-tools">${sound()}${round('restart','Restart')}</div></header></section>`)
-    m3=openMatch3(find('.m3'),{createAudio:platform.createAudio,sound:endless.sound,reducedMotion:reducedMotion.matches})
+    m3=openMatch3(find('.m3'),{createAudio:platform.createAudio,sound:endless.sound,reducedMotion:reducedMotion.matches,still:weakDevice})
   }
   function map(){
     const next=campaign.passed.indexOf(false)
