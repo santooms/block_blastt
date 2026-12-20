@@ -7,7 +7,7 @@ import {gitVersion} from '../scripts/version.mjs'
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const files=[
   'style.css','effects.css','src/match3/match3.css','manifest.webmanifest','art/video/intro.mp4','art/video/intro transition.mp4',
-  'art/poster.png','art/sky.png','art/scenery.png','art/burst-grid.png','art/burst-grid.webp',
+  'art/poster.png','art/sky.png','art/scenery.webp','art/burst-grid.png','art/burst-grid.webp',
   'art/endless.png','art/levels.png','art/island-base.webp','art/results.png','art/tiles.png','art/match3-discs.png',
   'art/icons/logo.png','art/icons/icon-192.png','art/icons/apple-touch-icon.png'
 ]

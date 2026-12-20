@@ -1,7 +1,7 @@
 const scope=self.registration.scope
 const prefix='burst-grid:'+scope+':'
-const cacheName=prefix+'v28-qol3'
-const shell=['art/poster.png','art/sky.png','art/scenery.png','art/burst-grid.png','art/endless.png','art/levels.png','art/island-base.webp','art/results.png','art/tiles.png','index.html','style.css','effects.css','src/match3/match3.css',
+const cacheName=prefix+'v28-qol4'
+const shell=['art/poster.png','art/sky.png','art/scenery.webp','art/burst-grid.png','art/endless.png','art/levels.png','art/island-base.webp','art/results.png','art/tiles.png','index.html','style.css','effects.css','src/match3/match3.css',
   'art/burst-grid.webp','art/match3-discs.png',
   'manifest.webmanifest','art/icons/logo.png','art/icons/icon-192.png','art/icons/apple-touch-icon.png',
   ...['audio','browser','catalog','effects','engine','levels','main','menu','match3/index','match3/engine','match3/view','match3/audio','match3/payoffs','platform','save','tuning','playtest']

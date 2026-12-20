@@ -12,7 +12,7 @@ test('AC20 portrait menu illustration reaches every edge without flat strips',as
     // The edge check is about the painting, not its download time.
     await page.evaluate(async()=>{
       const art=new Image()
-      art.src=new URL('art/scenery.png',document.baseURI).href
+      art.src=new URL('art/scenery.webp',document.baseURI).href
       await art.decode()
       await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
     })

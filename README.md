@@ -62,7 +62,7 @@ Level IDs are one-based. The `LEVELS` array and board coordinates are zero-based
 | Looping transparent logo on Home and the map | [art/burst-grid.webp](art/burst-grid.webp) |
 | Static logo for reduced motion or animation failure | [art/burst-grid.png](art/burst-grid.png) |
 | Separate mode labels | [art/endless.png](art/endless.png) and [art/levels.png](art/levels.png) |
-| Scenery without lettering | [art/scenery.png](art/scenery.png) |
+| Scenery without lettering | [art/scenery.webp](art/scenery.webp) |
 
 On HTTPS or localhost, use the browser’s install or Add to Home Screen action where available. Windows and phone web app shortcuts use the supplied logo. For standalone builds see [Android](ANDROID.md) and [Windows](WINDOWS.md).
 
