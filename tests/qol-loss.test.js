@@ -9,10 +9,10 @@ const click=(page,name)=>page.getByRole('button',{name,exact:true}).click()
 const read=(page,key)=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
 const banner=page=>page.getByText('Out of moves',{exact:true})
 // Web Animations follow the real timeline, not page.clock. Check that the
-// banner is scheduled to appear 1.5 s after the drop and play for 1.1 s.
+// banner is scheduled to appear 2.5 s after the drop and play for 1.1 s.
 async function scheduled(page){
   const timings=await banner(page).evaluate(el=>el.getAnimations().map(a=>a.effect.getTiming()))
-  return timings.some(t=>Number(t.delay)===1500&&Number(t.duration)===1100)
+  return timings.some(t=>Number(t.delay)===2500&&Number(t.duration)===1100)
 }
 async function shown(locator){
   if(!await locator.count())return false
@@ -73,7 +73,7 @@ async function drag(page,slot,x,y,reason){
   await page.mouse.up()
 }
 
-test('AC32 blocked Endless freezes now, pauses 1.5s, banners 1.1s and then reveals results',async t=>{
+test('AC32 blocked Endless freezes now, pauses 2.5s, banners 1.1s and then reveals results',async t=>{
   const initial=blockedEndless()
   const nodeResult=place(initial,0,0,0,()=>0)
   assert.ok(nodeResult,'dot should place into an isolated checker hole')
@@ -94,27 +94,27 @@ test('AC32 blocked Endless freezes now, pauses 1.5s, banners 1.1s and then revea
   await page.mouse.down()
   assert.equal(await page.locator('.ghost').count(),0,'blocked tray piece must not lift')
   await page.mouse.up()
-  await page.clock.runFor(1400)
-  assert.equal(await shown(banner(page)),false,'banner must wait 1.5s')
+  await page.clock.runFor(2400)
+  assert.equal(await shown(banner(page)),false,'banner must wait 2.5s')
   assert.equal(await shown(page.getByRole('dialog')),false,'results must wait for the banner')
   await page.clock.runFor(200)
   assert.equal(await banner(page).count(),1)
-  assert.ok(await scheduled(page),'banner must start at 1.5 s and last 1.1 s')
-  await page.clock.runFor(1500+1100+115+100-1600)
+  assert.ok(await scheduled(page),'banner must start at 2.5 s and last 1.1 s')
+  await page.clock.runFor(2500+1100+115+100-2600)
   assert.equal(await page.getByRole('dialog').count(),1)
   assert.ok(await page.getByRole('dialog').isVisible())
 })
 
-test('AC32 reduced motion keeps the 1.5s blocked pause before the banner',async t=>{
+test('AC32 reduced motion keeps the 2.5s blocked pause before the banner',async t=>{
   const initial=blockedEndless()
   const {page}=await open(t,endless,initial,{reducedMotion:'reduce'})
   await click(page,'Endless')
   await dragCell(page,0,0,0)
-  await page.clock.runFor(1400)
+  await page.clock.runFor(2400)
   assert.equal(await shown(banner(page)),false)
   await page.clock.runFor(200)
   assert.equal(await banner(page).count(),1)
-  assert.ok(await scheduled(page),'banner must start at 1.5 s and last 1.1 s')
+  assert.ok(await scheduled(page),'banner must start at 2.5 s and last 1.1 s')
 })
 
 test('AC32 blocked Level 2 pauses, opens failure and clears active while keeping passes',async t=>{
@@ -126,10 +126,10 @@ test('AC32 blocked Level 2 pauses, opens failure and clears active while keeping
   await click(page,'Levels')
   await click(page,'Resume')
   await drag(page,1,5.5,6)
-  await page.clock.runFor(1400)
+  await page.clock.runFor(2400)
   assert.equal(await shown(banner(page)),false)
   await page.clock.runFor(200)
-  assert.ok(await scheduled(page),'banner must start at 1.5 s and last 1.1 s')
+  assert.ok(await scheduled(page),'banner must start at 2.5 s and last 1.1 s')
   await page.clock.runFor(1500)
   assert.ok(await page.getByRole('button',{name:'Retry',exact:true}).isVisible())
   const saved=await read(page,levels)

@@ -201,7 +201,7 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 .shade{position:absolute;inset:0;display:grid;place-items:center;background:#040b38ad;z-index:6;padding:inherit}
 [role=dialog]{display:grid;justify-items:center;gap:min(2.2cqh,22px);padding:min(6cqmin,40px);background:linear-gradient(#234dcb,#101e79);border-radius:26px;box-shadow:inset 0 0 0 3px #5ea4ff,0 9px #081150}
 .finish{background:radial-gradient(ellipse,#0043ee,transparent 77%),repeating-conic-gradient(#125fff66 0deg,transparent 2deg,transparent 9deg),#000854}
-#app:has(> .finish.covered) > .play{display:none}
+#app:has(> .finish.covered:not(.peeking)) > .play{display:none}
 #app:has(> .shade.presented:not(.finish)) > .play *,
 #app:has(> .shade.presented:not(.finish)) > .play *::before,
 #app:has(> .shade.presented:not(.finish)) > .play *::after{animation-play-state:paused}
@@ -661,3 +661,11 @@ button.pressed:enabled{filter:brightness(1.32) saturate(1.2)}
 }
 .round[aria-label="Music off"] svg{color:#ffa7ba}
 .map header h1{min-width:0;flex:1}
+/* Peek: the eye shows the final board and tray behind a loss. */
+.shade:not(.finish) [role=dialog]>h2{grid-area:1/1}
+.shade:not(.finish) .round.peek{position:static;grid-area:1/1;justify-self:end;align-self:start;margin:calc(8px - clamp(18px,5cqmin,36px)) calc(8px - clamp(18px,5cqmin,36px)) 0 0}
+.finish .round.peek{left:auto;right:max(15px,env(safe-area-inset-right))}
+.shade.peeking{background:none}
+.shade.peeking [role=dialog]{background:none;border-color:transparent;box-shadow:none}
+.shade.peeking [role=dialog]>:not(.peek),.shade.peeking [role=dialog]:before,.shade.peeking [role=dialog]:after{visibility:hidden}
+.shade.peeking .peek{box-shadow:0 0 0 3px #00edff,0 0 14px #00edff}

@@ -16,7 +16,8 @@ const icons={
   restart:'M4 10A8 8 0 1 1 5 17M4 4V10H10',
   lock:'M5 10H19V21H5Z M8 10V7A4 4 0 0 1 16 7V10',
   crown:'M4 17 2 6 8 11 12 4 16 11 22 6 20 17Z M5 21H19',
-  check:'M4 12 10 18 21 6'
+  check:'M4 12 10 18 21 6',
+  eye:'M2 12Q12 3 22 12Q12 21 2 12Z M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6'
 }
 const svg=name=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`
 const btn=(id,text,cls='action',label=text)=>`<button class="${cls}" data-action="${id}" aria-label="${label}">${text}</button>`
@@ -525,6 +526,7 @@ export function mount(root,platform){
   }
   let poster
   function results(){
+    const peek=btn('peek',svg('eye'),'round peek','Peek at board').replace('<button','<button aria-pressed="false"')
     const win=level?.status==='won'
     const final=win&&level.id===LEVELS.length
     const homeButton=round('home','Home')
@@ -538,12 +540,12 @@ export function mount(root,platform){
         <div class="stats"><p><span>Score</span><b>0</b></p>
         <p>Best ${svg('crown')}<b>${fmt(endless.best)}</b></p></div>
         <div class="final-grid">${endless.board.map(tile).join('')}</div>
-        <div class="actions">${btn('again',svg('restart')+'Play Again','action','Play again')}${action}</div>${homeButton}`)
+        <div class="actions">${btn('again',svg('restart')+'Play Again','action','Play again')}${action}</div>${homeButton}${peek}`)
       find('.stats').style.setProperty('--digits',fmt(endless.best).length)
       find('.shade').classList.add('finish')
     }
     else modal(`<h2>${final?'Campaign complete!':win?'Level passed!':'Level failed'}</h2>
-      ${win&&!final?btn('next','Next level'):''}${btn('retry','Retry')}${btn('levels','Map','action alt')}${homeButton}`)
+      ${win&&!final?btn('next','Next level'):''}${btn('retry','Retry')}${btn('levels','Map','action alt')}${homeButton}${peek}`)
   }
   function showPoster(blob){
     const dialog=document.createElement('dialog')
@@ -624,6 +626,11 @@ export function mount(root,platform){
       return
     }
     switch(b.dataset.action){
+      case 'peek': {
+        const on=find('.shade').classList.toggle('peeking')
+        b.setAttribute('aria-pressed',String(on))
+        break
+      }
       case 'home':
         if(view==='endless' && endless.over){
           firstEndless=true
@@ -944,8 +951,8 @@ export function mount(root,platform){
     }
     if(current().over){
       const won=challenge && level.status==='won'
-      // AC32: hold the blocked board for 1.5 s before Out of moves. Wins keep their timing.
-      const delay=!won?1500:reducedMotion.matches?445:result.event.cleared.length?780:460
+      // AC32: hold the blocked board for 2.5 s before Out of moves. Wins keep their timing.
+      const delay=!won?2500:reducedMotion.matches?445:result.event.cleared.length?780:460
       showOutcome(challenge,delay)
     }
   })
