@@ -783,3 +783,278 @@ test('S2c random periodic shine is bounded, pausable, still-safe and independent
   assert.deepEqual(movedHud,movedHudCalm)
   assert.deepEqual(movedHud,{left:'19',score:'30 / 600'})
 })
+
+const V=['sgnmsfnn','gsfmffnm','fngffggn','fssnmsnm','nnsngfms','fmffmmfm','fgsnmnsm']
+const INT=['mnsfsmgm','sgnmsfnn','gsfmffnm','fngffggn','fssnmsnm','nnsngfms','fmffmmfm']
+const BOTH=['mffnsmns','snmsffnm','sffnmnsm','mnsfnmsn','sgmnsmns','mnsmnsmn','fgmnsmns']
+
+async function touchEvent(page,type,x,y,pointerId=7){
+  await page.evaluate(({type,x,y,pointerId})=>{
+    const board=document.querySelector('.m3-board')
+    if(!board._origCapture){
+      board._origCapture=board.setPointerCapture.bind(board)
+      board.setPointerCapture=id=>{try{board._origCapture(id)}catch{}}
+    }
+    board.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId,pointerType:'touch',button:0,buttons:type==='pointerup'?0:1,clientX:x,clientY:y}))
+  },{type,x,y,pointerId})
+}
+
+test('M3-02 flick overshoot 19->11->3 and skipped-sample 19->3 recover cell 11 for mouse and touch',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:V,values:[0.95,0.5,0.3],seed:11})
+  const check=await page.evaluate(async rows=>{
+    const {release}=await import('./src/match3/engine.js')
+    const F='fmsng'
+    const board=rows.join('').split('').map(ch=>({family:F.indexOf(ch.toLowerCase()),tier:ch===ch.toUpperCase()?2:1}))
+    const st=()=>({version:1,board:board.map(d=>({...d})),score:0,moves:20,target:600,phase:'playing',secured:false})
+    let seed=11
+    const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32)
+    return {r11:release(st(),19,11,rng).valid,r3:release(st(),19,3,rng).valid}
+  },V)
+  assert.deepEqual(check,{r11:true,r3:false})
+
+  const cases=[
+    {mode:'mouse',via11:true,ms:100},
+    {mode:'mouse',via11:false,ms:100},
+    {mode:'mouse',via11:false,ms:230},
+    {mode:'touch',via11:true,ms:100},
+    {mode:'touch',via11:false,ms:230}
+  ]
+  for(const c of cases){
+    await page.evaluate(()=>window.view.dispose())
+    await mount(page,{rows:V,values:[0.95,0.5,0.3],seed:11})
+    const p19=await centre(page,19)
+    const p11=await centre(page,11)
+    const p3=await centre(page,3)
+    if(c.mode==='mouse'){
+      await page.mouse.move(...p19)
+      await page.mouse.down()
+      if(c.via11){
+        await page.clock.runFor(Math.floor(c.ms/2))
+        await page.mouse.move(...p11)
+        await page.clock.runFor(c.ms-Math.floor(c.ms/2))
+      }else{
+        await page.clock.runFor(c.ms)
+      }
+      await page.mouse.move(...p3)
+      assert.equal(await page.locator('.m3-token.valid').count(),4,`preview valid count (${JSON.stringify(c)})`)
+      await page.mouse.up()
+    }else{
+      await touchEvent(page,'pointerdown',...p19)
+      if(c.via11){
+        await page.clock.runFor(Math.floor(c.ms/2))
+        await touchEvent(page,'pointermove',...p11)
+        await page.clock.runFor(c.ms-Math.floor(c.ms/2))
+      }else{
+        await page.clock.runFor(c.ms)
+      }
+      await touchEvent(page,'pointermove',...p3)
+      assert.equal(await page.locator('.m3-token.valid').count(),4,`preview valid count (${JSON.stringify(c)})`)
+      await touchEvent(page,'pointerup',...p3)
+    }
+    await page.clock.runFor(3000)
+    assert.equal(await left(page),'19',JSON.stringify(c))
+    assert.equal(await score(page),'40 / 600',JSON.stringify(c))
+    assert.equal(await page.locator('.m3-token[data-cell="11"]').getAttribute('data-family'),'0',JSON.stringify(c))
+    assert.equal(await page.locator('.m3-token[data-cell="11"]').getAttribute('data-tier'),'2',JSON.stringify(c))
+    assert.ok(!(await cues(page)).includes('returnPiece'),JSON.stringify(c))
+  }
+})
+
+test('M3-02 overshoot preview expires at 231 ms while stationary and slow release returns',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  for(const mode of ['mouse','touch']){
+    if(mode==='touch') await page.evaluate(()=>window.view.dispose())
+    await mount(page,{rows:V,values:[0.95,0.5,0.3],seed:11})
+    const p19=await centre(page,19)
+    const p3=await centre(page,3)
+    if(mode==='mouse'){
+      await page.mouse.move(...p19)
+      await page.mouse.down()
+      await page.clock.runFor(100)
+      await page.mouse.move(...p3)
+    }else{
+      await touchEvent(page,'pointerdown',...p19)
+      await page.clock.runFor(100)
+      await touchEvent(page,'pointermove',...p3)
+    }
+    assert.equal(await page.locator('.m3-token.valid').count(),4,mode+' preview at 100 ms')
+    await page.clock.runFor(131)
+    assert.equal(await page.locator('.m3-token.valid').count(),0,mode+' preview cleared at 231 ms')
+    if(mode==='mouse') await page.mouse.up()
+    else await touchEvent(page,'pointerup',...p3)
+    await page.clock.runFor(3000)
+    assert.equal(await left(page),'20',mode)
+    await expectFamilies(page,V)
+    assert.ok((await cues(page)).includes('returnPiece'),mode)
+  }
+})
+
+test('M3-02 axial distance boundaries 1.49/1.51 and 2.49/2.51 on interior fixture',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  const cases=[
+    {along:1.49,commit:true},
+    {along:1.51,commit:true},
+    {along:2.49,commit:true},
+    {along:2.51,commit:false}
+  ]
+  for(const c of cases){
+    if(c!==cases[0]) await page.evaluate(()=>window.view.dispose())
+    await mount(page,{rows:INT,values:[0.95,0.5,0.3],seed:11})
+    const [ox,oy]=await centre(page,27)
+    const box=await page.locator('.m3-board').boundingBox()
+    const ch=box.height/7
+    await touchEvent(page,'pointerdown',ox,oy)
+    await page.clock.runFor(100)
+    await touchEvent(page,'pointermove',ox,oy-ch*c.along)
+    await touchEvent(page,'pointerup',ox,oy-ch*c.along)
+    await page.clock.runFor(3000)
+    if(c.commit){
+      assert.equal(await left(page),'19',`along ${c.along}`)
+      assert.ok(!(await cues(page)).includes('returnPiece'),`along ${c.along}`)
+    }else{
+      assert.equal(await left(page),'20',`along ${c.along}`)
+      await expectFamilies(page,INT)
+      assert.ok((await cues(page)).includes('returnPiece'),`along ${c.along}`)
+    }
+  }
+})
+
+test('M3-02 valid 2nd cell wins over valid 1st cell and 6-cell corridor slide commits',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:BOTH,values:[0.3,0.5,0.7],seed:11})
+  const held27=await page.locator('.m3-token[data-cell="27"]').elementHandle()
+  const p27=await centre(page,27)
+  const p19=await centre(page,19)
+  const p11=await centre(page,11)
+  await page.mouse.move(...p27)
+  await page.mouse.down()
+  await page.clock.runFor(50)
+  await page.mouse.move(...p19)
+  await page.clock.runFor(50)
+  await page.mouse.move(...p11)
+  await page.mouse.up()
+  assert.equal(await held27.getAttribute('data-cell'),'11')
+  await page.clock.runFor(3000)
+  assert.equal(await left(page),'19')
+  assert.ok(!(await cues(page)).includes('returnPiece'))
+
+  await page.evaluate(()=>window.view.dispose())
+  await mount(page,{rows:BOTH,values:[0.3,0.5,0.7],seed:11})
+  const held48=await page.locator('.m3-token[data-cell="48"]').elementHandle()
+  const p48=await centre(page,48)
+  const p0=await centre(page,0)
+  await page.mouse.move(...p48)
+  await page.mouse.down()
+  await page.clock.runFor(200)
+  await page.mouse.move(...p0,{steps:6})
+  await page.mouse.up()
+  assert.equal(await held48.getAttribute('data-cell'),'0')
+  await page.clock.runFor(3000)
+  assert.equal(await left(page),'19')
+  assert.ok(!(await cues(page)).includes('returnPiece'))
+})
+
+test('M3-02 cancellation, corner-tap, 17px/18px, outside-board, reversal, lane-switch and jitter guards',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+
+  // Corner tap inside origin (< 18 px actual travel even though > 18 px from cell centre)
+  await mount(page,{rows:A})
+  let box=await page.locator('.m3-board').boundingBox()
+  let cw=box.width/8,ch=box.height/7
+  const [ox29,oy29]=await centre(page,29)
+  await page.mouse.move(ox29+cw*0.45,oy29+ch*0.45)
+  await page.mouse.down()
+  await page.clock.runFor(50)
+  await page.mouse.move(ox29+cw*0.45-4,oy29+ch*0.45)
+  await page.mouse.up()
+  await page.clock.runFor(3000)
+  assert.equal(await left(page),'20','corner tap free')
+  assert.ok(!(await cues(page)).includes('returnPiece'),'corner tap silent')
+
+  // Inside-origin 17 px (silent cancel) vs 18 px (flicks adjacent 30)
+  const startX=ox29-cw*0.45
+  for(const [dx,commits] of [[17,false],[18,true]]){
+    await page.evaluate(()=>window.view.dispose())
+    await mount(page,{rows:A,values:[0.95,0.3,0.7],seed:11})
+    await touchEvent(page,'pointerdown',startX,oy29)
+    await page.clock.runFor(100)
+    await touchEvent(page,'pointermove',startX+dx,oy29)
+    await touchEvent(page,'pointerup',startX+dx,oy29)
+    await page.clock.runFor(3000)
+    assert.equal(await left(page),commits?'19':'20',`inside-origin ${dx}px`)
+    assert.ok(!(await cues(page)).includes('returnPiece'),`inside-origin ${dx}px silent`)
+  }
+
+  // Outside-board release within 0.3 cell of a glowing edge preview cancels silently (D2)
+  await page.evaluate(()=>window.view.dispose())
+  await mount(page,{rows:BOTH,values:[0.95,0.95,0.95],seed:11})
+  box=await page.locator('.m3-board').boundingBox()
+  cw=box.width/8; ch=box.height/7
+  const p48=await centre(page,48)
+  const [x0]=await centre(page,0)
+  await page.mouse.move(...p48)
+  await page.mouse.down()
+  await page.clock.runFor(400)
+  await page.mouse.move(x0,box.y+ch*0.1,{steps:4})
+  assert.ok((await page.locator('.m3-token.valid').count())>=3,'edge preview glowing')
+  await page.locator('.m3-board').dispatchEvent('pointerup',{pointerId:1,clientX:x0,clientY:box.y-ch*0.1})
+  await page.mouse.up()
+  await page.clock.runFor(3000)
+  assert.equal(await left(page),'20','outside-board cancels')
+  assert.ok(!(await cues(page)).includes('returnPiece'),'outside-board silent')
+  await expectFamilies(page,BOTH)
+
+  // Reversal back to origin (19->11->19->3) clears overshoot recovery
+  await page.evaluate(()=>window.view.dispose())
+  await mount(page,{rows:V,values:[0.95,0.5,0.3],seed:11})
+  const p19=await centre(page,19),p11=await centre(page,11),p18=await centre(page,18),p3=await centre(page,3)
+  await touchEvent(page,'pointerdown',...p19)
+  await page.clock.runFor(40)
+  await touchEvent(page,'pointermove',...p11)
+  await page.clock.runFor(40)
+  await touchEvent(page,'pointermove',...p19)
+  await page.clock.runFor(40)
+  await touchEvent(page,'pointermove',...p3)
+  assert.equal(await page.locator('.m3-token.valid').count(),0,'reversal clears assist')
+  await touchEvent(page,'pointerup',...p3)
+  await page.clock.runFor(3000)
+  assert.equal(await left(page),'20','reversal no commit')
+  assert.ok((await cues(page)).includes('returnPiece'),'reversal returns')
+
+  // Lane switch (19->18->3) clears overshoot recovery
+  await page.evaluate(()=>window.view.dispose())
+  await mount(page,{rows:V,values:[0.95,0.5,0.3],seed:11})
+  await touchEvent(page,'pointerdown',...p19)
+  await page.clock.runFor(50)
+  await touchEvent(page,'pointermove',...p18)
+  await page.clock.runFor(50)
+  await touchEvent(page,'pointermove',...p3)
+  assert.equal(await page.locator('.m3-token.valid').count(),0,'lane switch clears assist')
+  await touchEvent(page,'pointerup',...p3)
+  await page.clock.runFor(3000)
+  assert.equal(await left(page),'20','lane switch no commit')
+  assert.ok((await cues(page)).includes('returnPiece'),'lane switch returns')
+
+  // Lift-off jitter boundary: 0.30 commits, 0.31 cancels silently, intervening invalid move clears jitter
+  const [tx,ty]=await centre(page,26)
+  for(const [dy,intervene,commits] of [[0.30,false,true],[0.31,false,false],[0.15,true,false]]){
+    await page.evaluate(()=>window.view.dispose())
+    await mount(page,{rows:A,values:[0.95,0.3,0.7],seed:11})
+    await page.mouse.move(ox29,oy29)
+    await page.mouse.down()
+    await page.clock.runFor(400)
+    await page.mouse.move(tx,ty+ch*0.4,{steps:4})
+    if(intervene) await page.mouse.move(tx,ty+ch*(0.4+dy))
+    await page.locator('.m3-board').dispatchEvent('pointerup',{pointerId:1,clientX:tx,clientY:ty+ch*(0.4+dy)})
+    await page.mouse.up()
+    await page.clock.runFor(3000)
+    assert.equal(await left(page),commits?'19':'20',`jitter dy=${dy} intervene=${intervene}`)
+    if(!commits) assert.ok(!(await cues(page)).includes('returnPiece'),`jitter silent dy=${dy} intervene=${intervene}`)
+  }
+})

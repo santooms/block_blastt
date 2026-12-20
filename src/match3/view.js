@@ -292,11 +292,103 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     const row=Math.min(6,Math.floor((y-r.top)/r.height*7))
     return row*8+col
   }
-  function target(x,y){
+  function clearAssistTimer(){
+    if(hold?.assistTimer!==null && hold?.assistTimer!==undefined){
+      clock.clearTimeout(hold.assistTimer)
+      hold.assistTimer=null
+    }
+  }
+  function isValidDest(dest){
+    return dest!==null && findGroups(shift(state.board,hold.origin,dest)).length>0
+  }
+  function resolvePointer(x,y,isUp){
     const c=cellAt(x,y)
-    if(c===null)return null
-    if(Math.floor(c/8)===Math.floor(hold.origin/8)||c%8===hold.origin%8)return c===hold.origin?null:c
-    return null
+    if(c===null){
+      if(!isUp){
+        hold.leftOrigin=true
+        hold.offLane=true
+        hold.keep=null
+      }
+      return {dest:null,outside:true,assisted:false}
+    }
+    const r=board.getBoundingClientRect()
+    const cw=r.width/8
+    const ch=r.height/7
+    const orow=Math.floor(hold.origin/8)
+    const ocol=hold.origin%8
+    const ox=r.left+(ocol+.5)*cw
+    const oy=r.top+(orow+.5)*ch
+    const gdx=x-ox, gdy=y-oy
+    const tdx=x-hold.startX, tdy=y-hold.startY
+    const travel=Math.hypot(tdx,tdy)
+    const elapsed=now()-hold.t0
+    const inRow=Math.floor(c/8)===orow
+    const inCol=c%8===ocol
+    const inLane=inRow||inCol
+    const geom=inLane && c!==hold.origin ? c : null
+    const ray=geom===null ? null : (inRow ? Math.sign(geom-hold.origin) : 8*Math.sign(geom-hold.origin))
+    if(!isUp){
+      if(c===hold.origin){
+        hold.keep=null
+        if(hold.leftOrigin) hold.returned=true
+      }else if(!inLane){
+        hold.leftOrigin=true
+        hold.offLane=true
+        hold.keep=null
+      }else{
+        hold.leftOrigin=true
+        if(hold.ray!==null && hold.ray!==ray){
+          hold.switched=true
+          hold.keep=null
+        }
+        hold.ray=ray
+      }
+    }
+    if(geom!==null && isValidDest(geom)){
+      if(!isUp) hold.keep={dest:geom,x,y}
+      return {dest:geom,outside:false,assisted:false}
+    }
+    if(!isUp) hold.keep=null
+    if(c===hold.origin){
+      if(!hold.returned && !hold.offLane && !hold.switched && elapsed<=230 && travel>=18){
+        let adj=null
+        if(Math.abs(tdx)>=2*Math.abs(tdy)){
+          const cand=hold.origin+Math.sign(tdx)
+          if(Math.floor(cand/8)===orow) adj=cand
+        }else if(Math.abs(tdy)>=2*Math.abs(tdx)){
+          const cand=hold.origin+8*Math.sign(tdy)
+          if(cand>=0 && cand<56) adj=cand
+        }
+        if(adj!==null) return {dest:adj,outside:false,assisted:true}
+      }
+      return {dest:null,outside:false,assisted:false}
+    }
+    if(geom!==null){
+      const sameRay=!hold.returned && !hold.offLane && !hold.switched && (hold.ray===null || hold.ray===ray)
+      const along=inRow ? Math.abs(gdx)/cw : Math.abs(gdy)/ch
+      if(sameRay && elapsed<=230 && travel>=18 && along>=1.5 && along<=2.5){
+        const adj=hold.origin+ray
+        if(isValidDest(adj)) return {dest:adj,outside:false,assisted:true}
+      }
+    }
+    if(isUp && hold.keep!==null && Math.hypot((x-hold.keep.x)/cw,(y-hold.keep.y)/ch)<=0.3){
+      return {dest:hold.keep.dest,outside:false,assisted:false}
+    }
+    return {dest:geom,outside:false,assisted:false}
+  }
+  function applyPointerPreview(x,y){
+    if(!hold) return
+    clearAssistTimer()
+    const {dest,assisted}=resolvePointer(x,y,false)
+    if(dest!==hold.dest) preview(dest)
+    if(assisted){
+      const wait=Math.max(1,Math.ceil(231-(now()-hold.t0)))
+      hold.assistTimer=clock.setTimeout(()=>{
+        if(!hold) return
+        hold.assistTimer=null
+        applyPointerPreview(hold.lastX,hold.lastY)
+      },wait)
+    }
   }
   function preview(dest){
     hold.dest=dest
@@ -311,6 +403,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
 
   function cancelDrag(){
     if(!hold)return onPointerLeave()
+    clearAssistTimer()
     elements.forEach(place)
     elements.forEach(el=>el.classList.remove('held','valid'))
     hold=null
@@ -332,6 +425,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       after(140,()=>board.classList.remove('returning'))
       return
     }
+    clearAssistTimer()
     elements=dest===hold.dest?hold.order:shift(elements,hold.origin,dest)
     elements.forEach(place)
     elements.forEach(el=>el.classList.remove('held','valid'))
@@ -349,7 +443,13 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     if(c===null)return
     clearShine()
     board.setPointerCapture(e.pointerId)
-    hold={origin:c,el:elements[c],dest:null,order:elements.slice(),pointer:e.pointerId,moved:false,t0:now(),keep:null}
+    hold={
+      origin:c,el:elements[c],dest:null,order:elements.slice(),
+      pointer:e.pointerId,moved:false,t0:now(),
+      startX:e.clientX,startY:e.clientY,lastX:e.clientX,lastY:e.clientY,
+      keep:null,leftOrigin:false,ray:null,returned:false,offLane:false,switched:false,
+      assistTimer:null
+    }
     hold.el.classList.add('held','lit')
     lanes(c)
     cue('m3Pickup')
@@ -357,12 +457,12 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   function onPointerMove(e){
     if(hold && e.pointerId===hold.pointer){
       hold.moved=true
+      hold.lastX=e.clientX
+      hold.lastY=e.clientY
       const r=board.getBoundingClientRect()
       hold.el.style.left=(e.clientX-r.left)/r.width*100+'%'
       hold.el.style.top=(e.clientY-r.top)/r.height*100+'%'
-      const d=target(e.clientX,e.clientY)
-      if(d!==hold.dest) preview(d)
-      if(d!==null && findGroups(shift(state.board,hold.origin,d)).length) hold.keep={dest:d,x:e.clientX,y:e.clientY}
+      applyPointerPreview(e.clientX,e.clientY)
       return
     }
     if(locked||panel)return
@@ -381,32 +481,9 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     lit(null)
   }
   function releaseAt(x,y){
-    const r=board.getBoundingClientRect()
-    const cw=r.width/8
-    const ch=r.height/7
-    if(hold.keep!==null && Math.hypot((x-hold.keep.x)/cw,(y-hold.keep.y)/ch)<=0.3){
-      finish(hold.keep.dest,false)
-      return
-    }
-    const ox=r.left+(hold.origin%8+.5)*cw
-    const oy=r.top+(Math.floor(hold.origin/8)+.5)*ch
-    const dx=x-ox
-    const dy=y-oy
-    const horizontal=Math.abs(dx)>=Math.abs(dy)
-    const along=horizontal?Math.abs(dx)/cw:Math.abs(dy)/ch
-    if(now()-hold.t0<=230 && Math.hypot(dx,dy)>=18 && along<1.5){
-      let dest
-      if(horizontal){
-        dest=hold.origin+Math.sign(dx)
-        if(Math.floor(dest/8)!==Math.floor(hold.origin/8)){cancelDrag();return}
-      }else{
-        dest=hold.origin+8*Math.sign(dy)
-        if(dest<0||dest>=56){cancelDrag();return}
-      }
-      finish(dest,false)
-      return
-    }
-    finish(target(x,y),cellAt(x,y)===null)
+    clearAssistTimer()
+    const {dest,outside}=resolvePointer(x,y,true)
+    finish(dest,outside)
   }
   function onPointerUp(e){
     if(hold && e.pointerId===hold.pointer) releaseAt(e.clientX,e.clientY)
@@ -850,6 +927,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     queue=[]
     cancelAnimationFrame(frame)
     closeResult()
+    clearAssistTimer()
     clearShine()
     clearHint()
     if(still) container.classList.remove('still')
