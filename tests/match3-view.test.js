@@ -653,3 +653,42 @@ test('jitter beyond 0.3 cell still cancels',async t=>{
   assert.equal(await left(page),'20')
   await expectFamilies(page,A)
 })
+
+
+test('M3-13 moves number is white at 7+, yellow at 6-4, red at 3-0',async t=>{
+  const page=await open(t)
+  const colour=()=>page.evaluate(()=>getComputedStyle(document.querySelector('.m3-moves b')).color)
+  const want={20:'rgb(255, 255, 255)',7:'rgb(255, 255, 255)',6:'rgb(255, 210, 58)',4:'rgb(255, 210, 58)',3:'rgb(255, 83, 103)',1:'rgb(255, 83, 103)'}
+  let first=true
+  for(const n of [20,7,6,4,3,1]){
+    if(!first) await page.evaluate(()=>window.view.dispose())
+    first=false
+    await mount(page,{rows:A,extra:{moves:n}})
+    assert.equal(await colour(),want[n],`moves ${n}`)
+  }
+  assert.equal(await page.locator('.m3-moves-label').isVisible(),true)
+  assert.equal(await page.locator('.m3-moves-label').textContent(),'Moves')
+})
+
+test('M3-13 moves box has no frame, glow or pulse',async t=>{
+  const page=await open(t)
+  await mount(page,{rows:A,extra:{moves:2}})
+  const style=await page.evaluate(()=>{
+    const s=getComputedStyle(document.querySelector('.m3-moves'))
+    return {outline:s.outlineStyle,shadow:s.boxShadow,border:s.borderTopStyle,animation:s.animationName}
+  })
+  assert.deepEqual(style,{outline:'none',shadow:'none',border:'none',animation:'none'})
+})
+
+test('M3-12 HUD has a gold divider between the bar and Moves',async t=>{
+  const page=await open(t)
+  await mount(page,{rows:A})
+  const r=await page.evaluate(()=>{
+    const box=s=>document.querySelector(s)?.getBoundingClientRect()
+    return {track:box('.m3-track'),divider:box('.m3-divider'),moves:box('.m3-moves')}
+  })
+  assert.ok(r.divider,'divider exists')
+  assert.ok(r.divider.left>=r.track.right)
+  assert.ok(r.divider.right<=r.moves.left)
+  assert.ok(Math.abs((r.track.top+r.track.bottom)/2-(r.moves.top+r.moves.bottom)/2)<=2)
+})

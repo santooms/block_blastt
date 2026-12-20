@@ -18,7 +18,8 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   play.className='m3-play'
   play.innerHTML=`<div class="m3-hud">
     <div class="m3-track"><div class="m3-fill"></div><span class="m3-score"></span><i class="m3-check" hidden>✓</i></div>
-    <div class="m3-moves" data-left=""><span class="m3-moves-label">Moves</span> <b></b></div>
+    <i class="m3-divider" aria-hidden="true"></i>
+    <div class="m3-moves" data-left=""><span class="m3-moves-label">Moves</span><b></b></div>
   </div>
   <div class="m3-frame well"><div class="m3-board" aria-label="Match-3 board" tabindex="0" role="application">
     <div class="m3-lane m3-row" hidden></div><div class="m3-lane m3-col" hidden></div>
@@ -169,6 +170,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     movesBox.dataset.left=state.moves
     movesText.textContent=state.moves===0 && locked && !panel ? 'Resolving…' : fmt(shownMoves)
     movesBox.classList.toggle('safe',wonCue)
+    movesBox.classList.toggle('resolving',state.moves===0 && locked && !panel)
     check.hidden=!wonCue
   }
 
