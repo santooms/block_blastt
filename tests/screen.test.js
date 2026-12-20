@@ -256,5 +256,5 @@ for(const {size:[width,height],kind} of classes) test('AC40 unified responsive g
 test('AC40 service worker cache is versioned for the shared shell',()=>{
   const sw=readFileSync(new URL('../sw.js',import.meta.url),'utf8')
   assert.ok(sw.includes('shell'))
-  assert.ok(sw.includes('v28-qol15'))
+  assert.ok(sw.includes('v28-qol16'))
 })
