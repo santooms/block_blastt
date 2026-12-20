@@ -54,12 +54,12 @@ function title(){
 }
 async function asset(name){
   const image=new Image()
-  image.src='./art/'+name+'.png'
+  image.src='./art/'+name
   await image.decode()
   return image
 }
 async function downloadPoster(state){
-  const [art,tiles]=await Promise.all([asset('poster'),asset('tiles')])
+  const [art,tiles]=await Promise.all([asset('poster.webp'),asset('tiles.webp')])
   const canvas=document.createElement('canvas')
   canvas.width=1024
   canvas.height=1536
