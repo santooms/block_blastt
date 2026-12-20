@@ -786,3 +786,106 @@ button.pressed:enabled{filter:brightness(1.32) saturate(1.2)}
   .update-check.checking svg{animation:update-spin .85s linear infinite}
 }
 @keyframes update-spin{to{rotate:1turn}}
+
+/* === AC40 Unified Gameplay Shell (capability-driven, future-mode ready) === */
+#app.game-screen{
+  place-items:start center;
+  --cols:var(--size);--col-gap:16px;
+  --tracks:var(--hero) var(--space) var(--sub) var(--above) var(--size) var(--below) var(--dock)
+}
+#app.game-screen.rail{--cols:var(--size) var(--rail);--tracks:var(--hero) var(--space) var(--sub) 12px 0 0 var(--dock)}
+#app.game-screen.square{--cols:var(--size) var(--rail);--tracks:var(--hero) var(--space) var(--sub) var(--above) var(--size)}
+#app.game-screen.short-rail{--tracks:var(--btn) max(var(--hero),var(--sub)) minmax(0,1fr)}
+#app.game-screen section.game-shell,#app.game-screen .m3-play{
+  display:grid;position:relative;container-type:normal;width:max-content;height:max-content;min-height:0;
+  grid-template-columns:var(--cols);grid-template-rows:var(--tracks);gap:0 var(--col-gap);
+  justify-items:stretch;align-items:stretch;font-family:inherit;--size:inherit
+}
+#app.game-screen section.game-shell{grid-area:1/1;margin-top:var(--top)}
+#app.game-screen .m3-play{grid-area:1/1/-1/-1;font-family:system-ui,sans-serif;margin:0}
+
+/* Utilities sit in the shell but are positioned from the usable content edge. */
+#app.game-screen .shell-utilities{position:absolute;left:var(--toolLeft);top:calc(var(--toolTop) - var(--top));width:var(--toolWidth);height:0;z-index:4}
+#app.game-screen :is(.shell-utilities,header) .round{width:var(--btn);height:var(--btn);padding:0;min-width:0;font-size:calc(var(--btn)*.46)}
+#app.game-screen .shell-utilities>[data-action=home]{position:absolute;left:0;top:0;z-index:1}
+#app.game-screen .shell-tools{position:absolute;right:0;top:0;display:flex;gap:7px;z-index:1}
+#app.game-screen .shell-tools .round{position:static}
+#app.game-screen.vertical .shell-tools{flex-direction:column-reverse}
+.shell-banner{margin:0 auto;width:var(--brandW);height:var(--brandH);container-type:inline-size;pointer-events:none}
+.shell-banner[hidden]{display:none}
+.shell-banner img{display:block;width:100%;height:100%;object-fit:contain}
+.shell-banner b{display:grid;place-items:center;height:100%;white-space:nowrap;font:italic 1000 19cqw/1 "Arial Black",system-ui;letter-spacing:-.065em;background:linear-gradient(#fff 30%,#8bffff 51%,#15acff 53%,#fff 72%);background-clip:text;color:transparent;filter:drop-shadow(0 3px #023cb1) drop-shadow(0 4px 3px #000c)}
+
+#app.game-screen .game-shell header{
+  grid-area:1/-2/4/-1;display:grid;grid-template-columns:100%;grid-template-rows:var(--hero) var(--space) var(--sub);
+  width:auto;min-height:0;align-content:start;align-items:center;justify-items:center;justify-content:normal;gap:0;
+  margin:0;font-weight:900;z-index:2
+}
+#app.game-screen .m3-top{grid-row:1/2}
+#app.game-screen .game-shell header strong{
+  position:static;grid-area:1/1;width:max-content;font:inherit;line-height:1;white-space:nowrap;padding-inline:.14em;
+  transform:skew(-12deg) scale(calc(var(--hero-punch,1) * var(--layout-scale,1)))
+}
+#app.game-screen .game-shell header :is(.progress,small){grid-area:3/1;position:static;font-size:var(--unit-text);max-width:none;white-space:nowrap}
+#app.game-screen .play header small{justify-self:start;align-self:end;font-size:var(--bestSize);transform-origin:left center;transform:skew(-8deg);line-height:1.05}
+#app.game-screen header small svg{width:1.05em;height:1em;max-width:none}
+#app.game-screen .game-shell .progress{gap:.4em;height:100%;border-radius:12px}
+#app.game-screen .meter{min-width:0}
+#app.game-screen .play .well{grid-area:5/1;width:var(--size);height:var(--size);padding:0;aspect-ratio:1}
+#app.game-screen .tray{grid-area:7/-2/8/-1;width:100%;height:100%;display:flex;align-items:center;justify-content:space-around;gap:4px}
+#app.game-screen [data-slot]{height:100%;width:32%}
+#app.game-screen [data-slot] .piece{--unit:min(var(--size)*.3/var(--w),var(--dock)*.85/var(--h),var(--size)*.09)}
+#app.game-screen .m3-board{aspect-ratio:1;background-size:25% 25%}
+#app.game-screen .m3-token{width:11%;box-shadow:0 2px 3px #0006}
+#app.game-screen .m3-play .m3-frame.well{--size:inherit;grid-area:5/1;width:var(--size);height:var(--size);padding:0;aspect-ratio:1}
+#app.game-screen .m3-hud{
+  grid-area:3/-2/4/-1;align-self:center;margin:0;height:100%;padding:4px 8px;
+  border-radius:12px;line-height:1;font-size:var(--unit-text)
+}
+#app.game-screen .m3-track{height:80%;border-radius:9px}
+#app.game-screen .m3-score{font-size:var(--unit-text);-webkit-text-stroke:1px #08134a}
+#app.game-screen .m3-divider{height:88%;width:2px}
+#app.game-screen .m3-moves-label{font-size:calc(var(--unit-text)*.85)}
+#app.game-screen .m3-moves{white-space:nowrap}
+#app.game-screen .m3-moves *{line-height:1}
+#app.game-screen .m3-moves b{font-size:calc(var(--sub)*.5)}
+#app.game-screen .m3-moves[data-left="1"] b{font-size:calc(var(--sub)*.57)}
+#app.game-screen .m3-moves.safe b{font-size:calc(var(--sub)*.5)}
+#app.game-screen .m3-moves.resolving b{font-size:calc(var(--unit-text)*.85)}
+/* The note stays inside the lower track and never grows the layout. */
+#app.game-screen .game-shell .m3-note{
+  position:absolute;left:0;right:0;bottom:0;height:auto;max-height:var(--below);margin:0;
+  font-size:calc(var(--unit-text)*.9);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+
+/* Square: title spans both columns, board and sub-bar left, tray right. */
+#app.game-screen.square header{grid-column:1/-1;grid-template-columns:var(--cols);column-gap:16px;pointer-events:none}
+#app.game-screen.square header strong{grid-column:1/-1}
+#app.game-screen.square header>*{pointer-events:auto}
+#app.game-screen.square .tray{grid-area:3/2/-1/3;flex-direction:column}
+#app.game-screen.square [data-slot]{width:100%;height:32%}
+#app.game-screen.square [data-slot] .piece{--unit:min(var(--rail)*.88/var(--w),var(--dock)*.28/var(--h),var(--size)*.105)}
+
+/* Short landscape: full-height board on the left, three rail rows in flow on the right. */
+#app.game-screen.rail .play .well,#app.game-screen.rail .m3-frame.well{grid-area:1/1/-1/2;align-self:start;top:calc((100cqh - var(--size))/2 - var(--top))}
+#app.game-screen.rail .tray{flex-direction:column}
+#app.game-screen.rail [data-slot]{width:100%;height:32%}
+#app.game-screen.rail [data-slot] .piece{--unit:min(var(--rail)*.85/var(--w),var(--dock)*.28/var(--h),var(--size)*.09)}
+#app.game-screen.rail .progress{font-size:min(3.6cqh,16px);gap:.3em}
+#app.game-screen.rail .meter{width:44%}
+#app.game-screen.short-rail section.game-shell,#app.game-screen.short-rail .m3-play{height:100cqh;margin:0;row-gap:var(--space)}
+#app.game-screen.short-rail .shell-utilities{display:none}
+#app.game-screen.short-rail .play .well,#app.game-screen.short-rail .m3-frame.well{top:auto;align-self:center}
+#app.game-screen.short-rail header{
+  grid-area:1/2/3/3;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:subgrid;
+  gap:var(--space);align-items:center;justify-items:center
+}
+#app.game-screen.short-rail .m3-top{grid-row:1}
+#app.game-screen.short-rail header .round{position:static;margin:0;width:var(--btn);height:var(--btn);font-size:calc(var(--btn)*.46)}
+#app.game-screen.short-rail .rail-center{display:grid;justify-self:stretch;place-items:center;min-width:0}
+#app.game-screen.short-rail .rail-actions{display:flex;flex-direction:row;gap:var(--space)}
+#app.game-screen.short-rail .rail-actions .shell-tools{position:static;display:flex;flex-direction:row;gap:var(--space)}
+#app.game-screen.short-rail .rail-center small{grid-area:auto;place-self:center;transform:none;transform-origin:center}
+#app.game-screen.short-rail header :is(.progress,#score){grid-area:2/1/3/-1}
+#app.game-screen.short-rail .m3-hud{grid-area:2/2}
+#app.game-screen.short-rail .tray{grid-area:3/2}

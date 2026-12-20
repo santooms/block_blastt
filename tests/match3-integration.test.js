@@ -85,6 +85,24 @@ test('Match-3 opens LEVEL 1, restarts, returns Home and leaves saves untouched',
   assert.ok(await page.locator('#board').isVisible())
 })
 
+test('M3-13 1-move emphasis, safe reset, and Resolving… label size hold inside the unified shell',async t=>{
+  const {page}=await open(t)
+  await button(page,'Home controls').click()
+  await button(page,'Match-3').click()
+  assert.equal(await page.locator('#app.game-screen .m3-moves').getAttribute('data-left'),'20')
+  const size=sel=>page.locator(sel).evaluate(e=>parseFloat(getComputedStyle(e).fontSize))
+  const normal=await size('.m3-moves b')
+  await page.locator('.m3-moves').evaluate(e=>e.setAttribute('data-left','1'))
+  assert.ok(await size('.m3-moves b')>normal+1,'1-move emphasis is larger')
+  await page.locator('.m3-moves').evaluate(e=>e.classList.add('safe'))
+  assert.ok(Math.abs(await size('.m3-moves b')-normal)<=.5,'safe resets size')
+  await page.locator('.m3-moves').evaluate(e=>{e.classList.remove('safe');e.setAttribute('data-left','0');e.classList.add('resolving');e.querySelector('b').textContent='Resolving\u2026'})
+  const label=await size('.m3-moves-label')
+  assert.ok(Math.abs(await size('.m3-moves b')-label)<=.5,'Resolving matches label size')
+  const r=await page.evaluate(()=>({b:document.querySelector('.m3-moves b').getBoundingClientRect().right,h:document.querySelector('.m3-moves').getBoundingClientRect().right}))
+  assert.ok(r.b<=r.h+1,'Resolving is not clipped')
+})
+
 test('Match-3 module files are served and precached',async t=>{
   const {page,url}=await browserTest(t,{viewport:{width:390,height:844},serviceWorkers:'block'})
   const res=await page.request.get(url+'src/match3/match3.css')

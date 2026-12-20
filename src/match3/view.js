@@ -1,4 +1,4 @@
-import {fresh,shift,findGroups,release} from './engine.js'
+import {ROWS,COLS,MOVES,fresh,shift,findGroups,release} from './engine.js'
 const fmt=n=>n.toLocaleString('en-US')
 // Sampled face colors for the flying SVG emblems. Board art is in match3-discs.png.
 const FLIGHT_COLORS=['#a52ffc','#fc8600','#8dea01','#01daf9','#ff0088']
@@ -154,7 +154,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     hintTimer=null
     if(!hint || !hint.shouldShow() || lifetime.signal.aborted) return
     if(hidden || hold || locked || panel || notice || opening || document.querySelector('.shade') || container.inert) return
-    if(state.phase!=='playing' || state.moves!==20 || state.score!==0) return
+    if(state.phase!=='playing' || state.moves!==MOVES || state.score!==0) return
     const origin=27, dest=28
     const disc=state.board[origin]
     if(!disc) return
@@ -187,14 +187,14 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     clearHint()
     if(!hint || !hint.shouldShow() || hidden || lifetime.signal.aborted) return
     if(opening || hold || locked || panel || notice || document.querySelector('.shade') || container.inert) return
-    if(state.phase!=='playing' || state.moves!==20 || state.score!==0) return
+    if(state.phase!=='playing' || state.moves!==MOVES || state.score!==0) return
     hintTimer=clock.setTimeout(showHint,4000)
   }
 
   function place(el,cell){
     el.dataset.cell=cell
     el.style.left=((cell%8)+.5)*12.5+'%'
-    el.style.top=(Math.floor(cell/8)+.5)*100/7+'%'
+    el.style.top=(Math.floor(cell/8)+.5)*100/ROWS+'%'
   }
   function paint(el,disc){
     el.dataset.family=disc.family
@@ -236,7 +236,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     opening=motion(1100,ms=>{
       if(ms===1100)return reveal()
       elements.forEach((el,i)=>{
-        const delay=(6-Math.floor(i/8))*60+Math.floor(i%8/2)*15
+        const delay=(ROWS-1-Math.floor(i/8))*60+Math.floor(i%8/2)*15
         const rise=Math.min(1,Math.max(0,(ms-delay)/150))
         const settle=Math.min(1,Math.max(0,(ms-920+delay*.65)/180))
         const bounce=Math.sin(Math.PI*settle)
@@ -272,7 +272,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       return
     }
     rowLane.hidden=colLane.hidden=false
-    rowLane.style.top=Math.floor(cell/8)*100/7+'%'
+    rowLane.style.top=Math.floor(cell/8)*100/ROWS+'%'
     colLane.style.left=(cell%8)*12.5+'%'
   }
   function lit(cell){
@@ -289,7 +289,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     const r=board.getBoundingClientRect()
     if(x<r.left||x>r.right||y<r.top||y>r.bottom)return null
     const col=Math.min(7,Math.floor((x-r.left)/r.width*8))
-    const row=Math.min(6,Math.floor((y-r.top)/r.height*7))
+    const row=Math.min(ROWS-1,Math.floor((y-r.top)/r.height*ROWS))
     return row*8+col
   }
   function clearAssistTimer(){
@@ -313,7 +313,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     }
     const r=board.getBoundingClientRect()
     const cw=r.width/8
-    const ch=r.height/7
+    const ch=r.height/ROWS
     const orow=Math.floor(hold.origin/8)
     const ocol=hold.origin%8
     const ox=r.left+(ocol+.5)*cw
@@ -357,7 +357,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
           if(Math.floor(cand/8)===orow) adj=cand
         }else if(Math.abs(tdy)>=2*Math.abs(tdx)){
           const cand=hold.origin+8*Math.sign(tdy)
-          if(cand>=0 && cand<56) adj=cand
+          if(cand>=0 && cand<ROWS*COLS) adj=cand
         }
         if(adj!==null) return {dest:adj,outside:false,assisted:true}
       }
@@ -500,7 +500,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       if(e.key==='ArrowLeft'){if(focusCell%8>0) focusCell-=1;moved=true}
       else if(e.key==='ArrowRight'){if(focusCell%8<7) focusCell+=1;moved=true}
       else if(e.key==='ArrowUp'){if(focusCell>=8) focusCell-=8;moved=true}
-      else if(e.key==='ArrowDown'){if(focusCell<48) focusCell+=8;moved=true}
+      else if(e.key==='ArrowDown'){if(focusCell<(ROWS-1)*COLS) focusCell+=8;moved=true}
       if(moved){
         elements.forEach(el=>el.classList.remove('focus'))
         elements[focusCell].classList.add('focus')
@@ -523,7 +523,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       if(e.key==='ArrowLeft'&&next%8>0) next-=1
       else if(e.key==='ArrowRight'&&next%8<7) next+=1
       else if(e.key==='ArrowUp'&&next>=8) next-=8
-      else if(e.key==='ArrowDown'&&next<48) next+=8
+      else if(e.key==='ArrowDown'&&next<(ROWS-1)*COLS) next+=8
       if(next!==hold.kdest){
         const origin=hold.origin
         if(Math.floor(next/8)===Math.floor(origin/8)||next%8===origin%8){
@@ -654,15 +654,15 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
         if(cell!==group.created) cleared.add(cell)
       }
     }
-    const nextElements=new Array(56)
+    const nextElements=new Array(ROWS*COLS)
     const moves=[]
     for(let col=0;col<8;col++){
       const kept=[]
-      for(let r=0;r<7;r++){
+      for(let r=0;r<ROWS;r++){
         const cell=r*8+col
         if(!cleared.has(cell)) kept.push({el:elements[cell],oldRow:r})
       }
-      const empty=7-kept.length
+      const empty=ROWS-kept.length
       kept.forEach((item,k)=>{
         const newRow=empty+k
         const cell=newRow*8+col
@@ -672,7 +672,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       for(let row=empty-1;row>=0;row--){
         const cell=row*8+col
         const el=token(wave.board[cell],cell)
-        el.style.top=(row-empty+.5)*100/7+'%'
+        el.style.top=(row-empty+.5)*100/ROWS+'%'
         el.offsetTop
         nextElements[cell]=el
         moves.push({el,cell,distance:empty})
@@ -759,8 +759,8 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     panel.remove()
     panel=null
     play.inert=false
-    const header=container.querySelector('.m3-top')
-    if(header) header.inert=false
+    const header=container.querySelectorAll('.m3-top,.shell-utilities')
+    header.forEach(h=>{h.inert=false})
   }
   function presentLoss(host,replay){
     // Levels uses the same fail cue, banner keyframes and near-miss cue.
@@ -815,8 +815,8 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       ${won?'<button class="action" disabled>Next</button>':''}
       <button class="action alt" data-action="home">Home</button>
     </div>`
-    const header=container.querySelector('.m3-top')
-    if(header) header.inert=true
+    const header=container.querySelectorAll('.m3-top,.shell-utilities')
+    header.forEach(h=>{h.inert=true})
     const host=container.closest('#app')??container
     const replay=panel.querySelector('[data-m3="replay"]')
     replay.addEventListener('click',()=>{

@@ -42,10 +42,10 @@
   100%{transform:translateX(110%);opacity:0}
 }
 .m3.still .m3-frame.well::before,.m3.still .m3-frame.well::after,.m3.still .m3-gloss:before{animation:none!important}
-.m3-board{position:relative;aspect-ratio:8/7;border-radius:2cqw;overflow:hidden;cursor:grab;touch-action:none;background:conic-gradient(#102d62 25%,#0b2151 0 50%,#102d62 0 75%,#0b2151 0) 0 0/25% 28.57143%}
+.m3-board{position:relative;aspect-ratio:1;border-radius:2cqw;overflow:hidden;cursor:grab;touch-action:none;background:conic-gradient(#102d62 25%,#0b2151 0 50%,#102d62 0 75%,#0b2151 0) 0 0/25% 25%}
 .m3-board:focus-visible{outline:2px solid #afeaff}
 .m3-lane{position:absolute;background:#e5f5ff24;box-shadow:inset 0 0 0 1px #e4f4ff40;pointer-events:none}
-.m3-row{width:100%;height:calc(100% / 7)}.m3-col{width:12.5%;height:100%}
+.m3-row{width:100%;height:12.5%}.m3-col{width:12.5%;height:100%}
 .m3-token{position:absolute;pointer-events:none;translate:-50% -50%;width:11%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
   background:transparent url('../../art/match3-discs.png') no-repeat 0 0 / 500% 200%;
   box-shadow:0 .38cqw .48cqw #00031e99;
@@ -85,10 +85,10 @@
 /* AC39 / M3-15: one-time generic one-cell drag-gesture demo (no match spoilers). */
 .m3-hint,.m3-hint *{pointer-events:none}
 .m3-hint{position:absolute;inset:0;z-index:4}
-.m3-hint-start,.m3-hint-target{position:absolute;top:calc(300% / 7);width:12.5%;height:calc(100% / 7);border-radius:20%;box-sizing:border-box}
+.m3-hint-start,.m3-hint-target{position:absolute;top:37.5%;width:12.5%;height:12.5%;border-radius:20%;box-sizing:border-box}
 .m3-hint-start{left:37.5%;border:2px dashed #7af0ff;box-shadow:0 0 8px #00d9ff88}
 .m3-hint-target{left:50%;border:2px solid #ffd84a;background:#ffd84a1f;box-shadow:inset 0 0 8px #ffd84a55}
-.m3-hint-mover{position:absolute;left:37.5%;top:calc(300% / 7);width:12.5%;height:calc(100% / 7);display:grid;place-items:center;
+.m3-hint-mover{position:absolute;left:37.5%;top:37.5%;width:12.5%;height:12.5%;display:grid;place-items:center;
   opacity:0;transform:translateX(0);animation:m3-hint-slide 1600ms cubic-bezier(.4,0,.2,1) 1 forwards}
 .m3-hint-disc{width:88%;aspect-ratio:1;border-radius:50%;opacity:.78;
   background:transparent url('../../art/match3-discs.png') no-repeat 0 0 / 500% 200%}

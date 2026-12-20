@@ -1,6 +1,6 @@
 // Match-3 rules engine. Pure and deterministic: randomness is injected.
 // See SPEC.md "Shared contract (S1)".
-export const ROWS=7
+export const ROWS=8
 export const COLS=8
 export const TARGET=600
 export const MOVES=20
@@ -9,7 +9,7 @@ export const WEIGHTS=Object.freeze([22,22,22,22,12])
 const CUMULATIVE=[22,44,66,88,100]
 const GOLD=4
 
-const valid=i=>Number.isInteger(i)&&i>=0&&i<56
+const valid=i=>Number.isInteger(i)&&i>=0&&i<ROWS*COLS
 
 const draw=rng=>{
   const x=rng()*100

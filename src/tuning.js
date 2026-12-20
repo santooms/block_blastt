@@ -13,10 +13,5 @@ export const initialLayout=Object.freeze({
   logo:{scale:100,x:0,y:-87,opacity:100},
   map:{scale:99,x:0,y:0,opacity:84},
   islands:{scale:90,x:0,y:0,opacity:100},
-  mapLogo:{scale:99,x:0,y:0,opacity:100},
-  home:{scale:100,x:0,y:-34,opacity:100},
-  sound:{scale:100,x:0,y:-34,opacity:100},
-  restart:{scale:100,x:0,y:-34,opacity:100},
-  best:{scale:100,x:0,y:16,opacity:100},
-  score:{scale:108,x:0,y:-3,opacity:100}
+  mapLogo:{scale:99,x:0,y:0,opacity:100}
 })

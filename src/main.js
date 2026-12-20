@@ -7,6 +7,7 @@ import {openMatch3,match3Button} from './match3/index.js'
 import {fmt,svg,btn,round,dimensions,piece,tile,sky,title} from './markup.js'
 import {downloadPoster,showPoster} from './poster.js'
 import {musicKey,musicModes,voiceKey,openedKey,loadSession} from './session.js'
+import {shellUtilities,fitShell,resetShell} from './shell.js'
 import {DRAG_HINT_KEY,M3_HINT_KEY,HINT_IDLE_MS,HINT_CLEANUP_MS,createHintStore,findBurstHint,mountBurstHint} from './hint.js'
 
 export function mount(root,platform,launch={}){
@@ -179,6 +180,7 @@ export function mount(root,platform,launch={}){
     m3=null
     poster=null
     view=name
+    resetShell(root)
     root.className=name
     if((name==='map' || name==='home') && weakDevice) root.classList.add('still')
     root.innerHTML=sky(name)+html
@@ -206,8 +208,10 @@ export function mount(root,platform,launch={}){
     platform.addUpdateCheck?.(root,clock)
   }
   function match3(){
-    screen('match3',`<section class="m3"><header class="m3-top">${round('home','Home')}<strong class="level-title">LEVEL 1</strong><div class="m3-tools">${sound()}${round('restart','Restart')}</div></header></section>`)
+    screen('match3',`<section class="m3 game-shell" data-has-tray="false">${shellUtilities({home:round('home','Home'),brand:'match3',tools:sound()+round('restart','Restart'),toolsClass:'m3-tools'})}<header class="m3-top"><strong class="level-title">LEVEL 1</strong></header></section>`)
+    root.classList.add('game-screen')
     m3=openMatch3(find('.m3'),{createAudio:platform.createAudio,sound:endless.sound,voice,reducedMotion:reducedMotion.matches,still:weakDevice,clock,hint:m3Hint})
+    fitShell(root)
   }
   function map(){
     const next=campaign.passed.indexOf(false)
@@ -266,14 +270,11 @@ export function mount(root,platform,launch={}){
   }
   function play(name,intro=false){
     const isLevel=name==='level'
-    screen(name,`<section class="play">
-      <header>${round('home','Home')}
-      ${isLevel?'<strong class="level-title">Level '+level.id+'</strong>':
-        '<small>'+svg('crown')+svg('crown')+' <span id="best"></span></small><strong id="score"><span></span><i aria-hidden="true"></i></strong>'}
-      ${sound()}${round('restart','Restart')}
-      ${isLevel?'<div class="progress">Lines <b id="line-progress"></b><div class="meter"></div></div>':''}</header>
+    screen(name,`<section class="play game-shell" data-has-tray="true">${shellUtilities({home:round('home','Home'),brand:'burst',tools:sound()+round('restart','Restart')})}<header>${isLevel?'<strong class="level-title">Level '+level.id+'</strong>':
+        '<small>'+svg('crown')+svg('crown')+' <span id="best"></span></small><strong id="score"><span></span><i aria-hidden="true"></i></strong>'}${isLevel?'<div class="progress">Lines <b id="line-progress"></b><div class="meter"></div></div>':''}</header>
       <div class="well"><div id="board"></div><div id="overlay"></div><div class="projection"></div></div>
       <div class="tray"></div></section>`)
+    root.classList.add('game-screen')
     paint(!current().over,true)
     connect()
     if(!isLevel) firstEndless=false
@@ -296,17 +297,12 @@ export function mount(root,platform,launch={}){
     if(view==='level'){
       find('#line-progress').textContent=s.lines+' / '+s.target
       find('.meter').innerHTML=Array.from({length:s.target},(_,i)=>'<i class="'+(i<s.lines?'full':'')+'"></i>').join('')
+      fitShell(root)
     }
     else{
       find('#score span').textContent=fmt(s.score)
       find('#best').textContent=fmt(s.best)
-      const width=find('#board').offsetWidth
-      for(const [selector,ratio] of [['#score',.39],['small',.16]]){
-        const label=find(selector)
-        label.style.removeProperty('font-size')
-        const max=selector==='small' && label.offsetTop>0.55*label.parentElement.clientHeight ? width*.28 : width*ratio
-        if(label.scrollWidth>max) label.style.fontSize=parseFloat(getComputedStyle(label).fontSize)*max/label.scrollWidth+'px'
-      }
+      fitShell(root)
       maskScore(find('#score'))
     }
     find('#board').innerHTML=s.board.map(c=>'<div>'+tile(c)+'</div>').join('')
@@ -907,9 +903,15 @@ export function mount(root,platform,launch={}){
     cancel()
     silence()
     if(find('#board')) paint()
+    else fitShell(root)
     connect()
   }
   listen(window,'resize',resize)
+  document.fonts?.ready?.then(()=>{
+    if(disposed || !find('.game-shell')) return
+    fitShell(root)
+    if(view==='endless' && find('#score')) maskScore(find('#score'))
+  })
   listen(window,'blur',cancel)
   let density
   function watch(){
