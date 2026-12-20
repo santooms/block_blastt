@@ -4,6 +4,22 @@ import {createPlatform} from './platform.js'
 
 // The Android bundler injects the native adapter and removes the browser-only branch.
 const platform=import.meta.android?createAndroidPlatform():createPlatform()
+// AC37: offer a newly installed version without forcing it. Later keeps playing this version.
+function offerUpdate(){
+  if(document.querySelector('.update-offer')) return
+  const offer=document.createElement('div')
+  offer.className='update-offer'
+  offer.setAttribute('role','status')
+  offer.innerHTML='<p>New update available</p><div><button class="action" data-update="now">Update</button>'+
+    '<button class="action alt" data-update="later">Later</button></div>'
+  offer.onclick=e=>{
+    const choice=e.target.closest('[data-update]')?.dataset.update
+    if(choice==='now') location.reload()
+    else if(choice==='later') offer.remove()
+  }
+  document.body.append(offer)
+}
+addEventListener('burst-update',offerUpdate)
 if(!import.meta.desktop) platform.registerOffline?.()
 
 const intro=document.querySelector('#intro')
