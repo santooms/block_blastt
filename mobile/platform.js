@@ -35,17 +35,8 @@ function addPrivacy(root){
 }
 
 function connect(skip){
-  let resumeIntro=false
-  App.addListener('pause',()=>{
-    const video=document.querySelector('#intro video')
-    if(video && !video.paused){resumeIntro=true;video.pause()}
-    window.dispatchEvent(new Event('pagehide'))
-  })
-  App.addListener('resume',()=>{
-    window.dispatchEvent(new Event('pageshow'))
-    if(resumeIntro) document.querySelector('#intro video')?.play().catch(skip)
-    resumeIntro=false
-  })
+  App.addListener('pause',()=>window.dispatchEvent(new Event('pagehide')))
+  App.addListener('resume',()=>window.dispatchEvent(new Event('pageshow')))
   App.addListener('backButton',()=>{
     const dialog=document.querySelector('dialog[open]')
     if(dialog) return dialog.close()

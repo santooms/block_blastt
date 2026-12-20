@@ -18,7 +18,15 @@ export async function browserTest(t,options={}){
 }
 
 // Follow the actual launch controls even with a paused animation clock.
-export async function skipIntro(page){
-  await page.getByRole('button',{name:'Play intro',exact:true}).click()
-  await page.getByRole('button',{name:'Skip intro',exact:true}).click()
+export async function skipIntro(page,method='click'){
+  const button=page.locator('#intro')
+  for(const name of ['Skip intro','Skip transition']){
+    if(await button.evaluateAll(nodes=>nodes[0]?.getAttribute('aria-label'))!==name) continue
+    try { await button[method]() }
+    catch(error){
+      if(await button.count()) throw error
+    }
+  }
+  await button.waitFor({state:'detached'})
+  await page.getByRole('button',{name:'Endless',exact:true}).waitFor()
 }

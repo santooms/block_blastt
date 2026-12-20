@@ -26,11 +26,11 @@ The panel is available in the browser and Windows development window only. After
 
 Choose **UI layout** and pick a visible element to tune its scale, X and Y offsets and opacity. The list updates as you navigate. **Reset item** restores just that element. **Save JSON** includes layout overrides.
 
-Other groups include Audio, Motion, Lighting, Scale and Particles. Music plays on Home and the map after a game interaction. The speaker and reduced-motion preference still apply. Continuous changes appear live. In Endless or a level, select **Motion** or **Particles** to preview a placement, clear or combo without changing your run. Hiding the panel cancels the preview. Reset a group or all controls to compare with defaults. **Save JSON** downloads the current values for reference. Reloading resets tuning and keeps your game saves.
+Other groups include Audio, Motion, Lighting, Scale and Particles. Music plays only on Home and the map. The speaker and reduced-motion preference still apply. Continuous changes appear live. In Endless or a level, select **Motion** or **Particles** to preview a placement, clear or combo without changing your run. Hiding the panel cancels the preview. Reset a group or all controls to compare with defaults. **Save JSON** downloads the current values for reference. Reloading resets tuning and keeps your game saves.
 
 ## Play and resume
 
-- Tap anywhere when **Tap to Start** appears on the opening screen to play the 3-second intro and 10-second transition with sound. Tap again during either clip to skip directly to the menu. The audio fades over the last 1.5 seconds. Returning Home goes straight to the menu.
+- The 3-second intro and 10-second transition play automatically. Tap anywhere to skip the current video. Two quick taps skip both. Android plays both with sound. On web and desktop, videos start muted unless you tap to skip the intro, which enables sound for the transition. Its audio fades over the final 1.5 seconds. Returning Home goes straight to the menu.
 - Drag with a mouse or finger. The touch preview floats above your finger. Lit lines show what will clear. Try any piece. Invalid drops return to the tray.
 - Endless opens with two three-cell bars and a pair that can fill a line together. Below 600 points, refills use simple shapes. Below 1,250, the game replaces pieces that cannot fit when a regular shape can play. From 1,250 the game still rescues blocked deals. Each refill prioritizes an immediate clear if possible, favoring multi-line scores and nearly finished lines. Otherwise it looks for a piece that can leave a single hole.
 - New games have no single-cell pieces. At 600 points and above, a fresh Endless tray can include one two- or three-cell diagonal in either direction. It must be able to clear a line immediately or be the only type of piece that fits. The game checks this when dealing, so later moves can change what fits.
@@ -38,13 +38,13 @@ Other groups include Audio, Motion, Lighting, Scale and Particles. Music plays o
 - Home preserves unfinished games. Leaving finished Endless results through Home prepares a fresh run with your best intact. Reloading first keeps the results available through Endless.
 - Endless results offer **Share Score** for direct download on wide, fine-pointer screens. Narrow screens or a coarse primary pointer get **Share Score** via native file sharing when supported. Otherwise press and hold the poster for browser options or tap **Save image**. Canceling the sheet skips the download. [AC12](SPEC.md#continuity-and-offline-use) defines the common latest-score image.
 - Existing 15-level saves carry forward. The first five levels open with interlocking pieces. Levels have line targets and unlimited retries. Drag, swipe or use the mouse wheel to browse the map. Resume continues the one active challenge. Choosing a different unlocked level replaces it.
-- The music note cycles through full volume, half volume and off on Home and the map. Hovering an unlocked stage or focusing it with the keyboard gives a short sound cue. Tapping a locked stage flashes its lock and plays a rejection sound. Gameplay has effects only. The speaker mutes game music and effects. The opening sequence has its own audio. Music starts after an interaction in the menu or map. The system reduced-motion preference limits animation. Touch controls give immediate press feedback and a brief burst on activation.
+- The music note cycles through full volume, half volume and off on Home and the map. Hovering an unlocked stage or focusing it with the keyboard gives a short sound cue. Tapping a locked stage flashes its lock and plays a rejection sound. Gameplay has effects only. The speaker mutes game music and effects. The opening sequence has its own audio. Music starts when Home appears on Android or after a video skip. If you let both videos finish on web or desktop, music starts on your first interaction. The system reduced-motion preference limits animation. Touch controls give immediate press feedback and a brief burst on activation.
 
 ## UI contract
 
 | Surface | Hooks and actions |
 | --- | --- |
-| Launch | `#intro` covers the screen. Its accessible name changes from Play intro to Skip intro during playback. |
+| Launch | `#intro` covers the screen. Its accessible name changes from Skip intro to Skip transition during playback. |
 | Entry | `#app`, Endless, Levels, Music on/half/off, Sound on/off |
 | Map | `.islands`, Level 1 through Level 50, Play Level N or Resume, Home |
 | Play | `#board` is the 8×8 hit surface. `#overlay` and `.projection` share its bounds. Tray slots use `data-slot` values 0–2. Home, sound and Restart remain available. |

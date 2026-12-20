@@ -287,6 +287,13 @@ export function createAudio(extend){
   const api={
     play,
     menu,
+    prime(){
+      if(disposed) return
+      try {
+        if(!context) ({context,effects:output}=acquireMixer())
+        if(context.state==='suspended') context.resume().catch(()=>{})
+      } catch {}
+    },
     intro(){
       withAudio(now=>{
         stop()

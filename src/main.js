@@ -161,7 +161,7 @@ function usable(state){
   return !line.some(i=>line.every(j=>state.board[i*8+j])||line.every(j=>state.board[j*8+i]))
 }
 
-export function mount(root,platform){
+export function mount(root,platform,launch={}){
   const {storage}=platform
   const musicKey='burst-grid.music.v1'
   const musicModes=['on','half','off']
@@ -190,7 +190,8 @@ export function mount(root,platform){
   const campaign=loadLevels(storage)??{version:1,passed:Array(LEVELS.length).fill(false),active:null}
   let level=restoreCampaign(campaign)
   let view,drag,fx,reveal,hidden=false,disposed=false
-  const uiAudio=platform.createAudio()
+  const uiAudio=launch.audio ?? platform.createAudio()
+  hidden=Boolean(launch.hidden)
   let unlocked=false, grab=null
   let m3=null
   function syncAudio(){
@@ -199,7 +200,11 @@ export function mount(root,platform){
     uiAudio.menu?.(enabled && bgm!=='off' && (view==='home'||view==='map'),bgm==='half' ? .5 : 1)
   }
   function unlock(){
-    if(hidden || unlocked) return
+    if(hidden || root.inert) return
+    if(unlocked){
+      if(endless.sound) uiAudio.prime?.()
+      return
+    }
     unlocked=true
     syncAudio()
   }
@@ -1019,6 +1024,11 @@ export function mount(root,platform){
     else{resize();m3?.resume()}
   })
   home()
+  launch.onReady?.(()=>{
+    if(disposed) return
+    unlocked=true
+    syncAudio()
+  })
   return ()=>{
     routes?.disconnect()
     disposed=true

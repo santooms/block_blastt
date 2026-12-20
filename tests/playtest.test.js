@@ -1,12 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {browserTest} from '../fixtures.js'
+import {browserTest,skipIntro} from '../fixtures.js'
 
 test('playtest controls survive navigation and leave the board and save intact',async t=>{
   const {page,url}=await browserTest(t,{hasTouch:true,viewport:{width:360,height:640}})
   await page.goto(url+'?debug')
-  await page.locator('#intro').tap()
-  await page.locator('#intro').tap()
+  await skipIntro(page,'tap')
   const panel=page.locator('#playtest')
   const group=panel.locator('select')
   const slider=name=>panel.getByRole('slider',{name})
@@ -41,8 +40,7 @@ test('playtest controls survive navigation and leave the board and save intact',
 test('playtest title drags with touch and mouse and stays within the viewport',async t=>{
   const {page,url,context}=await browserTest(t,{hasTouch:true,viewport:{width:390,height:844}})
   await page.goto(url+'?debug')
-  await page.locator('#intro').tap()
-  await page.locator('#intro').tap()
+  await skipIntro(page,'tap')
   const panel=page.locator('#playtest')
   const handle=panel.locator('strong')
   const start=await handle.boundingBox()
@@ -77,8 +75,7 @@ test('UI layout follows the screen and isolates element overrides',async t=>{
   const {page,url}=await browserTest(t,{hasTouch:true,viewport:{width:579,height:947},reducedMotion:'reduce'})
   page.setDefaultTimeout(4000)
   await page.goto(url+'?debug')
-  await page.locator('#intro').tap()
-  await page.locator('#intro').tap()
+  await skipIntro(page,'tap')
   const panel=page.locator('#playtest')
   await panel.getByLabel('Parameter group').selectOption('layout')
   const picker=panel.getByLabel('UI element')
@@ -135,8 +132,7 @@ test('Motion and Particles previews render real bursts without consuming game st
   await page.clock.install({time:new Date('2026-01-01T00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-01T00:01Z'))
   await page.goto(url+'?debug')
-  await page.locator('#intro').click()
-  await page.locator('#intro').click()
+  await skipIntro(page,'click')
   const panel=page.locator('#playtest')
   const group=panel.getByLabel('Parameter group')
   const preview=name=>panel.getByRole('button',{name:'Preview '+name,exact:true})

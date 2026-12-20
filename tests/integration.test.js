@@ -298,3 +298,102 @@ for(const id of [15,50])test('AC14/15 resume and finish campaign stage '+id,asyn
     assert.equal(await page.locator('.level-title').textContent(),'Level 16')
   }
 })
+
+
+test('Level 1 keeps a separate dimmer through the win reveal',async t=>{
+  const moves=solution(LEVELS[0])
+  let run=startLevel(1)
+  let last
+  for(const move of moves){
+    const next=playLevel(run,...move)
+    assert.ok(next)
+    if(next.run.status==='won'){
+      last=move
+      break
+    }
+    run=next.run
+  }
+  assert.ok(last)
+  const {page,url}=await browserTest(t,{viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'no-preference'})
+  await page.clock.install({time:new Date('2025-01-01T12:00Z')})
+  await page.addInitScript(({key,moves,runLayout,count})=>localStorage.setItem(key,JSON.stringify({
+    version:1,passed:Array(count).fill(false),active:{id:1,layout:runLayout,moves}
+  })),{key:levels,runLayout:4,count:LEVELS.length,moves:run.moves})
+  await page.goto(url)
+  await skipIntro(page)
+  await click(page,'Levels')
+  await click(page,'Resume')
+  const [slot,row,col]=last
+  const cells=SHAPES[run.tray[slot].shape]
+  const center=axis=>Math.max(...cells.map(c=>c[axis]))/2
+  await drag(page,slot,row+center(0),col+center(1))
+  const shade=page.locator('.shade[data-outcome=won]')
+  assert.equal(await shade.locator('h2').textContent(),'Level passed!')
+  const states=await shade.evaluate(async el=>{
+    const sample=()=>{
+      const dim=getComputedStyle(el,'::before')
+      return {
+        content:dim.content,position:dim.position,inset:dim.inset,
+        z:dim.zIndex,pointer:dim.pointerEvents,layer:dim.transform!=='none',
+        gradient:dim.backgroundImage.startsWith('radial-gradient('),
+        single:getComputedStyle(el).backgroundImage==='none'
+      }
+    }
+    const before=sample()
+    for(const animation of el.getAnimations()) animation.finish()
+    await Promise.resolve()
+    return [before,sample(),el.classList.contains('presented')]
+  })
+  const expected={content:'""',position:'absolute',inset:'0px',z:'-2',pointer:'none',
+    layer:true,gradient:true,single:true}
+  assert.deepEqual(states,[expected,expected,true])
+})
+
+test('The final level keeps a separate dimmer through the completion reveal',async t=>{
+  const moves=solution(LEVELS[LEVELS.length-1])
+  let run=startLevel(LEVELS.length)
+  let last
+  for(const move of moves){
+    const next=playLevel(run,...move)
+    assert.ok(next)
+    if(next.run.status==='won'){
+      last=move
+      break
+    }
+    run=next.run
+  }
+  assert.ok(last)
+  const {page,url}=await browserTest(t,{viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'no-preference'})
+  await page.clock.install({time:new Date('2025-01-01T12:00Z')})
+  await page.addInitScript(({key,moves,count})=>localStorage.setItem(key,JSON.stringify({
+    version:1,passed:Array(count).fill(true).map((v,i)=>i<count-1),active:{id:count,moves}
+  })),{key:levels,count:LEVELS.length,moves:run.moves})
+  await page.goto(url)
+  await skipIntro(page)
+  await click(page,'Levels')
+  await click(page,'Resume')
+  const [slot,row,col]=last
+  const cells=SHAPES[run.tray[slot].shape]
+  const center=axis=>Math.max(...cells.map(c=>c[axis]))/2
+  await drag(page,slot,row+center(0),col+center(1))
+  const shade=page.locator('.shade[data-outcome=complete]')
+  assert.equal(await shade.locator('h2').textContent(),'Campaign complete!')
+  const states=await shade.evaluate(async el=>{
+    const sample=()=>{
+      const dim=getComputedStyle(el,'::before')
+      return {
+        content:dim.content,position:dim.position,inset:dim.inset,
+        z:dim.zIndex,pointer:dim.pointerEvents,layer:dim.transform!=='none',
+        gradient:dim.backgroundImage.startsWith('radial-gradient('),
+        single:getComputedStyle(el).backgroundImage==='none'
+      }
+    }
+    const before=sample()
+    for(const animation of el.getAnimations()) animation.finish()
+    await Promise.resolve()
+    return [before,sample(),el.classList.contains('presented')]
+  })
+  const expected={content:'""',position:'absolute',inset:'0px',z:'-2',pointer:'none',
+    layer:true,gradient:true,single:true}
+  assert.deepEqual(states,[expected,expected,true])
+})
