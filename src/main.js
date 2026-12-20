@@ -7,10 +7,18 @@ import {openMatch3,match3Button} from './match3/index.js'
 import {fmt,svg,btn,round,dimensions,piece,tile,sky,title} from './markup.js'
 import {downloadPoster,showPoster} from './poster.js'
 import {musicKey,musicModes,openedKey,loadSession} from './session.js'
+import {DRAG_HINT_KEY,M3_HINT_KEY,HINT_IDLE_MS,HINT_CLEANUP_MS,createHintStore,findBurstHint,mountBurstHint} from './hint.js'
 
 export function mount(root,platform,launch={}){
   const {storage}=platform
+  const clock=launch.clock ?? window
   let {bgm,endless,firstEndless,campaign,level}=loadSession(storage)
+  const dragHint=createHintStore(storage,DRAG_HINT_KEY)
+  const m3Hint=createHintStore(storage,M3_HINT_KEY)
+  let openedBefore=false
+  try { openedBefore=storage.getItem(openedKey)==='yes' } catch {}
+  const hasProgress=endless.best>0 || endless.score>0 || endless.board.some(Boolean) || campaign.passed.some(Boolean)
+  if(hasProgress || (dragHint.read()===null && openedBefore)) dragHint.markDone()
   const musicIcon=()=>bgm==='off'?'quiet':'music'
   const musicButton=()=>round('music','Music '+bgm,musicIcon())
   let view,drag,fx,reveal,hidden=false,disposed=false
@@ -46,6 +54,43 @@ export function mount(root,platform,launch={}){
     saveLevels(storage,{...campaign,active})
   }
   if(campaign.active && !level) saveLevels(storage,{...campaign,active:null})
+  let hintTimer=null, hintHideTimer=null, hintNode=null
+  function cancelHint(){
+    if(hintTimer!==null){ clock.clearTimeout(hintTimer); hintTimer=null }
+    if(hintHideTimer!==null){ clock.clearTimeout(hintHideTimer); hintHideTimer=null }
+    hintNode?.remove()
+    hintNode=null
+  }
+  function scheduleBurstHint(delayMs){
+    cancelHint()
+    if(!dragHint.shouldShow() || hidden || disposed || drag || find('.shade')) return
+    const s=current()
+    if(!s || s.over) return
+    const moveOne=view==='endless' ? (s.score===0 && !s.board.some(Boolean)) : (view==='level' && s.moves.length===0)
+    if(!moveOne) return
+    hintTimer=clock.setTimeout(()=>{
+      hintTimer=null
+      if(disposed || hidden || drag || find('.shade') || (view!=='endless' && view!=='level')) return
+      if(!dragHint.shouldShow()) return
+      const state=current()
+      if(!state || state.over) return
+      const stillMoveOne=view==='endless' ? (state.score===0 && !state.board.some(Boolean)) : state.moves.length===0
+      if(!stillMoveOne) return
+      const target=findBurstHint(state,preview)
+      if(!target) return
+      const staticMode=reducedMotion.matches || weakDevice
+      hintNode=mountBurstHint(root,target,{staticMode})
+      if(!hintNode) return
+      dragHint.markShown()
+      if(!staticMode){
+        hintHideTimer=clock.setTimeout(()=>{
+          hintHideTimer=null
+          hintNode?.remove()
+          hintNode=null
+        },HINT_CLEANUP_MS)
+      }
+    },delayMs)
+  }
   let rollFrame,notice
   // Rasterize only the settled number. Keep the strip mounted across rolls.
   function maskScore(score){
@@ -101,6 +146,7 @@ export function mount(root,platform,launch={}){
     tick()
   }
   function silence(){
+    cancelHint()
     settle()
     finishRoll()
     notice?.remove()
@@ -153,7 +199,7 @@ export function mount(root,platform,launch={}){
   }
   function match3(){
     screen('match3',`<section class="m3"><header class="m3-top">${round('home','Home')}<strong class="level-title">LEVEL 1</strong><div class="m3-tools">${sound()}${round('restart','Restart')}</div></header></section>`)
-    m3=openMatch3(find('.m3'),{createAudio:platform.createAudio,sound:endless.sound,reducedMotion:reducedMotion.matches,still:weakDevice})
+    m3=openMatch3(find('.m3'),{createAudio:platform.createAudio,sound:endless.sound,reducedMotion:reducedMotion.matches,still:weakDevice,clock,hint:m3Hint})
   }
   function map(){
     const next=campaign.passed.indexOf(false)
@@ -225,6 +271,10 @@ export function mount(root,platform,launch={}){
     if(!isLevel) firstEndless=false
     if(intro && !current().over && !reducedMotion.matches) fx?.intro?.(tile)
     persist()
+    if(!current().over){
+      const willIntro=Boolean(intro && !current().over && !reducedMotion.matches && fx?.intro)
+      scheduleBurstHint((willIntro?1200:0)+HINT_IDLE_MS)
+    }
     if(current().over){
       results()
       if(!isLevel) celebrate()
@@ -261,6 +311,8 @@ export function mount(root,platform,launch={}){
   }
   function modal(html){
     cancel()
+    cancelHint()
+    m3?.cancelHint?.()
     find('.play,.m3').inert=true
     root.insertAdjacentHTML('beforeend',`<section class="shade"><div role="dialog" aria-modal="true">${html}</div></section>`)
     const shade=find('.shade')
@@ -393,6 +445,7 @@ export function mount(root,platform,launch={}){
   // Exercise the real scoring and effect paths on an isolated example board.
   // A spare piece prevents a refill and keeps the live deal stream untouched.
   listen(root,'playtest-preview',({detail})=>{
+    cancelHint()
     if(detail==='cancel')return fx?.cancelPreview?.()
     if(!fx || hidden || drag || !find('#board') || find('.shade') || current().over)return
     if(!['placement','clear','combo'].includes(detail))return
@@ -407,10 +460,11 @@ export function mount(root,platform,launch={}){
     const {event}=place(demo,0,4,2,()=>0)
     fx.play({...event,color:piece.color,preview:true,tile})
   })
-  listen(root,'pointerdown',()=>fx?.cancelPreview?.())
+  listen(root,'pointerdown',()=>{fx?.cancelPreview?.();cancelHint()})
   listen(root,'keydown',()=>fx?.cancelPreview?.())
   listen(root,'pointerdown',unlock)
   listen(window,'keydown',unlock)
+  listen(window,'keydown',cancelHint)
   listen(root,'click',e=>{
     // Disabled stage buttons pass pointer events to their island. Native
     // scrolling and captured map drags do not click the island.
@@ -530,6 +584,7 @@ export function mount(root,platform,launch={}){
   // has travelled far enough to distinguish a grab from a stage click.
   let glide,velocity=0
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+  reducedMotion.addEventListener?.('change',cancelHint,{signal:lifetime.signal})
   function stopGlide(){
     cancelAnimationFrame(glide)
     velocity=0
@@ -742,6 +797,8 @@ export function mount(root,platform,launch={}){
     finishRoll()
     const result=challenge?playLevel(level,...drop):place(endless,...drop,Math.random)
     if(!result) return
+    cancelHint()
+    dragHint.markDone()
     if(challenge){
       level=result.run
       if(level.status==='won') campaign.passed[level.id-1]=true

@@ -740,3 +740,25 @@ button.pressed:enabled{filter:brightness(1.32) saturate(1.2)}
 @media (max-width:420px) and (max-height:760px){
   .privacy-link{left:max(4px,env(safe-area-inset-left));bottom:max(4px,env(safe-area-inset-bottom));padding:0 7px;font-size:11px}
 }
+
+/* AC39: one-time first-move visual drag hint (Burst Grid). */
+.drag-hint,.drag-hint *{pointer-events:none}
+.drag-hint{position:fixed;inset:0;z-index:4;overflow:hidden}
+.drag-hint-start,.drag-hint-target{position:fixed;border-radius:10px;box-sizing:border-box}
+.drag-hint-start{border:2.5px dashed #7af0ff;box-shadow:0 0 12px #00d9ff88}
+.drag-hint-target{border:2.5px solid #ffd84a;background:#ffd84a22;box-shadow:inset 0 0 10px #ffd84a66,0 0 10px #ffd84a88}
+.drag-hint-path{position:fixed;inset:0;width:100%;height:100%;overflow:visible}
+.drag-hint-path line{stroke:#7af0ff;stroke-width:3;stroke-linecap:round;stroke-dasharray:6 8;opacity:.75}
+.drag-hint-ghost{position:fixed;opacity:0;transform:translate(0,0);animation:drag-hint-glide 1600ms cubic-bezier(.35,.05,.25,1) 1 forwards}
+.drag-hint-finger{position:fixed;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;
+  background:radial-gradient(circle,#ffffffea 0%,#7af0ffcc 45%,#00c8ff00 75%);
+  box-shadow:0 0 14px #7af0ffaa;opacity:0;transform:translate(0,0);
+  animation:drag-hint-glide 1600ms cubic-bezier(.35,.05,.25,1) 1 forwards}
+@keyframes drag-hint-glide{
+  0%{opacity:0;transform:translate(0,0)}
+  14%{opacity:.82;transform:translate(0,0)}
+  78%{opacity:.82;transform:translate(var(--dx),var(--dy))}
+  100%{opacity:0;transform:translate(var(--dx),var(--dy))}
+}
+.drag-hint.static *{animation:none!important}
+@media(prefers-reduced-motion:reduce){.drag-hint *{animation:none!important}}

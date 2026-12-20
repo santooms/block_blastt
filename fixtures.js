@@ -6,12 +6,19 @@ export function memory(){
   return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)}
 }
 export async function browserTest(t,options={}){
+  const {freshHints=false,...contextOptions}=options
   const server=await serve()
   t.after(()=>server.close())
   const url='http://127.0.0.1:'+server.address().port+'/game/'
   const browser=await chromium.launch(existsSync(chromium.executablePath())?{}:{channel:'chrome'})
   t.after(()=>browser.close())
-  const context=await browser.newContext(options)
+  const context=await browser.newContext(contextOptions)
+  if(!freshHints) await context.addInitScript(()=>{
+    try{
+      if(localStorage.getItem('burst-grid.drag-hint.v1')===null) localStorage.setItem('burst-grid.drag-hint.v1','done')
+      if(localStorage.getItem('burst-grid.m3-hint.v1')===null) localStorage.setItem('burst-grid.m3-hint.v1','done')
+    }catch{}
+  })
   await context.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort())
   const page=await context.newPage()
   return {page,context,url,browser}
