@@ -318,7 +318,7 @@ test('Level 1 keeps a separate dimmer through the win reveal',async t=>{
   await page.clock.install({time:new Date('2025-01-01T12:00Z')})
   await page.addInitScript(({key,moves,runLayout,count})=>localStorage.setItem(key,JSON.stringify({
     version:1,passed:Array(count).fill(false),active:{id:1,layout:runLayout,moves}
-  })),{key:levels,runLayout:3,count:LEVELS.length,moves:run.moves})
+  })),{key:levels,runLayout:4,count:LEVELS.length,moves:run.moves})
   await page.goto(url)
   await skipIntro(page)
   await click(page,'Levels')
