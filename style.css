@@ -849,6 +849,10 @@ button.pressed:enabled{filter:brightness(1.32) saturate(1.2)}
 #app.game-screen .m3-moves[data-left="1"] b{font-size:calc(var(--sub)*.57)}
 #app.game-screen .m3-moves.safe b{font-size:calc(var(--sub)*.5)}
 #app.game-screen .m3-moves.resolving b{font-size:calc(var(--unit-text)*.85)}
+#app.game-screen .m3-moves-val{height:auto}
+#app.game-screen .m3-moves-plus{font-size:calc(var(--sub)*.28);right:calc(100% + 3px);text-shadow:0 1px 2px #001546,0 0 4px #25fbaa88}
+#app.game-screen .m3-moves-glint{top:-.08em;right:-.22em;width:calc(var(--sub)*.26);height:calc(var(--sub)*.26);filter:drop-shadow(0 0 2px #fffc) drop-shadow(0 0 4px #47ffaa99)}
+#app.game-screen .m3-fly-plus{width:clamp(14px,calc(var(--sub)*.32),22px);height:clamp(14px,calc(var(--sub)*.32),22px);filter:drop-shadow(0 0 3px #fff)}
 /* The note stays inside the lower track and never grows the layout. */
 #app.game-screen .game-shell .m3-note{
   position:absolute;left:0;right:0;bottom:0;height:auto;max-height:var(--below);margin:0;

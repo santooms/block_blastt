@@ -1125,3 +1125,274 @@ test('M3-18 praise audio fires exact tiers including reduced motion and restart 
   const tiers=await page2.evaluate(()=>window.praiseArgs)
   assert.deepEqual(tiers.slice(0,4),['good','great','great','amazing'],'4-wave cascade tiers')
 })
+
+// One deterministic board where dragging the gold hourglass at 48 onto 49 makes a
+// single three-hourglass match with no cascade (verified against the engine).
+const GOLD=['mfnmfnsf','fnmnfgmm','ssfssmfs','msmfnnsg','ngsfgnfm','fgmmsfss','gmnsnmfm','nfnnssfm']
+const GOLD_VALUES=[0.05,0.25,0.05]
+
+async function dragNow(page,from,to){
+  const a=await centre(page,from)
+  const b=await centre(page,to)
+  await page.mouse.move(...a)
+  await page.mouse.down()
+  await page.mouse.move(...b,{steps:6})
+  await page.mouse.up()
+}
+
+const movesState=page=>page.evaluate(()=>{
+  const box=document.querySelector('.m3-moves')
+  const b=box.querySelector('b')
+  const plus=box.querySelector('.m3-moves-plus')
+  const glint=box.querySelector('.m3-moves-glint')
+  const sign=plus.querySelector('.m3-plus-sign')
+  const hud=getComputedStyle(box)
+  return {
+    left:box.dataset.left,
+    text:b.textContent,
+    color:getComputedStyle(b).color,
+    inline:b.style.cssText,
+    animation:hud.animationName,
+    shadow:hud.boxShadow,
+    plusOpacity:Number(getComputedStyle(plus).opacity),
+    plusText:plus.textContent,
+    plusFont:parseFloat(getComputedStyle(plus).fontSize),
+    signFont:sign?parseFloat(getComputedStyle(sign).fontSize):0,
+    glintOpacity:Number(getComputedStyle(glint).opacity),
+    bonus:(window.cues||[]).filter(name=>name==='m3Bonus').length
+  }
+})
+
+const greenish=colour=>{
+  const [r,g,b]=colour.match(/\d+/g).map(Number)
+  return g>r+40&&g>b
+}
+
+test('Moves relay 3 -> 4 hourglass refund runs red to green to yellow with a bigger +1, glint and bloom',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:GOLD,extra:{moves:4},values:GOLD_VALUES,seed:11})
+  await dragNow(page,48,49)
+
+  // Spent move lands red with the still, frameless moves box.
+  await page.clock.runFor(100)
+  const spent=await movesState(page)
+  assert.equal(spent.left,'3')
+  assert.equal(spent.text,'3')
+  assert.equal(spent.color,'rgb(255, 83, 103)')
+  assert.equal(spent.animation,'none','moves box must stay animation-free')
+  assert.equal(spent.shadow,'none','moves box must stay frameless')
+  assert.equal(spent.bonus,0)
+
+  // Relay swap and prism bloom peak.
+  await page.clock.runFor(630)
+  const peak=await movesState(page)
+  assert.equal(peak.left,'4')
+  assert.equal(peak.text,'4')
+  assert.ok(peak.plusOpacity>0.5,'prefix visible at peak, got '+peak.plusOpacity)
+  assert.equal(peak.plusText,'+1')
+  assert.ok(peak.signFont>peak.plusFont,`plus sign ${peak.signFont}px must beat the prefix ${peak.plusFont}px`)
+  assert.ok(greenish(peak.color),'digits green-dominant at peak, got '+peak.color)
+  assert.ok(peak.glintOpacity>0.1,'glint visible at peak, got '+peak.glintOpacity)
+  assert.equal(peak.bonus,1,'exactly one m3Bonus cue')
+
+  // Settles to the resting yellow with every inline override cleared.
+  await page.clock.runFor(570)
+  const settled=await movesState(page)
+  assert.equal(settled.left,'4')
+  assert.equal(settled.text,'4')
+  assert.equal(settled.color,'rgb(255, 210, 58)')
+  assert.equal(settled.plusOpacity,0)
+  assert.equal(settled.inline,'')
+  assert.equal(settled.bonus,1)
+})
+
+test('Moves relay 6 -> 7 hourglass refund runs yellow to green to white',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:GOLD,extra:{moves:7},values:GOLD_VALUES,seed:11})
+  await dragNow(page,48,49)
+
+  await page.clock.runFor(100)
+  const spent=await movesState(page)
+  assert.equal(spent.left,'6')
+  assert.equal(spent.color,'rgb(255, 210, 58)')
+
+  await page.clock.runFor(630)
+  const peak=await movesState(page)
+  assert.equal(peak.left,'7')
+  assert.ok(greenish(peak.color),'digits green-dominant at peak, got '+peak.color)
+  assert.equal(peak.plusText,'+1')
+
+  await page.clock.runFor(570)
+  const settled=await movesState(page)
+  assert.equal(settled.left,'7')
+  assert.equal(settled.color,'rgb(255, 255, 255)')
+  assert.equal(settled.plusOpacity,0)
+})
+
+test('Moves relay last-move save keeps Resolving until the hourglass lands, then green 1 settles red',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:GOLD,extra:{moves:1},values:GOLD_VALUES,seed:11})
+  await dragNow(page,48,49)
+
+  await page.clock.runFor(100)
+  const pending=await movesState(page)
+  assert.equal(pending.left,'0')
+  assert.equal(pending.text,'Resolving…')
+  assert.equal(pending.color,'rgb(255, 83, 103)')
+  assert.equal(pending.plusOpacity,0,'prefix stays hidden while the hourglass flies')
+  assert.equal(pending.bonus,0)
+
+  await page.clock.runFor(630)
+  const saved=await movesState(page)
+  assert.equal(saved.left,'1')
+  assert.equal(saved.text,'1')
+  assert.equal(saved.plusText,'+1')
+  assert.ok(saved.plusOpacity>0.5,'prefix visible after the save, got '+saved.plusOpacity)
+  assert.ok(greenish(saved.color),'digits green-dominant after the save, got '+saved.color)
+  assert.equal(saved.bonus,1)
+
+  await page.clock.runFor(570)
+  const rest=await movesState(page)
+  assert.equal(rest.left,'1')
+  assert.equal(rest.text,'1')
+  assert.equal(rest.color,'rgb(255, 83, 103)')
+})
+
+test('Moves relay keeps the +N prefix clear of the gold divider and digits at 360px',async t=>{
+  const page=await open(t)
+  await page.evaluate(()=>{
+    const box=document.querySelector('#m3host')
+    box.style.width='360px'
+    box.style.height='640px'
+  })
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:GOLD,extra:{moves:20},values:GOLD_VALUES,seed:11})
+  await dragNow(page,48,49)
+  await page.clock.runFor(730)
+  const r=await page.evaluate(()=>{
+    const rect=selector=>{
+      const box=document.querySelector(selector).getBoundingClientRect()
+      return {left:box.left,right:box.right}
+    }
+    return {
+      divider:rect('.m3-divider'),
+      plus:rect('.m3-moves-plus'),
+      digits:rect('.m3-moves b'),
+      moves:rect('.m3-moves'),
+      left:document.querySelector('.m3-moves').dataset.left,
+      text:document.querySelector('.m3-moves b').textContent
+    }
+  })
+  assert.equal(r.left,'20')
+  assert.equal(r.text,'20')
+  assert.ok(r.plus.left>=r.divider.right-0.5,`prefix left ${r.plus.left} overlaps divider right ${r.divider.right}`)
+  assert.ok(r.plus.right<=r.digits.left+2,`prefix right ${r.plus.right} clips digits left ${r.digits.left}`)
+  assert.ok(r.digits.right<=r.moves.right+1,`digits right ${r.digits.right} clips the moves box ${r.moves.right}`)
+})
+
+test('Moves relay reduced motion credits the hourglass at once with a static green +1',async t=>{
+  const page=await open(t,true)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:GOLD,extra:{moves:4},values:GOLD_VALUES,seed:11,reduced:true})
+  await dragNow(page,48,49)
+
+  await page.clock.runFor(20)
+  assert.equal(await page.locator('.m3-fly').count(),0,'reduced motion skips the flight')
+  const credited=await movesState(page)
+  assert.equal(credited.left,'4')
+  assert.equal(credited.plusText,'+1')
+  assert.ok(credited.plusOpacity>0.5,'static prefix shown, got '+credited.plusOpacity)
+  assert.ok(greenish(credited.color),'static green highlight, got '+credited.color)
+
+  await page.clock.runFor(400)
+  const settled=await movesState(page)
+  assert.equal(settled.left,'4')
+  assert.equal(settled.color,'rgb(255, 210, 58)')
+  assert.equal(settled.plusOpacity,0)
+  assert.equal(settled.inline,'')
+})
+
+test('Moves relay restart mid-refund clears the prefix, glint and inline styles with no late bump',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:GOLD,extra:{moves:4},values:GOLD_VALUES,seed:11})
+  await dragNow(page,48,49)
+
+  await page.clock.runFor(700)
+  const mid=await movesState(page)
+  assert.ok(mid.plusOpacity>0,'prefix is mid-flight before the restart')
+  assert.ok(mid.inline!=='','digits carry inline styles mid-flight')
+
+  await page.evaluate(()=>window.view.restart())
+  await page.clock.runFor(600)
+  const reset=await movesState(page)
+  assert.equal(reset.left,'20')
+  assert.equal(reset.plusText,'')
+  assert.equal(reset.plusOpacity,0)
+  assert.equal(reset.glintOpacity,0)
+  assert.equal(reset.inline,'')
+
+  await page.clock.runFor(900)
+  assert.equal((await movesState(page)).left,'20','no delayed +1 bump after restart')
+})
+
+test('Moves relay frame hitch on 0 -> 1 last-move save still commits the refund and settles red',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:GOLD,extra:{moves:1},values:GOLD_VALUES,seed:11})
+  await dragNow(page,48,49)
+
+  // Start the refund, then jump past the rest of its 440 ms motion in one frame.
+  await page.clock.runFor(650)
+  await page.clock.fastForward(500)
+  await page.clock.runFor(16)
+  const saved=await movesState(page)
+  assert.equal(saved.left,'1')
+  assert.equal(saved.text,'1')
+  assert.ok(!saved.text.includes('Resolving'),'refund must not strand Resolving…')
+  assert.equal(saved.bonus,1,'refund commits exactly once')
+  assert.equal(saved.color,'rgb(255, 83, 103)')
+  assert.equal(saved.plusOpacity,0)
+  assert.equal(saved.inline,'')
+})
+
+test('Moves relay reduced motion multi-wave refunds keep the later +1 until its own timer',async t=>{
+  const page=await open(t,true)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:GOLD,extra:{moves:4},values:[0.99,0.99,0.99,0.99],seed:11,reduced:true})
+  await dragNow(page,48,49)
+
+  await page.clock.runFor(20)
+  const first=await movesState(page)
+  assert.equal(first.left,'4')
+  assert.equal(first.plusText,'+1')
+  assert.equal(first.bonus,1)
+
+  // Wave 1 refunds 120 ms later and replaces Wave 0's static +1 state.
+  await page.clock.runFor(140)
+  const second=await movesState(page)
+  assert.equal(second.left,'5')
+  assert.equal(second.plusText,'+1')
+  assert.equal(second.bonus,2)
+  assert.ok(second.plusOpacity>0.5,'second static prefix visible, got '+second.plusOpacity)
+  assert.ok(greenish(second.color),'second static green highlight, got '+second.color)
+
+  // Past Wave 0's 280 ms timer, Wave 1's +1 stays until its own timer.
+  await page.clock.runFor(150)
+  const held=await movesState(page)
+  assert.equal(held.left,'5')
+  assert.equal(held.plusText,'+1')
+  assert.equal(held.bonus,2)
+  assert.ok(held.plusOpacity>0.5,'later wave prefix not cleared early, got '+held.plusOpacity)
+  assert.ok(greenish(held.color),'later wave highlight not cleared early, got '+held.color)
+
+  await page.clock.runFor(180)
+  const settled=await movesState(page)
+  assert.equal(settled.left,'5')
+  assert.equal(settled.color,'rgb(255, 210, 58)')
+  assert.equal(settled.plusOpacity,0)
+  assert.equal(settled.inline,'')
+})

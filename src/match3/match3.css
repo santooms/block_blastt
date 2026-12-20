@@ -19,12 +19,19 @@
 .m3-divider{justify-self:center;width:.51cqw;height:10.5cqw;background:linear-gradient(transparent,#ffd23a 16%,#ffd23a 84%,transparent);border-radius:.3cqw}
 .m3-moves{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;border:0;outline:0;background:none;box-shadow:none}
 .m3-moves-label{font-size:3.6cqw;line-height:4.4cqw;font-weight:800}
-.m3-moves b{display:block;font-size:7.5cqw;line-height:8.4cqw;font-weight:900;color:#fff}
+.m3-moves-val{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:1px}
+.m3-moves b{display:block;font-size:7.5cqw;line-height:8.4cqw;font-weight:900;font-variant-numeric:tabular-nums;color:#fff;transform-origin:center center}
 .m3-moves:is([data-left="4"],[data-left="5"],[data-left="6"]) b{color:#ffd23a}
 .m3-moves:is([data-left="0"],[data-left="1"],[data-left="2"],[data-left="3"]) b{color:#ff5367}
 .m3-moves[data-left="1"] b{font-size:8.5cqw}
 .m3-moves.safe b{color:#fff;font-size:7.5cqw}
 .m3-moves.resolving b{font-size:3.6cqw}
+.m3-moves-plus{position:absolute;top:50%;right:calc(100% + .9cqw);transform:translateY(-50%);transform-origin:right center;display:inline-flex;align-items:baseline;font-style:italic;font-weight:900;font-size:3.9cqw;line-height:1;color:#96ffd6;text-shadow:0 .22cqw .3cqw #001546,0 0 .55cqw #25fbaa88;white-space:nowrap;opacity:0;pointer-events:none}
+.m3-plus-sign{font-size:1.3em;line-height:.85;margin-right:.04em;display:inline-block;transform:translateY(.03em)}
+.m3-moves-glint{position:absolute;top:.35cqw;right:-.95cqw;width:3.4cqw;height:3.4cqw;opacity:0;pointer-events:none;transform:scale(0);filter:drop-shadow(0 0 .55cqw #fffc) drop-shadow(0 0 .9cqw #47ffaa99)}
+.m3-moves-glint svg{width:100%;height:100%;display:block;fill:#fff}
+.m3-fly-plus{position:absolute;pointer-events:none;z-index:5;width:3.8cqw;height:3.8cqw;translate:-50% -50%;opacity:0;filter:drop-shadow(0 0 .6cqw #fff)}
+.m3-fly-plus svg{width:100%;height:100%;display:block;fill:#fff}
 .m3-frame.well{width:auto;aspect-ratio:auto;padding:1.2cqw}
 @media(prefers-reduced-motion:no-preference){
   .m3-gloss{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}

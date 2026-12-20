@@ -12,6 +12,18 @@ const PATHS=[
 function flightGlyph(family){
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[family]}"/></svg>`
 }
+// Moves relay + prism bloom helpers. Pure, cheap, no libraries.
+const PLUS_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 2.5h5v7h7v5h-7v7h-5v-7h-7v-5h7z"/></svg>'
+const restHex=(n,safe)=>safe||n>=7?'#ffffff':n>=4?'#ffd23a':'#ff5367'
+const hexRgb=hex=>[parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)]
+function mixHex(a,b,t){
+  const A=hexRgb(a),B=hexRgb(b)
+  return `rgb(${Math.round(A[0]+(B[0]-A[0])*t)}, ${Math.round(A[1]+(B[1]-A[1])*t)}, ${Math.round(A[2]+(B[2]-A[2])*t)})`
+}
+const easeOut=t=>1-(1-t)**3
+const easeIn=t=>t*t*(2-t)*t
+const easeSmooth=t=>t*t*(3-2*t)
+const seg=(ms,a,b)=>Math.max(0,Math.min(1,(ms-a)/(b-a)))
 
 export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedMotion=false,still=false,shineRng=Math.random,clock=window,hint=null,state:initial}={}){
   if(still) container.classList.add('still')
@@ -20,7 +32,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   play.innerHTML=`<div class="m3-hud">
     <div class="m3-track"><div class="m3-fill"></div><span class="m3-score"></span><i class="m3-check" hidden>✓</i></div>
     <i class="m3-divider" aria-hidden="true"></i>
-    <div class="m3-moves" data-left=""><span class="m3-moves-label">Moves</span><b></b></div>
+    <div class="m3-moves" data-left=""><span class="m3-moves-label">Moves</span><span class="m3-moves-val"><span class="m3-moves-plus" aria-hidden="true"></span><b></b><span class="m3-moves-glint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 0L14.4 9.6 24 12 14.4 14.4 12 24 9.6 14.4 0 12 9.6 9.6Z"/></svg></span></span></div>
   </div>
   <div class="m3-frame well"><div class="m3-board" aria-label="Match-3 board" tabindex="0" role="application">
     <div class="m3-lane m3-row" hidden></div><div class="m3-lane m3-col" hidden></div>
@@ -29,12 +41,17 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   container.append(play)
 
   const board=play.querySelector('.m3-board')
+  const hudEl=play.querySelector('.m3-hud')
   const scoreText=play.querySelector('.m3-score')
   const fill=play.querySelector('.m3-fill')
   const track=play.querySelector('.m3-track')
   const check=play.querySelector('.m3-check')
   const movesBox=play.querySelector('.m3-moves')
   const movesText=movesBox.querySelector('b')
+  const movesVal=movesBox.querySelector('.m3-moves-val')
+  const movesPlus=movesBox.querySelector('.m3-moves-plus')
+  const movesGlint=movesBox.querySelector('.m3-moves-glint')
+  const divider=play.querySelector('.m3-divider')
   const rowLane=play.querySelector('.m3-row')
   const colLane=play.querySelector('.m3-col')
   const note=play.querySelector('.m3-note')
@@ -47,6 +64,11 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   let elements=[]
   let shownScore=state.score
   let shownMoves=state.moves
+  let pendingRefunds=0
+  let movesFx=null
+  let movesFxCommit=null
+  let movesFxId=0
+  let movesGen=0
   let locked=false
   let soundOn=sound
   let hidden=false
@@ -259,10 +281,11 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   function hud(){
     scoreText.textContent=fmt(Math.round(shownScore))+' / '+fmt(state.target)
     fill.style.setProperty('--gap',(100-fillRatio()*100)+'%')
-    movesBox.dataset.left=state.moves
-    movesText.textContent=state.moves===0 && locked && !panel ? 'Resolving…' : fmt(shownMoves)
+    const resolving=shownMoves===0 && (locked || pendingRefunds>0) && !panel
+    movesBox.dataset.left=String(shownMoves)
+    movesText.textContent=resolving ? 'Resolving…' : fmt(shownMoves)
     movesBox.classList.toggle('safe',wonCue)
-    movesBox.classList.toggle('resolving',state.moves===0 && locked && !panel)
+    movesBox.classList.toggle('resolving',resolving)
     check.hidden=!wonCue
   }
 
@@ -628,18 +651,49 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     f.style.left=x+'px'
     f.style.top=y+'px'
     play.append(f)
+    let spark=null
     if(group.gold){
-      const dr=movesBox.getBoundingClientRect()
-      const dx=dr.left-pr.left-x
-      const dy=dr.top+dr.height/2-pr.top-y
-      f.animate([
-        {transform:'translate(0,0) scale(1)'},
+      // Aim at the left prefix slot just left of the digits, never across the gold divider.
+      const vr=movesVal.getBoundingClientRect()
+      const hudUnit=Math.max(1,hudEl.getBoundingClientRect().width/100)
+      let tx=vr.left-pr.left-2.4*hudUnit
+      const ty=vr.top+vr.height/2-pr.top
+      const minTx=divider.getBoundingClientRect().right-pr.left+1.4*hudUnit
+      if(tx<minTx) tx=minTx
+      const dx=tx-x
+      const dy=ty-y
+      const duration=k===0?470:Math.max(260,470-k*25)
+      const delay=150+k*25
+      const frames=k===0?[
+        {transform:'translate(0,0) scale(1)',opacity:1},
         {transform:'translate(0,-12px) scale(1)',offset:.18},
-        {transform:`translate(${dx*.6}px,${dy*.7-30}px) scale(.9)`,offset:.82},
-        {transform:`translate(${dx}px,${dy}px) scale(.5)`,opacity:.6}
-      ],{duration:470,delay:150+k*25,easing:'ease-in-out',fill:'both'})
+        {transform:`translate(${dx*.6}px,${dy*.7-30}px) scale(.86)`,offset:.82},
+        {transform:`translate(${dx}px,${dy}px) scale(.5)`,offset:.915,opacity:1},
+        {transform:`translate(${dx}px,${dy}px) scale(.16,.46)`,opacity:0}
+      ]:[
+        {transform:'translate(0,0) scale(1)',opacity:1},
+        {transform:'translate(0,-12px) scale(1)',offset:.18},
+        {transform:`translate(${dx*.6}px,${dy*.7-30}px) scale(.86)`,offset:.82},
+        {transform:`translate(${dx}px,${dy}px) scale(.5)`,opacity:0}
+      ]
+      f.animate(frames,{duration,delay,easing:'ease-in-out',fill:'both'})
+      if(k===0){
+        // Crisp white plus spark blooms where the hourglass pinches out.
+        spark=document.createElement('div')
+        spark.className='m3-fly-plus'
+        spark.innerHTML=PLUS_SVG
+        spark.style.left=tx+'px'
+        spark.style.top=ty+'px'
+        play.append(spark)
+        spark.animate([
+          {transform:'scale(.35)',opacity:0},
+          {transform:'scale(1.15)',opacity:1,offset:.55},
+          {transform:'scale(.85)',opacity:0}
+        ],{duration:75,delay:580,fill:'both'})
+        after(670,()=>{spark?.remove();spark=null})
+      }
     }else scoreFlight(f,x,y,150+k*25)
-    after(1100+k*25,()=>{a?.remove();f.remove()})
+    after(1100+k*25,()=>{a?.remove();f.remove();spark?.remove()})
     if(k===0&&!group.gold) after(150,()=>cue('m3Sweep'))
   }
 
@@ -732,7 +786,165 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     after(650,()=>el.remove())
   }
 
-  function playWave(wave,index){
+  function clearMovesFx(){
+    movesFxId++
+    movesFxCommit=null
+    if(movesFx){ motions.delete(movesFx); movesFx=null }
+    movesText.style.removeProperty('color')
+    movesText.style.removeProperty('transform')
+    movesText.style.removeProperty('opacity')
+    movesText.style.removeProperty('text-shadow')
+    movesPlus.style.opacity='0'
+    movesPlus.style.removeProperty('transform')
+    movesPlus.innerHTML=''
+    movesGlint.style.opacity='0'
+    movesGlint.style.removeProperty('transform')
+  }
+
+  // One layout read per refund: keeps the prefix clear of the gold divider and the digits.
+  function plusFit(wasResolving){
+    const hr=hudEl.getBoundingClientRect()
+    const hudUnit=Math.max(1,hr.width/100)
+    const numPx=parseFloat(getComputedStyle(movesText).fontSize)||(7.5*hudUnit)
+    const dr=divider.getBoundingClientRect()
+    const vr=movesVal.getBoundingClientRect()
+    const mr=movesBox.getBoundingClientRect()
+    const numericLeft=wasResolving?(mr.left+mr.width/2-0.35*numPx):vr.left
+    const gapPx=Math.max(0,numericLeft-dr.right-0.9*hudUnit)
+    const plusW=movesPlus.getBoundingClientRect().width||(5.2*hudUnit)
+    let slideInPx=0.65*hudUnit
+    if(plusW+0.9*hudUnit+slideInPx>gapPx) slideInPx=Math.max(0,Math.min(slideInPx,gapPx-0.9*hudUnit-plusW))
+    const fitScale=Math.min(1,Math.max(0.42,(gapPx-0.6*hudUnit)/Math.max(1,plusW)))
+    return {hudUnit,numPx,slideInPx,fitScale}
+  }
+
+  function playMovesRefundReduced(amount,waveIndex,gen){
+    if(gen!==movesGen) return
+    if(movesFxCommit) movesFxCommit()
+    shownMoves+=amount
+    pendingRefunds=Math.max(0,pendingRefunds-amount)
+    hud()
+    cue('m3Bonus',waveIndex)
+    clearMovesFx()
+    const fxId=movesFxId
+    movesPlus.innerHTML='<span class="m3-plus-sign">+</span>'+amount
+    const {fitScale}=plusFit(false)
+    movesPlus.style.transform=`translate(0px, -50%) scale(${fitScale.toFixed(3)})`
+    movesPlus.style.opacity='1'
+    movesText.style.color='#47ffaa'
+    after(280,()=>{ if(gen===movesGen && fxId===movesFxId && !movesFx) clearMovesFx() })
+  }
+
+  function playMovesRefund(amount,waveIndex,gen){
+    if(gen!==movesGen || panel) return
+    if(movesFxCommit) movesFxCommit()
+    clearMovesFx()
+    const wasResolving=shownMoves===0 && movesBox.classList.contains('resolving')
+    const oldCount=shownMoves
+    const newCount=oldCount+amount
+    movesPlus.innerHTML='<span class="m3-plus-sign">+</span>'+amount
+    const {hudUnit,numPx,slideInPx,fitScale}=plusFit(wasResolving)
+    const twoDigit=oldCount>=10||newCount>=10
+    const peakScale=twoDigit?1.055:1.095
+    const GREEN='#47ffaa'
+    const s1=(0.25*hudUnit).toFixed(1)
+    const s2=(0.3*hudUnit).toFixed(1)
+    const s3=(0.6*hudUnit).toFixed(1)
+    const glowPx=Math.max(2,0.65*hudUnit).toFixed(1)
+    const baseShadow=`0 ${s1}px ${s2}px #001546, 0 0 ${s3}px #01083b`
+    let swapped=false
+    const commitSwap=()=>{
+      if(swapped) return
+      swapped=true
+      movesFxCommit=null
+      shownMoves+=amount
+      pendingRefunds=Math.max(0,pendingRefunds-amount)
+      hud()
+      cue('m3Bonus',waveIndex)
+    }
+    movesFxCommit=commitSwap
+    movesFx=motion(440,ms=>{
+      if(ms>=50) commitSwap()
+      if(ms>=440){
+        clearMovesFx()
+        hud()
+        return
+      }
+      if(ms<50){
+        // Relay lift-out and prefix entry.
+        const u=seg(ms,0,50)
+        if(!wasResolving){
+          movesPlus.style.opacity=String(u)
+          movesPlus.style.transform=`translate(${(-slideInPx*(1-easeOut(u))).toFixed(2)}px, -50%) scale(${(fitScale*(0.86+0.18*easeOut(u))).toFixed(3)})`
+          const iu=easeIn(u)
+          movesText.style.opacity=String(1-iu)
+          movesText.style.transform=`translateY(${(-numPx*0.09*iu).toFixed(2)}px)`
+        }else{
+          movesPlus.style.opacity='0'
+          movesText.style.opacity=String(1-easeIn(u))
+        }
+        return
+      }
+      // Swap, ping and prism bloom rise.
+      const targetHex=restHex(shownMoves,wonCue)
+      if(wasResolving&&ms<100){
+        const u=seg(ms,50,100)
+        movesPlus.style.opacity=String(u)
+        movesPlus.style.transform=`translate(${(-slideInPx*(1-easeOut(u))).toFixed(2)}px, -50%) scale(${(fitScale*(0.86+0.14*easeOut(u))).toFixed(3)})`
+      }else if(ms<230){
+        movesPlus.style.opacity='1'
+        movesPlus.style.transform=`translate(0px, -50%) scale(${fitScale.toFixed(3)})`
+      }else if(ms<340){
+        const u=seg(ms,230,340)
+        const iu=easeIn(u)
+        movesPlus.style.opacity=String(1-u)
+        movesPlus.style.transform=`translate(${(0.55*hudUnit*iu).toFixed(2)}px, -50%) scale(${(fitScale*(1-0.22*iu)).toFixed(3)})`
+      }else{
+        movesPlus.style.opacity='0'
+      }
+      if(ms<130){
+        const u=easeOut(seg(ms,50,130))
+        movesGlint.style.opacity=String(u)
+        movesGlint.style.transform=`scale(${(1.35*u).toFixed(3)}) rotate(0deg)`
+      }else if(ms<235){
+        const u=seg(ms,130,235)
+        movesGlint.style.opacity=String(1-u)
+        movesGlint.style.transform=`scale(${(1.35-0.35*u).toFixed(3)}) rotate(${(25*u).toFixed(1)}deg)`
+      }else{
+        movesGlint.style.opacity='0'
+      }
+      if(ms<150){
+        const u=seg(ms,50,150)
+        const eu=easeOut(u)
+        const y=(0.11-0.14*eu)*numPx
+        const sx=1+(peakScale-1)*0.65*eu
+        const sy=0.86+(peakScale-0.86)*eu
+        movesText.style.opacity=String(Math.min(1,u*1.4))
+        movesText.style.transform=`translateY(${y.toFixed(2)}px) scale(${sx.toFixed(3)},${sy.toFixed(3)})`
+      }else if(ms<230){
+        const u=easeSmooth(seg(ms,150,230))
+        const y=(-0.03*(1-u))*numPx
+        const sx=(1+(peakScale-1)*0.65)*(1-u)+1*u
+        const sy=peakScale*(1-u)+1*u
+        movesText.style.opacity='1'
+        movesText.style.transform=`translateY(${y.toFixed(2)}px) scale(${sx.toFixed(3)},${sy.toFixed(3)})`
+      }else{
+        movesText.style.opacity='1'
+        movesText.style.transform=''
+      }
+      if(ms<260){
+        movesText.style.color=GREEN
+        movesText.style.textShadow=`${baseShadow}, 0 0 ${glowPx}px rgba(37,251,170,0.60)`
+      }else{
+        const cu=easeSmooth(seg(ms,260,440))
+        const alpha=(0.6*(1-cu)).toFixed(3)
+        movesText.style.color=mixHex(GREEN,targetHex,cu)
+        movesText.style.textShadow=Number(alpha)>0.01?`${baseShadow}, 0 0 ${glowPx}px rgba(37,251,170,${alpha})`:baseShadow
+      }
+    })
+  }
+
+  function playWave(wave,index,gen){
     // One explosive cue per wave: every distinct colour keeps its own signature.
     const families=[...new Set(wave.groups.map(group=>group.family))]
     const tier2=[...new Set(wave.groups.filter(group=>group.cells.some(cell=>elements[cell].dataset.tier==='2')).map(group=>group.family))]
@@ -748,7 +960,10 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     })
     after(reducedMotion?0:180,()=>drop(wave))
     after(reducedMotion?0:1000,()=>arrive(wave.points))
-    if(wave.refunds>0) after(reducedMotion?0:620,()=>{shownMoves+=wave.refunds;pulse(movesBox);hud();cue('m3Bonus',index)})
+    if(wave.refunds>0){
+      if(reducedMotion) playMovesRefundReduced(wave.refunds,index,gen)
+      else after(620,()=>playMovesRefund(wave.refunds,index,gen))
+    }
   }
 
   function closeResult(){
@@ -844,6 +1059,8 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       return
     }
     after(reducedMotion?0:1000,()=>{
+      pendingRefunds=0
+      clearMovesFx()
       shownScore=state.score
       shownMoves=state.moves
       showResult(state.phase==='complete')
@@ -858,12 +1075,17 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     locked=true
     const before=state
     state=result.state
+    clearMovesFx()
+    play.querySelectorAll('.m3-fly-plus').forEach(el=>el.remove())
+    movesGen++
+    const gen=movesGen
+    pendingRefunds=result.waves.reduce((sum,wave)=>sum+wave.refunds,0)
     shownMoves=before.moves-1
     hud()
     let at=0
     let running=before.score
     result.waves.forEach((wave,index)=>{
-      after(at,()=>playWave(wave,index))
+      after(at,()=>playWave(wave,index,gen))
       if(!wonCue && running<state.target && running+wave.points>=state.target) after(at+90,clearCue)
       running+=wave.points
       at+=waveLength(wave)
@@ -904,7 +1126,10 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     frame=0
     cancelDrag()
     closeResult()
-    play.querySelectorAll('.m3-award,.m3-fly').forEach(el=>el.remove())
+    movesGen++
+    pendingRefunds=0
+    clearMovesFx()
+    play.querySelectorAll('.m3-award,.m3-fly,.m3-fly-plus').forEach(el=>el.remove())
     praiseLayer.replaceChildren()
     note.textContent=''
     board.classList.remove('returning')
@@ -931,6 +1156,9 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     cancelAnimationFrame(frame)
     closeResult()
     clearAssistTimer()
+    movesGen++
+    pendingRefunds=0
+    clearMovesFx()
     clearShine()
     clearHint()
     if(still) container.classList.remove('still')

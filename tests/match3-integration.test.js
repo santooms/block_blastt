@@ -218,6 +218,51 @@ test('M3-13 1-move emphasis, safe reset, and Resolving… label size hold inside
   assert.ok(r.b<=r.h+1,'Resolving is not clipped')
 })
 
+test('Production shell HUD keeps moves digits and +N prefix contained across desktop, short-rail and phone',async t=>{
+  const {page}=await open(t)
+  await button(page,'Switch to Burst Match').click()
+  await button(page,'Levels').click()
+  await button(page,'Level 1').click()
+  await page.locator('#app.game-screen .m3-board').waitFor({state:'visible'})
+
+  for(const [width,height] of [[1366,768],[844,390],[390,844]]){
+    const at=width+'x'+height
+    await page.setViewportSize({width,height})
+    await page.clock.runFor(300)
+    const m=await page.evaluate(()=>{
+      const box=selector=>{
+        const r=document.querySelector(selector).getBoundingClientRect()
+        return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}
+      }
+      const plus=document.querySelector('#app.game-screen .m3-moves-plus')
+      plus.innerHTML='<span class="m3-plus-sign">+</span>1'
+      plus.style.opacity='1'
+      const result={
+        moves:box('#app.game-screen .m3-moves'),
+        val:box('#app.game-screen .m3-moves-val'),
+        hud:box('#app.game-screen .m3-hud'),
+        divider:box('#app.game-screen .m3-divider'),
+        b:box('#app.game-screen .m3-moves b'),
+        plus:box('#app.game-screen .m3-moves-plus'),
+        bFont:parseFloat(getComputedStyle(document.querySelector('#app.game-screen .m3-moves b')).fontSize),
+        plusFont:parseFloat(getComputedStyle(plus).fontSize)
+      }
+      plus.innerHTML=''
+      plus.style.opacity=''
+      return result
+    })
+    for(const [name,r] of [['moves',m.moves],['moves-val',m.val]]){
+      assert.ok(r.top>=m.hud.top-1,at+' '+name+' top '+r.top+' inside HUD top '+m.hud.top)
+      assert.ok(r.bottom<=m.hud.bottom+1,at+' '+name+' bottom '+r.bottom+' inside HUD bottom '+m.hud.bottom)
+      assert.ok(r.right<=m.hud.right+1,at+' '+name+' right '+r.right+' inside HUD right '+m.hud.right)
+      assert.ok(r.left>=m.hud.left-1,at+' '+name+' left '+r.left+' inside HUD left '+m.hud.left)
+    }
+    assert.ok(m.plus.left>=m.divider.right,at+' prefix left '+m.plus.left+' stays right of divider '+m.divider.right)
+    assert.ok(m.plusFont<m.bFont,at+' prefix font '+m.plusFont+' smaller than digits '+m.bFont)
+    assert.ok(m.plus.height<m.b.height,at+' prefix height '+m.plus.height+' smaller than digits '+m.b.height)
+  }
+})
+
 test('Match-3 module files and Burst Match Home assets are served and precached',async t=>{
   const {page,url}=await browserTest(t,{viewport:{width:390,height:844},serviceWorkers:'block'})
   for(const [file,type] of [
