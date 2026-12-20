@@ -13,7 +13,7 @@ function flightGlyph(family){
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[family]}"/></svg>`
 }
 
-export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedMotion=false,still=false,shineRng=Math.random,clock=window,state:initial}={}){
+export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedMotion=false,still=false,shineRng=Math.random,clock=window,hint=null,state:initial}={}){
   if(still) container.classList.add('still')
   const play=document.createElement('div')
   play.className='m3-play'
@@ -55,6 +55,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   let focusCell=0
   let panel=null,notice=null
   let shineTimer=null
+  let hintTimer=null,hintHideTimer=null,hintEl=null
   let wonCue=state.secured
   const cue=(name,...args)=>{if(soundOn && !hidden) audio?.[name]?.(...args)}
   const lifetime=new AbortController()
@@ -90,6 +91,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     if(hidden)return
     hidden=true
     clearShine()
+    clearHint()
     cancelDrag()
     cancelAnimationFrame(frame)
     frame=0
@@ -142,6 +144,53 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     scheduleShine()
   }
 
+  function clearHint(){
+    if(hintTimer!==null){ clock.clearTimeout(hintTimer); hintTimer=null }
+    if(hintHideTimer!==null){ clock.clearTimeout(hintHideTimer); hintHideTimer=null }
+    hintEl?.remove()
+    hintEl=null
+  }
+  function showHint(){
+    hintTimer=null
+    if(!hint || !hint.shouldShow() || lifetime.signal.aborted) return
+    if(hidden || hold || locked || panel || notice || opening || document.querySelector('.shade') || container.inert) return
+    if(state.phase!=='playing' || state.moves!==20 || state.score!==0) return
+    const origin=27, dest=28
+    const disc=state.board[origin]
+    if(!disc) return
+    const staticMode=reducedMotion || still
+    const el=document.createElement('div')
+    el.className='m3-hint'+(staticMode?' static':'')
+    el.setAttribute('aria-hidden','true')
+    el.dataset.from=String(origin)
+    el.dataset.to=String(dest)
+    const startBox='<div class="m3-hint-start"></div>'
+    const targetBox='<div class="m3-hint-target"></div>'
+    if(staticMode){
+      el.innerHTML=startBox+targetBox
+    }else{
+      const bgPos=`${disc.family*25}% ${disc.tier===2?100:0}%`
+      el.innerHTML=`${startBox}${targetBox}<div class="m3-hint-mover"><div class="m3-hint-disc" data-family="${disc.family}" style="background-position:${bgPos}"></div><div class="m3-hint-finger"></div></div>`
+    }
+    board.append(el)
+    hintEl=el
+    hint.markShown()
+    if(!staticMode){
+      hintHideTimer=clock.setTimeout(()=>{
+        hintHideTimer=null
+        hintEl?.remove()
+        hintEl=null
+      },1750)
+    }
+  }
+  function scheduleHint(){
+    clearHint()
+    if(!hint || !hint.shouldShow() || hidden || lifetime.signal.aborted) return
+    if(opening || hold || locked || panel || notice || document.querySelector('.shade') || container.inert) return
+    if(state.phase!=='playing' || state.moves!==20 || state.score!==0) return
+    hintTimer=clock.setTimeout(showHint,4000)
+  }
+
   function place(el,cell){
     el.dataset.cell=cell
     el.style.left=((cell%8)+.5)*12.5+'%'
@@ -162,7 +211,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     return el
   }
   let opening=null
-  function reveal(){
+  function reveal(interrupted=false){
     if(!opening)return
     motions.delete(opening)
     opening=null
@@ -171,15 +220,17 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       el.style.removeProperty('opacity')
     }
     scheduleShine()
+    if(!interrupted) scheduleHint()
   }
   // Player input during the deal skips it and silences the shared intro.
   function interrupt(){
+    clearHint()
     if(opening) cue('cancelIntro')
-    reveal()
+    reveal(true)
   }
   function deal(){
     render()
-    if(reducedMotion)return
+    if(reducedMotion){scheduleShine();scheduleHint();return}
     cue('intro')
     // The live deal rises, holds, then settles from the top down.
     opening=motion(1100,ms=>{
@@ -290,7 +341,9 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   }
 
   function onPointerDown(e){
-    if(e.button!==0||locked||panel||hold)return
+    if(e.button!==0)return
+    clearHint()
+    if(locked||panel||hold)return
     interrupt()
     const c=cellAt(e.clientX,e.clientY)
     if(c===null)return
@@ -362,6 +415,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     if(hold) cancelDrag()
   }
   function onKeyDown(e){
+    clearHint()
     interrupt()
     if(locked||panel)return
     if(!hold){
@@ -670,6 +724,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   }
   function showResult(won){
     clearShine()
+    clearHint()
     if(won) cue('m3Victory')
     const heading=won?'LEVEL PASSED!':'LEVEL FAILED'
     panel=document.createElement('section')
@@ -719,6 +774,8 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
 
   function commit(result){
     clearShine()
+    clearHint()
+    hint?.markDone()
     locked=true
     const before=state
     state=result.state
@@ -752,11 +809,13 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   if(typeof matchMedia==='function'){
     matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change',e=>{
       reducedMotion=e.matches
+      clearHint()
       if(e.matches) clearShine()
       else if(!opening && !locked && !panel) scheduleShine()
     },{signal:lifetime.signal})
   }
-  window.addEventListener('blur',cancelDrag,{signal:lifetime.signal})
+  window.addEventListener('resize',clearHint,{signal:lifetime.signal})
+  window.addEventListener('blur',()=>{cancelDrag();clearHint()},{signal:lifetime.signal})
   function restart(){
     reveal()
     motions.clear()
@@ -778,8 +837,8 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     wonCue=false
     focusCell=0
     clearShine()
+    clearHint()
     deal()
-    if(reducedMotion) scheduleShine()
   }
   function setSound(on){
     soundOn=on
@@ -792,11 +851,12 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     cancelAnimationFrame(frame)
     closeResult()
     clearShine()
+    clearHint()
     if(still) container.classList.remove('still')
     play.remove()
   }
 
-  if(initial){render();scheduleShine()}
+  if(initial){render();scheduleShine();scheduleHint()}
   else deal()
-  return {pause,resume,setSound,restart,dispose}
+  return {pause,resume,setSound,restart,cancelHint:clearHint,dispose}
 }

@@ -86,3 +86,25 @@
   .launch .top [data-action=match3]{top:0;right:calc(200% + 16px)}
 }
 .round[data-action=match3] svg{fill:#fff;stroke:none}
+
+/* AC39 / M3-15: one-time generic one-cell drag-gesture demo (no match spoilers). */
+.m3-hint,.m3-hint *{pointer-events:none}
+.m3-hint{position:absolute;inset:0;z-index:4}
+.m3-hint-start,.m3-hint-target{position:absolute;top:calc(300% / 7);width:12.5%;height:calc(100% / 7);border-radius:20%;box-sizing:border-box}
+.m3-hint-start{left:37.5%;border:2px dashed #7af0ff;box-shadow:0 0 8px #00d9ff88}
+.m3-hint-target{left:50%;border:2px solid #ffd84a;background:#ffd84a1f;box-shadow:inset 0 0 8px #ffd84a55}
+.m3-hint-mover{position:absolute;left:37.5%;top:calc(300% / 7);width:12.5%;height:calc(100% / 7);display:grid;place-items:center;
+  opacity:0;transform:translateX(0);animation:m3-hint-slide 1600ms cubic-bezier(.4,0,.2,1) 1 forwards}
+.m3-hint-disc{width:88%;aspect-ratio:1;border-radius:50%;opacity:.78;
+  background:transparent url('../../art/match3-discs.png') no-repeat 0 0 / 500% 200%}
+.m3-hint-disc[data-family="4"]{border-radius:0}
+.m3-hint-finger{position:absolute;width:44%;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle,#ffffffea 0%,#7af0ffcc 45%,#00c8ff00 75%);box-shadow:0 0 10px #7af0ffaa}
+@keyframes m3-hint-slide{
+  0%{opacity:0;transform:translateX(0)}
+  14%{opacity:.95;transform:translateX(0)}
+  55%{opacity:.95;transform:translateX(100%)}
+  82%{opacity:.85;transform:translateX(0)}
+  100%{opacity:0;transform:translateX(0)}
+}
+.m3-hint.static *{animation:none!important}
