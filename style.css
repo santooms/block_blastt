@@ -669,3 +669,11 @@ button.pressed:enabled{filter:brightness(1.32) saturate(1.2)}
 .shade.peeking [role=dialog]{background:none;border-color:transparent;box-shadow:none}
 .shade.peeking [role=dialog]>:not(.peek),.shade.peeking [role=dialog]:before,.shade.peeking [role=dialog]:after{visibility:hidden}
 .shade.peeking .peek{box-shadow:0 0 0 3px #00edff,0 0 14px #00edff}
+/* AC37: an ignorable update offer above every screen. */
+.update-offer{position:fixed;left:50%;top:50%;translate:-50% -50%;z-index:50;
+  display:grid;justify-items:center;gap:10px;width:min(92vw,360px);padding:14px 18px;border-radius:18px;
+  background:linear-gradient(#234dcb,#101e79);box-shadow:inset 0 0 0 3px #5ea4ff,0 9px #081150,0 10px 30px #0008;
+  color:white;font:600 16px system-ui,sans-serif;text-align:center}
+.update-offer p{margin:0}
+.update-offer div{display:flex;gap:10px}
+.update-offer .action{font-size:16px}

@@ -43,8 +43,15 @@ function onVisibility(callback){
 }
 
 async function registerOffline(){
+  const workers=navigator.serviceWorker
+  if(!workers) return
+  // AC37: only a worker replacing an existing one is an update. The first install is not.
+  const hadController=!!workers.controller
+  workers.addEventListener('controllerchange',()=>{
+    if(hadController) dispatchEvent(new Event('burst-update'))
+  })
   try {
-    await navigator.serviceWorker?.register('./sw.js',{scope:'./'})
+    await workers.register('./sw.js',{scope:'./'})
   } catch {
     // Private browsing or disabled service workers leave online play available.
   }
