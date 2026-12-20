@@ -33,44 +33,153 @@ addEventListener('burst-update',offerUpdate)
 if(!import.meta.desktop) platform.registerOffline?.()
 
 const intro=document.querySelector('#intro')
-const clip=intro.querySelector('video')
-let fadeFrame
-let transition=false
-function fade(){
-  const remaining=clip.duration-clip.currentTime
-  if(remaining<1.5){
-    const t=Math.max(0,remaining/1.5)
-    clip.volume=t*t*(3-2*t)
+const REQUIRE_TAP_TO_START=false
+const [developer,transition]=intro.querySelectorAll('video')
+const audio=platform.createAudio()
+const app=document.querySelector('#app')
+const warm=['scenery.webp','endless.png','levels.png','burst-grid.png']
+if(matchMedia('(prefers-reduced-motion: no-preference)').matches) warm.push('burst-grid.webp')
+const ready=Promise.allSettled(warm.map(file=>{
+  const image=new Image()
+  image.src='./art/'+file
+  return image.decode()
+}))
+
+function launch(clock){
+  let active=developer, waiting=REQUIRE_TAP_TO_START
+  let hidden=document.hidden, gesture=false, press, attempt=0
+  let watchdog, fadeFrame, lastTime
+  const stopWatching=platform.onVisibility(visible=>{
+    if(!active || hidden===!visible) return
+    hidden=!visible
+    if(hidden){
+      attempt++
+      clock.clearTimeout(watchdog)
+      cancelAnimationFrame(fadeFrame)
+      active.pause()
+    } else if(!waiting) play()
+  })
+  function release(video){
+    video.onerror=video.onended=video.ontimeupdate=null
+    video.pause()
+    video.removeAttribute('src')
+    video.load()
   }
-  fadeFrame=requestAnimationFrame(fade)
+  function finish(failed=false){
+    if(!active) return
+    active=null
+    attempt++
+    stopWatching()
+    clock.clearTimeout(watchdog)
+    cancelAnimationFrame(fadeFrame)
+    developer.pause()
+    transition.pause()
+    intro.disabled=true
+    app.inert=true
+    let startMusic, deadline, observer
+    mount(app,platform,{audio,hidden,onReady:start=>{startMusic=start}})
+    if(import.meta.android || import.meta.desktopRelease) installLayout(app)
+    else installPlaytest(app)
+    function reveal(){
+      if(!intro.isConnected) return
+      clock.clearTimeout(deadline)
+      observer?.disconnect()
+      intro.remove()
+      release(developer)
+      release(transition)
+      app.inert=false
+      if(gesture || import.meta.android) startMusic()
+    }
+    if(failed) return reveal()
+    deadline=clock.setTimeout(reveal,500)
+    ready.then(()=>{
+      if(!intro.isConnected) return
+      // Reveal at the next layout after decoding, even with a paused animation clock.
+      observer=new ResizeObserver(reveal)
+      observer.observe(app)
+    })
+  }
+  function fade(){
+    if(active!==transition || hidden) return
+    const remaining=transition.duration-transition.currentTime
+    if(remaining<1.5){
+      const t=Math.max(0,remaining/1.5)
+      transition.volume=t*t*(3-2*t)
+    }
+    fadeFrame=requestAnimationFrame(fade)
+  }
+  function play(){
+    if(hidden) return
+    const video=active, id=++attempt
+    function arm(){
+      lastTime=video.currentTime
+      clock.clearTimeout(watchdog)
+      watchdog=clock.setTimeout(()=>{
+        if(id!==attempt) return
+        if(video.currentTime>lastTime) arm()
+        else finish(true)
+      },5000)
+    }
+    arm()
+    video.ontimeupdate=()=>{
+      if(id===attempt && video.currentTime>lastTime) arm()
+    }
+    video.muted=!(import.meta.android || gesture)
+    const show=()=>{
+      if(id!==attempt || video!==transition || !developer.hasAttribute('src')) return
+      developer.hidden=true
+      release(developer)
+    }
+    if(video===transition && video.requestVideoFrameCallback) video.requestVideoFrameCallback(show)
+    video.play().then(()=>{
+      if(id!==attempt || video!==transition) return
+      fade()
+      if(!video.requestVideoFrameCallback && video.readyState>=2){
+        requestAnimationFrame(()=>requestAnimationFrame(show))
+      }
+    }).catch(()=>{if(id===attempt) finish(true)})
+  }
+  function advance(video){
+    if(!active || video!==active) return
+    if(video===transition) return finish()
+    active=transition
+    attempt++
+    developer.pause()
+    intro.setAttribute('aria-label','Skip transition')
+    play()
+  }
+  intro.onpointerdown=()=>{press=active}
+  intro.onpointercancel=()=>{press=null}
+  intro.onkeydown=event=>{
+    if(event.key!=='Enter' && event.key!==' ') return
+    if(event.repeat) event.preventDefault()
+    else press=active
+  }
+  intro.onclick=event=>{
+    if(!active) return
+    if(event.isTrusted){
+      gesture=true
+      audio.prime()
+    }
+    const stage=press ?? active
+    press=null
+    if(waiting){
+      waiting=false
+      intro.querySelector('span').hidden=true
+      intro.setAttribute('aria-label','Skip intro')
+      play()
+    } else advance(stage)
+  }
+  platform.connect?.(()=>finish(true))
+  for(const video of [developer,transition]){
+    video.onerror=()=>finish(true)
+    video.onended=()=>advance(video)
+  }
+  developer.src='./art/video/intro.mp4'
+  transition.src='./art/video/intro transition.mp4'
+  if(waiting){
+    intro.querySelector('span').hidden=false
+    intro.setAttribute('aria-label','Play intro')
+  } else play()
 }
-function start(){
-  if(!intro.isConnected)return
-  cancelAnimationFrame(fadeFrame)
-  intro.remove()
-  clip.pause()
-  clip.removeAttribute('src')
-  clip.load()
-  const app=document.querySelector('#app')
-  mount(app,platform)
-  if(import.meta.android || import.meta.desktopRelease) installLayout(app)
-  else installPlaytest(app)
-}
-platform.connect?.(start)
-intro.onclick=()=>{
-  intro.querySelector('span').hidden=true
-  intro.setAttribute('aria-label','Skip intro')
-  intro.onclick=start
-  clip.play().catch(start)
-}
-clip.onerror=start
-clip.onended=()=>{
-  if(transition) return start()
-  // Reuse the element authorized by the first tap for mobile playback.
-  transition=true
-  clip.src='./art/video/intro transition.mp4'
-  clip.play().then(()=>{
-    if(intro.isConnected) fade()
-  }).catch(start)
-}
-clip.src='./art/video/intro.mp4'
+launch(window)
