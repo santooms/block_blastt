@@ -45,6 +45,20 @@ function renderTheme(context){
 // Major arpeggio over a short, pitched-drum attack.
 const bells=[523.25,659.26,783.99,1046.5,1318.51,1567.98]
 
+// Board reveal arpeggio: 51 tones anchored to the intro start time, sorted
+// ascending so the scheduler can feed them in 120 ms lookahead batches.
+const INTRO_NOTES=[]
+for(let i=0;i<16;i++){
+  const hz=285*2**(i/9)
+  INTRO_NOTES.push([hz,i*.03,.091,.18,hz*1.75,'sine'])
+  INTRO_NOTES.push([hz*2.3,i*.03,.036,.07,hz,'triangle'])
+  INTRO_NOTES.push([hz*1.3,1.11-i*.03,.074,.15,hz*.64,'sine'])
+}
+INTRO_NOTES.push([1320,.51,.22,.08,1320,'sine'])
+INTRO_NOTES.push([260,1.09,.11,.2,65,'sine'])
+INTRO_NOTES.push([660,1.09,.105,.12,1320,'sine'])
+INTRO_NOTES.sort((a,b)=>a[1]-b[1])
+
 // UI, gameplay and results can overlap. Give them one output stage while
 // each adapter keeps control of its own voices and mute/dispose lifecycle.
 let mixer
@@ -85,10 +99,11 @@ function acquireMixer(){
 
 export function createAudio(extend){
   let context, output, enabled=true, disposed=false
-  let score, music, debris
+  let score, music, debris, introTimer=null
   const voices=new Set()
 
   function stop(){
+    if(introTimer){ clearTimeout(introTimer); introTimer=null }
     for(const voice of voices){
       try { voice.disconnect(); voice.stop() } catch {}
     }
@@ -297,15 +312,24 @@ export function createAudio(extend){
     intro(){
       withAudio(now=>{
         stop()
-        for(let i=0;i<16;i++){
-          const hz=285*2**(i/9)
-          tone(hz,now+i*.03,.091,.18,hz*1.75)
-          tone(hz*2.3,now+i*.03,.036,.07,hz,'triangle')
-          tone(hz*1.3,now+1.11-i*.03,.074,.15,hz*.64)
+        // If running under OfflineAudioContext (non-realtime render), schedule all synchronously.
+        if(typeof OfflineAudioContext!=='undefined' && context instanceof OfflineAudioContext){
+          for(const [hz,offset,length,volume,endHz,type] of INTRO_NOTES) tone(hz,now+offset,length,volume,endHz,type)
+          return
         }
-        tone(1320,now+.51,.22,.08)
-        tone(260,now+1.09,.11,.2,65)
-        tone(660,now+1.09,.105,.12,1320)
+        let cursor=0
+        const horizon=.12
+        function pump(){
+          introTimer=null
+          if(!enabled || disposed || !context) return
+          const limit=context.currentTime+horizon
+          while(cursor<INTRO_NOTES.length && now+INTRO_NOTES[cursor][1]<=limit){
+            const [hz,offset,length,volume,endHz,type]=INTRO_NOTES[cursor++]
+            tone(hz,Math.max(context.currentTime,now+offset),length,volume,endHz,type)
+          }
+          if(cursor<INTRO_NOTES.length) introTimer=setTimeout(pump,60)
+        }
+        pump()
       })
     },
     cancelIntro:stop,

@@ -223,3 +223,111 @@ test('AC28 praise follows streak tiers alongside the exact combo and award',asyn
     assert.ok(text.includes('+'+move.points))
   }
 })
+
+test('intro renders one face per cell through the atlas socket and cleans up',async t=>{
+  const page=await setup(t)
+  const result=await page.evaluate(()=>{
+    fx.setSound(false)
+    fx.intro(c=>'<i class="gem c'+c+'"></i>')
+    const grid=document.querySelector('.burst-opening.atlas')
+    const cells=grid?.querySelectorAll(':scope > div').length ?? 0
+    const gems=grid?.querySelectorAll('.gem').length ?? 0
+    fx.cancelIntro()
+    return {
+      atlas:!!grid,
+      cells,
+      gems,
+      left:document.querySelectorAll('.burst-opening, .burst-opening *').length,
+      layerChildren:document.querySelector('#overlay .burst-layer')?.childElementCount ?? -1
+    }
+  })
+  assert.equal(result.atlas,true)
+  assert.equal(result.cells,64)
+  assert.equal(result.gems,64,'expected exactly one gem per cell: '+result.gems)
+  assert.equal(result.left,0)
+  assert.equal(result.layerChildren,0)
+})
+
+test('intro lookahead batches tones and cancelIntro stops pending batches',async t=>{
+  const page=await setup(t)
+  await page.evaluate(async()=>{
+    const {createAudio}=await import('./src/audio.js')
+    const starts=[]
+    let now=0
+    class Param{
+      constructor(){this.value=0}
+      setValueAtTime(value){this.value=value}
+      linearRampToValueAtTime(){}
+      exponentialRampToValueAtTime(){}
+      setTargetAtTime(){}
+      cancelScheduledValues(){}
+    }
+    class Node{
+      connect(target){return target}
+      disconnect(){}
+    }
+    class Oscillator extends Node{
+      constructor(){
+        super()
+        this.type='sine'
+        this.frequency=new Param()
+        this.onended=null
+      }
+      start(when=0){starts.push(when)}
+      stop(){}
+    }
+    class Gain extends Node{
+      constructor(){super();this.gain=new Param()}
+    }
+    class MockContext{
+      constructor(){this.state='running';this.destination=new Node()}
+      get currentTime(){return now}
+      createGain(){return new Gain()}
+      createWaveShaper(){return new Node()}
+      createOscillator(){return new Oscillator()}
+      close(){return Promise.resolve()}
+    }
+    window.AudioContext=MockContext
+    window.audioTest={starts,createAudio,audio:createAudio(),setNow:value=>{now=value}}
+  })
+  const initial=await page.evaluate(()=>{
+    const {starts,audio}=window.audioTest
+    starts.length=0
+    audio.intro()
+    return starts.slice()
+  })
+  assert.ok(initial.length>0,'intro scheduled no tones')
+  assert.ok(initial.length<16,'intro should batch, not schedule all 51 synchronously: '+initial.length)
+  assert.ok(initial.every(when=>when<=.12+1e-9),'initial batch escaped the 120 ms lookahead: '+initial)
+  const cancelled=await page.evaluate(()=>{
+    const {starts,audio}=window.audioTest
+    audio.cancelIntro()
+    return starts.length
+  })
+  for(let elapsed=60;elapsed<=1500;elapsed+=60){
+    await page.evaluate(ms=>window.audioTest.setNow(ms/1000),elapsed)
+    await page.clock.runFor(60)
+  }
+  assert.equal(await page.evaluate(()=>window.audioTest.starts.length),cancelled,
+    'cancelled intro kept scheduling batches')
+  const firstBatch=await page.evaluate(()=>{
+    const {starts,audio,createAudio,setNow}=window.audioTest
+    audio.dispose()
+    starts.length=0
+    setNow(0)
+    window.audioTest.audio=createAudio()
+    window.audioTest.audio.intro()
+    return starts.length
+  })
+  assert.ok(firstBatch>0 && firstBatch<16,'fresh intro should start batched: '+firstBatch)
+  const counts=[firstBatch]
+  for(let elapsed=60;elapsed<=1500;elapsed+=60){
+    await page.evaluate(ms=>window.audioTest.setNow(ms/1000),elapsed)
+    await page.clock.runFor(60)
+    counts.push(await page.evaluate(()=>window.audioTest.starts.length))
+  }
+  assert.equal(counts.at(-1),51,'expected all 51 intro tones scheduled: '+counts.join(','))
+  assert.ok(counts.some(count=>count>firstBatch && count<51),
+    'expected tones to arrive in batches: '+counts.join(','))
+  await page.evaluate(()=>window.audioTest.audio.dispose())
+})

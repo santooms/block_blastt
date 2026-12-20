@@ -43,23 +43,25 @@ export function createEffects(overlay,audio){
     const pattern=['11222334','15266344','55561342','32211122',
       '33664452','13364555','11444226','51132266']
     const grid=doc.createElement('div')
-    grid.className='burst-opening'
-    layer.append(grid)
-    const groups=[]
+    const html=[]
     for(let row=0;row<8;row++){
       for(let col=0;col<8;col++){
         const color=Number(pattern[row][col])
-        const cell=doc.createElement('div')
-        const face=doc.createElement('span')
-        if(tile){
-          cell.innerHTML=tile(0)
-          face.innerHTML=tile(color)
-        }else face.style.backgroundColor=COLORS[color]
-        cell.append(face)
-        grid.append(cell)
-        const step=(7-row)*60+Math.floor(col/2)*15
-        groups.push({cell,face,step,done:false,scale:NaN,opacity:NaN})
+        if(tile) html.push('<div><span>'+tile(color)+'</span></div>')
+        else html.push('<div><span style="background-color:'+COLORS[color]+'"></span></div>')
       }
+    }
+    grid.className=tile ? 'burst-opening atlas' : 'burst-opening'
+    grid.innerHTML=html.join('')
+    layer.append(grid)
+    const groups=[]
+    const cells=grid.children
+    for(let i=0;i<cells.length;i++){
+      const row=i>>3, col=i&7
+      const cell=cells[i]
+      const face=cell.firstElementChild
+      const step=(7-row)*60+Math.floor(col/2)*15
+      groups.push({cell,face,step,done:false,scale:NaN,opacity:NaN})
     }
     try { audio.intro?.() } catch {}
     const start=performance.now()

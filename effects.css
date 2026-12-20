@@ -13,6 +13,12 @@
   grid-template:repeat(8,1fr) / repeat(8,1fr);
 }
 .burst-opening > div {position:relative; background:#00031e}
+.burst-opening.atlas > div::before {
+  content:''; position:absolute; inset:4%; border-radius:11%;
+  background:url(art/tiles.webp) no-repeat;
+  background-size:calc(102400% / 100) calc(153600% / 102);
+  background-position:calc(100% * 76 / (1024 - 100)) calc(100% * 254 / (1536 - 102));
+}
 .burst-opening .c0 {inset:4%}
 .burst-opening span {
   position:absolute;

@@ -46,6 +46,13 @@ const ready=Promise.allSettled(warm.map(file=>{
   image.src='./art/'+file
   return image.decode()
 }))
+let warmTiles
+ready.then(()=>{
+  const img=new Image()
+  img.src='./art/tiles.webp'
+  warmTiles=img
+  img.decode().catch(()=>{})
+})
 
 function launch(clock){
   let active=developer, waiting=REQUIRE_TAP_TO_START
