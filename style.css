@@ -174,7 +174,7 @@ box-shadow:0 0 0 4px #010326,0 0 0 6px #10327f,0 -1px 0 8px #0037c6,0 -2px 0 8px
 #overlay,.projection,.ghost{pointer-events:none}
 #overlay{z-index:2}
 .projection{z-index:3;opacity:var(--preview,.76)}
-.lit{background:#fff9;box-shadow:0 0 8px cyan}
+.projection .lit{background:#fff9;box-shadow:0 0 8px cyan}
 .tray{width:106%;display:flex;align-items:center;justify-content:space-around}
 [data-slot]{width:33.33%;height:15cqh;display:grid;place-items:center;cursor:grab}
 [data-slot] .piece{transform:scale(var(--tray,1));--unit:min(calc(var(--size)*.31/var(--w)),calc(14cqh/var(--h)),calc(var(--size)*.09));filter:drop-shadow(0 7px 5px #000225)}
