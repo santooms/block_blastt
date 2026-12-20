@@ -7,6 +7,16 @@ const platform=import.meta.android?createAndroidPlatform():createPlatform()
 // AC37: offer a newly installed version without forcing it. Later keeps playing this version.
 function offerUpdate(){
   if(document.querySelector('.update-offer')) return
+  const intro=document.querySelector('#intro')
+  if(intro){
+    // Wait for the main menu: show the offer only after the launch intro is gone.
+    new MutationObserver((_,watch)=>{
+      if(intro.isConnected) return
+      watch.disconnect()
+      offerUpdate()
+    }).observe(intro.parentNode,{childList:true})
+    return
+  }
   const offer=document.createElement('div')
   offer.className='update-offer'
   offer.setAttribute('role','status')

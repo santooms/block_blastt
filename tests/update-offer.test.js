@@ -39,3 +39,16 @@ test('AC37 the first install does not offer an update',async t=>{
   await controlled(page)
   assert.equal(await page.locator('.update-offer').count(),0)
 })
+
+test('AC37 waits for the main menu before offering an update',async t=>{
+  const {page,url}=await browserTest(t,{serviceWorkers:'block'})
+  await page.goto(url)
+  await page.locator('#intro').waitFor()
+  await page.evaluate(()=>dispatchEvent(new Event('burst-update')))
+  assert.equal(await page.locator('.update-offer').count(),0)
+  await skipIntro(page)
+  const offer=page.locator('.update-offer')
+  await offer.waitFor()
+  assert.equal(await offer.count(),1)
+  assert.ok(await button(page,'Endless').isVisible())
+})
