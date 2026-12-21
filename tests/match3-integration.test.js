@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {browserTest,skipIntro} from '../fixtures.js'
+import {shift,findGroups} from '../src/match3/engine.js'
 
 const button=(page,name)=>page.getByRole('button',{name,exact:true})
 const overlap=(a,b)=>a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y+a.height
@@ -11,6 +12,13 @@ const endlessSeed=(overrides={})=>({
   version:1,mode:'endless',board:parseRows(BOARD_A),score:0,best:0,moves:20,phase:'playing',newRecord:false,sound:true,...overrides
 })
 const savedMatch3=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('burst-match.v1')))
+const savedMatch3Levels=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('burst-match.levels.v1')))
+const levelActiveSeed=(levelId,target,weights,overrides={})=>({
+  version:1,mode:'level',levelId,board:parseRows(BOARD_A),score:0,moves:5,target,weights,phase:'playing',secured:false,...overrides
+})
+const levelCampaignSeed=(overrides={})=>({
+  version:1,passed:Array(50).fill(false),active:null,...overrides
+})
 
 async function open(t,options={}){
   const {viewport={width:390,height:844},seed=null,reducedMotion='no-preference'}=options
@@ -182,7 +190,7 @@ test('AC41 Home switches between Burst Grid and Burst Match via edge button, swi
   assert.equal(await page.locator('.launch').getAttribute('data-game'),'burst','ArrowLeft switches to Burst Grid')
 })
 
-test('AC41 Burst Match Endless opens Match-3 Endless and Levels opens 5-island map, saves isolated',async t=>{
+test('AC41 Burst Match Endless opens Match-3 Endless and Levels opens 50-island map, saves isolated',async t=>{
   const {page}=await open(t)
   const before=await page.evaluate(()=>[localStorage.getItem('burst-grid.v1'),localStorage.getItem('burst-grid.levels.v1')])
   await button(page,'Switch to Burst Match').click()
@@ -229,11 +237,17 @@ test('AC41 Burst Match Endless opens Match-3 Endless and Levels opens 5-island m
   await page.clock.runFor(300)
   assert.equal(await page.locator('#app.map').count(),1,'Burst Match Levels opens the map')
   assert.equal((await page.locator('h1 span').innerText()).trim(),'Burst Match')
-  assert.equal(await page.locator('.island').count(),5,'map shows five islands')
+  assert.equal(await page.locator('[data-m3-stage]').count(),50,'map shows 50 islands')
   assert.equal(await button(page,'Level 1').isEnabled(),true,'Level 1 is enabled')
-  for(const n of [2,3,4,5]){
-    assert.equal(await button(page,'Level '+n).isDisabled(),true,'Level '+n+' is disabled')
-  }
+  assert.equal(await button(page,'Level 1').evaluate(el=>el.classList.contains('selected')),true,'Level 1 is selected')
+  assert.ok(await button(page,'Play Level 1').isVisible(),'Play Level 1 CTA is visible')
+  const lockedCount=await page.locator('[data-m3-stage]:disabled').count()
+  assert.equal(lockedCount,49,'Levels 2-50 are disabled/locked')
+  const bossStages=await page.locator('[data-m3-stage][data-boss="true"]').evaluateAll(els=>els.map(el=>({
+    stage:Number(el.dataset.m3Stage),
+    hasCrown:Boolean(el.querySelector('.boss-crown svg'))
+  })).sort((a,b)=>a.stage-b.stage))
+  assert.deepEqual(bossStages,[10,20,30,40,50].map(stage=>({stage,hasCrown:true})),'5 boss islands at 10,20,30,40,50 with boss crowns')
 
   await button(page,'Level 1').click()
   await page.locator('.m3-board').waitFor({state:'visible'})
@@ -605,4 +619,202 @@ test('Match-3 module files and Burst Match Home assets are served and precached'
   }
   const sw=await (await page.request.get(url+'sw.js')).text()
   for(const entry of ["'src/match3/match3.css'","'match3/index'","'match3/engine'","'match3/view'","'match3/audio'","'match3/levels'","'art/burst-match.webp'","'art/burst-match-top.webp'","'art/poster-match3.webp'"]) assert.ok(sw.includes(entry),entry)
+})
+
+async function openMatch3LevelsMap(page){
+  if(await page.locator('.launch').getAttribute('data-game')!=='match3'){
+    await button(page,'Switch to Burst Match').click()
+    await page.clock.runFor(300)
+  }
+  await button(page,'Levels').click()
+  await page.clock.runFor(300)
+  await page.locator('#app.map').waitFor({state:'visible'})
+}
+
+function findNonGoldMove(board){
+  for(let from=0;from<64;from++){
+    const r=Math.floor(from/8),c=from%8
+    for(let c2=0;c2<8;c2++){
+      if(c2===c) continue
+      const to=r*8+c2
+      const moved=shift(board,from,to)
+      const groups=moved?findGroups(moved):[]
+      if(groups.length>0 && groups.every(g=>g.family!==4)) return [from,to]
+    }
+    for(let r2=0;r2<8;r2++){
+      if(r2===r) continue
+      const to=r2*8+c
+      const moved=shift(board,from,to)
+      const groups=moved?findGroups(moved):[]
+      if(groups.length>0 && groups.every(g=>g.family!==4)) return [from,to]
+    }
+  }
+  return null
+}
+
+test('Match-3 Campaign mid-level Resume persists active board and keeps 4 storage keys isolated',async t=>{
+  const {page}=await open(t)
+  const keysBefore=await page.evaluate(()=>[
+    localStorage.getItem('burst-grid.v1'),
+    localStorage.getItem('burst-grid.levels.v1'),
+    localStorage.getItem('burst-match.v1'),
+    localStorage.getItem('burst-match.levels.v1')
+  ])
+  assert.deepEqual(keysBefore,[null,null,null,null],'startup writes no saves')
+
+  await openMatch3LevelsMap(page)
+  await button(page,'Level 1').click()
+  await page.locator('.m3-board').waitFor({state:'visible'})
+  await page.clock.runFor(1200)
+
+  const board=await page.locator('.m3-token').evaluateAll(els=>els.map(el=>({
+    cell:Number(el.dataset.cell),family:Number(el.dataset.family),tier:Number(el.dataset.tier)
+  })).sort((a,b)=>a.cell-b.cell))
+  const move=findNonGoldMove(board)
+  assert.ok(move,'found a deterministic non-gold valid move on Level 1')
+
+  await installCyclicRandom(page)
+  await dragCells(page,move[0],move[1])
+  await page.clock.runFor(3500)
+  await restoreRealRandom(page)
+
+  const saved=await savedMatch3Levels(page)
+  assert.ok(saved && saved.active,'burst-match.levels.v1 saved active run')
+  assert.equal(saved.active.levelId,1)
+  assert.ok(saved.active.score>0,'active score > 0')
+  assert.equal(saved.active.moves,19,'active moves === 19')
+  const otherKeys=await page.evaluate(()=>[
+    localStorage.getItem('burst-grid.v1'),
+    localStorage.getItem('burst-grid.levels.v1'),
+    localStorage.getItem('burst-match.v1')
+  ])
+  assert.deepEqual(otherKeys,[null,null,null],'other 3 storage keys stay untouched')
+
+  await button(page,'Home').click()
+  await page.clock.runFor(300)
+  await button(page,'Levels').click()
+  await page.clock.runFor(300)
+  assert.ok(await button(page,'Resume').isVisible(),'Resume button shown on Match-3 map')
+
+  await page.reload()
+  await skipIntro(page)
+  await openMatch3LevelsMap(page)
+  await button(page,'Resume').click()
+  await page.locator('.m3-board').waitFor({state:'visible'})
+  assert.equal(await page.locator('.m3-moves').getAttribute('data-left'),'19','resumed moves === 19')
+  assert.equal((await page.locator('.m3-score').innerText()).trim(),saved.active.score+' / 600','resumed score matches')
+  const restored=await page.locator('.m3-token').evaluateAll(els=>els.map(el=>({
+    cell:Number(el.dataset.cell),family:Number(el.dataset.family),tier:Number(el.dataset.tier)
+  })).sort((a,b)=>a.cell-b.cell))
+  assert.equal(restored.length,64)
+  saved.active.board.forEach((cell,i)=>{
+    assert.equal(restored[i].family,cell.family,'restored family '+i)
+    assert.equal(restored[i].tier,cell.tier,'restored tier '+i)
+  })
+})
+
+test('Match-3 Campaign Win unlocks next level, Next opens Level 2, and map shows checkmark',async t=>{
+  const seed=levelCampaignSeed({
+    active:levelActiveSeed(1,600,[22,22,22,22,12],{score:580,moves:5})
+  })
+  const {page}=await open(t,{seed:{'burst-match.levels.v1':seed}})
+  await openMatch3LevelsMap(page)
+  await button(page,'Resume').click()
+  await page.locator('.m3-board').waitFor({state:'visible'})
+  await page.clock.runFor(1200)
+
+  await installCyclicRandom(page)
+  await dragCells(page,29,26)
+  await page.clock.runFor(4500)
+  await restoreRealRandom(page)
+
+  const panel=page.locator('.m3-result')
+  await panel.waitFor({state:'visible'})
+  assert.equal((await panel.locator('h2').textContent()).trim(),'LEVEL PASSED!')
+  assert.equal(await panel.getByRole('button',{name:'Next',exact:true}).isEnabled(),true,'Next is enabled')
+  assert.ok(await panel.getByRole('button',{name:'Replay',exact:true}).isVisible(),'Replay visible')
+  assert.ok(await panel.getByRole('button',{name:'Map',exact:true}).isVisible(),'Map visible')
+  assert.ok(await panel.getByRole('button',{name:'Home',exact:true}).isVisible(),'Home visible')
+
+  const saved=await savedMatch3Levels(page)
+  assert.equal(saved.passed[0],true,'passed[0] === true')
+  assert.equal(saved.active,null,'active === null after win')
+
+  await panel.getByRole('button',{name:'Next',exact:true}).click()
+  await page.locator('.m3-board').waitFor({state:'visible'})
+  assert.equal((await page.locator('.m3-top strong.level-title').innerText()).trim(),'LEVEL 2')
+  assert.equal((await page.locator('.m3-score').innerText()).trim(),'0 / 950')
+  assert.equal(await page.locator('.m3-moves').getAttribute('data-left'),'20')
+
+  await button(page,'Home').click()
+  await page.clock.runFor(300)
+  await button(page,'Levels').click()
+  await page.clock.runFor(300)
+  assert.equal(await page.locator('[data-m3-stage="1"] svg').count(),1,'Level 1 shows checkmark svg')
+  assert.equal(await button(page,'Level 2').isEnabled(),true,'Level 2 is unlocked')
+})
+
+test('Match-3 Campaign failed replay never revokes a pass and Map returns to 50-island map',async t=>{
+  const passed=Array(50).fill(false)
+  passed[0]=true
+  const seed=levelCampaignSeed({
+    passed,
+    active:levelActiveSeed(1,600,[22,22,22,22,12],{score:0,moves:1})
+  })
+  const {page}=await open(t,{seed:{'burst-match.levels.v1':seed}})
+  await openMatch3LevelsMap(page)
+  await button(page,'Resume').click()
+  await page.locator('.m3-board').waitFor({state:'visible'})
+  await page.clock.runFor(1200)
+
+  await installCyclicRandom(page)
+  await dragCells(page,29,26)
+  await page.clock.runFor(5500)
+  await restoreRealRandom(page)
+
+  const panel=page.locator('.m3-result')
+  await panel.waitFor({state:'visible'})
+  assert.equal((await panel.locator('h2').textContent()).trim(),'LEVEL FAILED')
+  assert.ok(await panel.getByRole('button',{name:'Retry',exact:true}).isVisible(),'Retry visible')
+  assert.ok(await panel.getByRole('button',{name:'Map',exact:true}).isVisible(),'Map visible')
+  assert.ok(await panel.getByRole('button',{name:'Home',exact:true}).isVisible(),'Home visible')
+
+  const saved=await savedMatch3Levels(page)
+  assert.equal(saved.passed[0],true,'passed[0] remains true after failed replay')
+  assert.equal(saved.active,null,'active === null after loss')
+
+  await panel.getByRole('button',{name:'Map',exact:true}).click()
+  await page.clock.runFor(300)
+  assert.equal(await page.locator('#app.map').count(),1,'Map returns to map screen')
+  assert.equal(await page.locator('[data-m3-stage]').count(),50,'Map shows 50 Burst Match islands')
+})
+
+test('Match-3 Campaign Level 50 Finale shows CAMPAIGN COMPLETE! with no Next button',async t=>{
+  const passed=Array.from({length:50},(_,i)=>i<49)
+  const seed=levelCampaignSeed({
+    passed,
+    active:levelActiveSeed(50,2780,[22.5,22.5,22.5,22.5,10],{score:2760,moves:5})
+  })
+  const {page}=await open(t,{seed:{'burst-match.levels.v1':seed}})
+  await openMatch3LevelsMap(page)
+  await button(page,'Resume').click()
+  await page.locator('.m3-board').waitFor({state:'visible'})
+  await page.clock.runFor(1200)
+
+  await installCyclicRandom(page)
+  await dragCells(page,29,26)
+  await page.clock.runFor(4500)
+  await restoreRealRandom(page)
+
+  const panel=page.locator('.m3-result')
+  await panel.waitFor({state:'visible'})
+  assert.equal((await panel.locator('h2').textContent()).trim(),'CAMPAIGN COMPLETE!')
+  assert.equal(await panel.locator('[data-m3="next"]').count(),0,'no Next button on finale')
+  assert.ok(await panel.getByRole('button',{name:'Replay',exact:true}).isVisible(),'Replay visible')
+  assert.ok(await panel.getByRole('button',{name:'Map',exact:true}).isVisible(),'Map visible')
+  assert.ok(await panel.getByRole('button',{name:'Home',exact:true}).isVisible(),'Home visible')
+
+  const saved=await savedMatch3Levels(page)
+  assert.equal(saved.passed[49],true,'passed[49] === true')
+  assert.equal(saved.active,null,'active === null after finale win')
 })

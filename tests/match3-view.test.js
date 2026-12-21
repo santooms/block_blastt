@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {browserTest} from '../fixtures.js'
+import {MATCH3_LEVELS} from '../src/match3/levels.js'
 
 // Letters: f flame 0, m moon 1, s star 2, n note 3, g gold 4. Uppercase = tier 2.
 const FAMILIES='fmsng'
@@ -28,8 +29,8 @@ async function open(t,reduced=false){
   return page
 }
 
-async function mount(page,{rows=null,extra={},values=[],seed=11,reduced=false,still=false,shineValues=null,shineSeed=17}={}){
-  await page.evaluate(async ({rows,extra,values,seed,reduced,still,shineValues,shineSeed})=>{
+async function mount(page,{rows=null,extra={},values=[],seed=11,reduced=false,still=false,shineValues=null,shineSeed=17,level=null,isFinal=false,onNext=false,onMap=false}={}){
+  await page.evaluate(async ({rows,extra,values,seed,reduced,still,shineValues,shineSeed,level,isFinal,onNext,onMap})=>{
     const {mountMatch3}=await import('./src/match3/view.js')
     const FAMILIES='fmsng'
     const parse=rows=>rows.join('').split('').map(ch=>({family:FAMILIES.indexOf(ch.toLowerCase()),tier:ch===ch.toUpperCase()?2:1}))
@@ -44,11 +45,16 @@ async function mount(page,{rows=null,extra={},values=[],seed=11,reduced=false,st
     window.cues=[]
     window.waveArgs=[]
     window.praiseArgs=[]
+    window.nextCalls=0
+    window.mapCalls=0
     const audio=new Proxy({},{get:(_,name)=>(...args)=>{window.cues.push(name);if(name==='m3Wave')window.waveArgs.push(args);if(name==='praise')window.praiseArgs.push(args[0])}})
     const state=rows?{version:1,board:parse(rows),score:0,moves:20,target:600,phase:'playing',secured:false,...extra}:undefined
     const shineRng=shineValues?scripted(shineValues,shineSeed):lcg(shineSeed)
-    window.view=mountMatch3(document.querySelector('#m3host'),{audio,sound:true,rng:scripted(values,seed),reducedMotion:reduced,still,shineRng,state})
-  },{rows,extra,values,seed,reduced,still,shineValues,shineSeed})
+    const options={audio,sound:true,rng:scripted(values,seed),reducedMotion:reduced,still,shineRng,state,level,isFinal}
+    if(onNext) options.onNext=()=>{window.nextCalls++}
+    if(onMap) options.onMap=()=>{window.mapCalls++}
+    window.view=mountMatch3(document.querySelector('#m3host'),options)
+  },{rows,extra,values,seed,reduced,still,shineValues,shineSeed,level,isFinal,onNext,onMap})
 }
 
 async function centre(page,i){
@@ -1804,4 +1810,78 @@ test('openMatch3 forwards endless mode, state, crown, callbacks, restart and ref
   await page.clock.runFor(3000)
   assert.deepEqual(await page.evaluate(()=>window.lostCalls),[{score:30,moves:0,phase:'lost'}])
   await page.evaluate(()=>window.mode.dispose())
+})
+
+// Four-hourglass vertical match reached by dragging cell 29 onto 26.
+const GOLD4=['fmsnfmsn','snfmsnfm','fmgnfmsn','snmsngfm','fmgnfmsn','sngmsnfm','fmsnfmsn','snfmsnfm']
+
+test('4-match hourglass scales to +2 on the board popup and Moves relay for a net +1 move',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{rows:GOLD4,extra:{moves:20},values:[0.3,0.7,0.0],seed:11})
+  await dragNow(page,29,26)
+  await page.clock.runFor(100)
+  const early=await page.evaluate(()=>({
+    awards:Array.from(document.querySelectorAll('.m3-award')).map(el=>el.textContent),
+    left:document.querySelector('.m3-moves').dataset.left,
+    moves:document.querySelector('.m3-moves b').textContent
+  }))
+  assert.deepEqual(early,{awards:['+2'],left:'19',moves:'19'})
+
+  await page.clock.runFor(630)
+  const peak=await movesState(page)
+  assert.equal(peak.left,'21')
+  assert.equal(peak.text,'21')
+  assert.equal(peak.plusText,'+2')
+  assert.ok(peak.plusOpacity>0.5,'+2 prefix visible at peak, got '+peak.plusOpacity)
+  assert.ok(greenish(peak.color),'digits green-dominant at peak, got '+peak.color)
+  const awards=await page.locator('.m3-award').allTextContents()
+  assert.ok(awards.includes('+2'))
+  assert.ok(!awards.includes('+1'))
+})
+
+test('level results enable Next and Map callbacks and final level shows CAMPAIGN COMPLETE! without Next',async t=>{
+  const page=await open(t)
+  const level1={...MATCH3_LEVELS[0],weights:[...MATCH3_LEVELS[0].weights]}
+  const level50={...MATCH3_LEVELS[49],weights:[...MATCH3_LEVELS[49].weights]}
+  await mount(page,{rows:A,extra:{score:580,moves:5},values:[0.95,0.3,0.7],seed:11,level:level1,onNext:true,onMap:true})
+  await drag(page,29,26)
+  const panel=page.locator('.shade.presented[data-outcome="won"] .m3-panel')
+  assert.ok(await panel.isVisible())
+  assert.equal(await panel.locator('h2').textContent(),'LEVEL PASSED!')
+  assert.deepEqual(await panel.locator('.action').allTextContents(),['Replay','Next','Map','Home'])
+  const nextBtn=panel.locator('[data-m3="next"]')
+  const mapBtn=panel.locator('[data-m3="map"]')
+  assert.equal(await nextBtn.isEnabled(),true)
+  assert.equal(await mapBtn.isVisible(),true)
+  await nextBtn.click()
+  assert.equal(await page.evaluate(()=>window.nextCalls),1)
+  await page.evaluate(()=>{
+    const button=document.querySelector('[data-m3="next"]')
+    button.click()
+    button.click()
+  })
+  assert.equal(await page.evaluate(()=>window.nextCalls),1)
+  await mapBtn.click()
+  assert.equal(await page.evaluate(()=>window.mapCalls),1)
+  await page.evaluate(()=>document.querySelector('[data-m3="map"]').click())
+  assert.equal(await page.evaluate(()=>window.mapCalls),1)
+
+  await panel.locator('[data-m3="replay"]').click()
+  await page.clock.runFor(1200)
+  assert.equal(await page.locator('.m3-panel').count(),0)
+  assert.equal(await left(page),'20')
+  assert.equal(await score(page),'0 / 600')
+
+  await page.evaluate(()=>window.view.dispose())
+  await mount(page,{rows:A,extra:{score:2750,moves:5,target:2780},values:[0.95,0.3,0.7],seed:11,level:level50,isFinal:true,onNext:true,onMap:true})
+  await drag(page,29,26)
+  const finalPanel=page.locator('.shade.presented[data-outcome="complete"] .m3-panel')
+  assert.ok(await finalPanel.isVisible())
+  assert.equal(await finalPanel.locator('h2').textContent(),'CAMPAIGN COMPLETE!')
+  assert.deepEqual(await finalPanel.locator('.action').allTextContents(),['Replay','Map','Home'])
+  assert.equal(await finalPanel.locator('[data-m3="next"]').count(),0)
+  assert.equal(await finalPanel.locator('[data-m3="map"]').isVisible(),true)
+  await finalPanel.locator('[data-m3="map"]').click()
+  assert.equal(await page.evaluate(()=>window.mapCalls),1)
 })

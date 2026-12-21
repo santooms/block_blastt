@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {memory} from '../fixtures.js'
-import {fresh,freshEndless,shift,findGroups,hasLegalMove,release,validateEndlessSnapshot} from '../src/match3/engine.js'
-import {load,save,loadMatch3Endless,saveMatch3Endless} from '../src/save.js'
+import {fresh,freshEndless,freshLevel,shift,findGroups,hasLegalMove,release,validateEndlessSnapshot,validateLevelCampaign} from '../src/match3/engine.js'
+import {MATCH3_LEVELS,MATCH3_ISLANDS,getMatch3Level} from '../src/match3/levels.js'
+import {load,save,loadMatch3Endless,saveMatch3Endless,loadMatch3Levels,saveMatch3Levels} from '../src/save.js'
 
 // Letters: f flame 0, m moon 1, s star 2, n note 3, g gold 4. Uppercase = tier 2.
 const FAMILIES='fmsng'
@@ -462,4 +463,240 @@ test('match3 endless save is isolated under burst-match.v1 and validates snapsho
   const denied={getItem(){throw Error('denied')},setItem(){throw Error('denied')}}
   assert.equal(loadMatch3Endless(denied),null)
   assert.equal(saveMatch3Endless(denied,base),false)
+})
+
+test('all 50 Progressive 2A levels are frozen, calibrated and deal valid boards',()=>{
+  assert.equal(MATCH3_ISLANDS,50)
+  assert.equal(MATCH3_LEVELS.length,50)
+  assert.equal(getMatch3Level(0),null)
+  assert.equal(getMatch3Level(51),null)
+  assert.equal(getMatch3Level(1.5),null)
+  assert.equal(getMatch3Level('1'),null)
+  assert.equal(getMatch3Level(undefined),null)
+  assert.equal(getMatch3Level(1),MATCH3_LEVELS[0])
+  assert.equal(getMatch3Level(50),MATCH3_LEVELS[49])
+  for(let i=0;i<MATCH3_LEVELS.length;i++){
+    const level=MATCH3_LEVELS[i]
+    const id=i+1
+    assert.equal(Object.isFrozen(level),true,'level '+id+' frozen')
+    assert.equal(Object.isFrozen(level.weights),true,'level '+id+' weights frozen')
+    assert.equal(level.id,id)
+    assert.equal(level.title,'LEVEL '+id)
+    assert.equal(level.chapter,Math.ceil(id/10))
+    assert.equal(level.boss,id%10===0)
+    assert.ok(Number.isFinite(level.target)&&level.target>0,'target '+id)
+    assert.ok(Number.isInteger(level.moves)&&level.moves>0,'moves '+id)
+    assert.equal(level.weights.length,5)
+    assert.equal(level.weights.reduce((a,b)=>a+b,0),100,'weights sum '+id)
+    assert.ok(level.weights.filter(w=>w>0).length>=3,'at least 3 scoring families '+id)
+    assert.ok(level.weights[4]<=18,'hourglass cap <= 18 on level '+id)
+    if(level.moves>15) assert.ok(level.weights[4]<=12,'hourglass cap <= 12 on long level '+id)
+  }
+  const first=MATCH3_LEVELS[0]
+  assert.deepEqual({target:first.target,moves:first.moves,weights:first.weights},{target:600,moves:20,weights:[22,22,22,22,12]})
+  assert.equal(first.archetype,'classic')
+  for(const level of MATCH3_LEVELS){
+    const fromNumber=freshLevel(level.id,lcg(level.id*17+3))
+    const fromObject=freshLevel(level,lcg(level.id*17+3))
+    assert.deepEqual(fromObject,fromNumber)
+    assert.deepEqual(freshLevel(level.id,lcg(level.id*17+3)),fromNumber,'deterministic level '+level.id)
+    assert.equal(fromNumber.version,1)
+    assert.equal(fromNumber.mode,'level')
+    assert.equal(fromNumber.levelId,level.id)
+    assert.equal(fromNumber.score,0)
+    assert.equal(fromNumber.moves,level.moves)
+    assert.equal(fromNumber.target,level.target)
+    assert.equal(fromNumber.phase,'playing')
+    assert.equal(fromNumber.secured,false)
+    assert.deepEqual(fromNumber.weights,[...level.weights])
+    assert.equal('weights' in level,true)
+    assert.equal(fromNumber.board.length,64)
+    assert.deepEqual(findGroups(fromNumber.board),[])
+    assert.equal(hasLegalMove(fromNumber.board),true)
+    for(const cell of fromNumber.board){
+      assert.equal(cell.tier,1)
+      assert.ok(Number.isInteger(cell.family)&&cell.family>=0&&cell.family<=4)
+      assert.ok(level.weights[cell.family]>0,`level ${level.id} must not deal forbidden family ${cell.family}`)
+    }
+  }
+})
+
+// Gold group fixtures reached by dragging cell 29 onto 26.
+const GOLD4=['fmsnfmsn','snfmsnfm','fmgnfmsn','snmsngfm','fmgnfmsn','sngmsnfm','fmsnfmsn','snfmsnfm']
+const GOLD5=['fmsnfmsn','sngmsnfm','fmgnfmsn','snmsngfm','fmgnfmsn','sngmsnfm','fmsnfmsn','snfmsnfm']
+
+test('scaling hourglass refunds cells-2 for 3, 4 and 5 gold matches in level and endless modes',()=>{
+  const fixtures=[
+    {rows:C,cells:[18,26,34],refunds:1,moves:20},
+    {rows:GOLD4,cells:[18,26,34,42],refunds:2,moves:21},
+    {rows:GOLD5,cells:[10,18,26,34,42],refunds:3,moves:22}
+  ]
+  for(const [name,make] of [
+    ['level',rows=>({version:1,mode:'level',levelId:1,board:parse(rows),score:0,moves:20,target:600,weights:[22,22,22,22,12],phase:'playing',secured:false})],
+    ['endless',rows=>endless(rows)]
+  ]){
+    for(const fixture of fixtures){
+      const r=release(make(fixture.rows),29,26,scripted([0.3,0.7,0.0]))
+      assert.equal(r.valid,true,`${name} ${fixture.cells.length}`)
+      assert.equal(r.waves.length,1,`${name} ${fixture.cells.length} single wave`)
+      const wave=r.waves[0]
+      assert.equal(wave.refunds,fixture.refunds,`${name} ${fixture.cells.length} refunds`)
+      assert.equal(wave.points,0)
+      assert.deepEqual(wave.groups,[{family:4,cells:fixture.cells,points:0,gold:true,created:null}])
+      assert.equal(r.state.score,0)
+      assert.equal(r.state.moves,fixture.moves,`${name} ${fixture.cells.length} moves`)
+      assert.equal(r.state.phase,'playing')
+      if(name==='level'){
+        assert.equal(r.state.secured,false)
+        assert.equal(r.secured,false)
+        assert.equal(r.state.mode,'level')
+        assert.equal(r.state.levelId,1)
+      }else{
+        assert.equal(r.state.mode,'endless')
+        assert.equal(r.state.best,0)
+        assert.equal(r.state.newRecord,false)
+      }
+    }
+  }
+})
+
+test('zero-weight levels never spawn forbidden families on fresh deals or refills even at rng 0.999999 or 1',()=>{
+  const edgeRng=seed=>{
+    const rest=lcg(seed)
+    let i=0
+    return ()=>i++%3===0?1:rest()
+  }
+  const nearRng=seed=>{
+    const rest=lcg(seed)
+    let i=0
+    return ()=>i++%3===0?0.999999:rest()
+  }
+  const zeroHourglass=MATCH3_LEVELS.filter(level=>level.weights[4]===0)
+  assert.ok(zeroHourglass.length>=10)
+  for(const level of zeroHourglass){
+    for(const rng of [edgeRng(level.id+5),nearRng(level.id+5)]){
+      const state=freshLevel(level,rng)
+      assert.deepEqual(findGroups(state.board),[])
+      assert.equal(hasLegalMove(state.board),true)
+      for(const cell of state.board){
+        assert.ok(level.weights[cell.family]>0,`level ${level.id} spawned forbidden family ${cell.family}`)
+      }
+    }
+  }
+  // 3-colour Fiesta fixture: families 0,1,2 only, plus 29->26 clears three lines.
+  const F3=['fmsfmsfm','msfmsfms','fmsfmffm','msfmssms','fmsfmsfm','msfmsfms','fmsfmsfm','msfmsfms']
+  const fiesta=freshLevel(11,lcg(9))
+  assert.ok(fiesta.board.every(cell=>fiesta.weights[cell.family]>0))
+  for(const levelId of [11,32]){
+    const level=getMatch3Level(levelId)
+    for(const values of [[0.999999,0.999999,0.5],[1,1,0.5],[0.999999,1,0.5]]){
+      const state={version:1,mode:'level',levelId,board:parse(F3),score:0,moves:level.moves,target:level.target,weights:[...level.weights],phase:'playing',secured:false}
+      const allowed=level.weights.map((w,i)=>w>0?i:-1).filter(i=>i>=0)
+      const r=release(state,29,26,scripted(values))
+      assert.equal(r.valid,true,`${levelId} ${values}`)
+      assert.ok(r.waves.length>=1)
+      for(const wave of r.waves){
+        for(const group of wave.groups) assert.ok(allowed.includes(group.family),`group family ${group.family} on level ${levelId}`)
+        for(const cell of wave.board) assert.ok(allowed.includes(cell.family),`wave cell family ${cell.family} on level ${levelId}`)
+      }
+      for(const cell of r.state.board) assert.ok(allowed.includes(cell.family),`state cell family ${cell.family} on level ${levelId}`)
+    }
+  }
+})
+
+test('validateLevelCampaign accepts valid progress and clears bad active while preserving passed',()=>{
+  const passed=Array(50).fill(false)
+  passed[0]=true
+  const active={...freshLevel(2,lcg(5)),score:30,moves:19}
+  const valid={version:1,passed,active}
+  assert.deepEqual(validateLevelCampaign(valid),valid)
+  assert.notEqual(validateLevelCampaign(valid).passed,passed)
+  assert.deepEqual(validateLevelCampaign({...valid,sound:false}),{...valid,sound:false})
+  assert.deepEqual(validateLevelCampaign({...valid,sound:true}),{...valid,sound:true})
+  assert.equal('sound' in validateLevelCampaign({...valid,sound:undefined}),false)
+
+  const lockedActive={...freshLevel(3,lcg(6)),score:0,moves:18}
+  const failingActive={
+    locked:lockedActive,
+    malformed:{...active,board:active.board.slice(0,63)},
+    sparse:(()=>{const board=active.board.slice();delete board[4];return {...active,board}})(),
+    wrongMode:{...active,mode:'endless'},
+    wrongVersion:{...active,version:2},
+    unknownLevel:{...active,levelId:51},
+    completedPhase:{...active,phase:'complete'},
+    completedScore:{...active,score:950,moves:5},
+    secured:{...active,secured:true},
+    zeroMoves:{...active,moves:0},
+    lostPhase:{...active,phase:'lost'},
+    wrongTarget:{...active,target:600},
+    existingGroup:(()=>{const board=active.board.slice();board[0]={family:0,tier:1};board[1]={family:0,tier:1};board[2]={family:0,tier:1};return {...active,board}})(),
+    deadBoard:{...active,board:parse(DEAD)}
+  }
+  const fiesta=freshLevel(11,lcg(8))
+  failingActive.forbiddenWeight={...fiesta,board:fiesta.board.map((cell,i)=>i===0?{family:3,tier:1}:cell)}
+  for(const [name,bad] of Object.entries(failingActive)){
+    const result=validateLevelCampaign({version:1,passed,active:bad})
+    assert.deepEqual(result,{version:1,passed,active:null},name)
+    assert.deepEqual(result.passed,passed,name+' preserves passed')
+  }
+  assert.deepEqual(validateLevelCampaign({version:1,passed,active:undefined}),{version:1,passed,active:null})
+  assert.deepEqual(validateLevelCampaign({version:1,passed,active:null}),{version:1,passed,active:null})
+
+  const badCampaigns=[
+    ['null',null],
+    ['undefined',undefined],
+    ['string','x'],
+    ['array',[]],
+    ['version 2',{...valid,version:2}],
+    ['missing version',{version:undefined,passed,active}],
+    ['short passed',{...valid,passed:Array(49).fill(false)}],
+    ['long passed',{...valid,passed:Array(51).fill(false)}],
+    ['passed not array',{...valid,passed:{}}],
+    ['non boolean passed',{...valid,passed:Array(50).fill(0)}],
+    ['sound string',{...valid,sound:'yes'}],
+    ['sound null',{...valid,sound:null}]
+  ]
+  for(const [name,data] of badCampaigns) assert.equal(validateLevelCampaign(data),null,name)
+})
+
+test('match3 campaign save is isolated under burst-match.levels.v1 and leaves other saves untouched',()=>{
+  const storage=memory()
+  const passed=Array(50).fill(false)
+  passed[0]=true
+  const campaign={version:1,passed,active:{...freshLevel(2,lcg(5)),score:30,moves:19}}
+  assert.equal(loadMatch3Levels(storage),null)
+  assert.equal(saveMatch3Levels(storage,{...campaign,version:2}),false)
+  assert.equal(saveMatch3Levels(storage,{...campaign,passed:Array(49).fill(false)}),false)
+  assert.equal(storage.getItem('burst-match.levels.v1'),null)
+
+  const sentinel={
+    'burst-grid.v1':'{"keep":"endless"}',
+    'burst-grid.levels.v1':'{"keep":"levels"}',
+    'burst-match.v1':'{"keep":"match3"}'
+  }
+  for(const [key,value] of Object.entries(sentinel)) storage.setItem(key,value)
+  assert.equal(loadMatch3Levels(storage),null)
+  for(const [key,value] of Object.entries(sentinel)) assert.equal(storage.getItem(key),value)
+  assert.equal(saveMatch3Levels(storage,campaign),true)
+  assert.deepEqual(JSON.parse(storage.getItem('burst-match.levels.v1')),campaign)
+  assert.deepEqual(loadMatch3Levels(storage),campaign)
+  for(const [key,value] of Object.entries(sentinel)) assert.equal(storage.getItem(key),value)
+
+  const extra={...campaign,sound:false,foo:'drop',active:{...campaign.active,extra:'drop',weights:[9,9,9,9,9],board:campaign.active.board.map((c,i)=>i===0?{...c,extra:true}:c)}}
+  assert.equal(saveMatch3Levels(storage,extra),true)
+  const stored=JSON.parse(storage.getItem('burst-match.levels.v1'))
+  assert.equal('foo' in stored,false)
+  assert.equal(stored.sound,false)
+  assert.deepEqual(stored.active.weights,[22,22,22,22,12])
+  assert.deepEqual(stored.active.board[0],campaign.active.board[0])
+  for(const [key,value] of Object.entries(sentinel)) assert.equal(storage.getItem(key),value)
+
+  storage.setItem('burst-match.levels.v1','{broken')
+  assert.equal(loadMatch3Levels(storage),null)
+  assert.equal(saveMatch3Levels(storage,{...campaign,passed:Array(50).fill('yes')}),false)
+  for(const [key,value] of Object.entries(sentinel)) assert.equal(storage.getItem(key),value)
+
+  const denied={getItem(){throw Error('denied')},setItem(){throw Error('denied')}}
+  assert.equal(loadMatch3Levels(denied),null)
+  assert.equal(saveMatch3Levels(denied,campaign),false)
 })

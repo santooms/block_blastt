@@ -1,9 +1,9 @@
 import {LEVELS} from './levels.js'
 import {menuMarkup,outlineMarkup} from './menu.js'
 import {fresh,preview,place,startLevel,playLevel} from './engine.js'
-import {save,saveLevels,loadMatch3Endless,saveMatch3Endless} from './save.js'
+import {save,saveLevels,loadMatch3Endless,saveMatch3Endless,loadMatch3Levels,saveMatch3Levels} from './save.js'
 import {createEffects} from './effects.js'
-import {openMatch3,freshEndless,MATCH3_LEVELS,MATCH3_ISLANDS} from './match3/index.js'
+import {openMatch3,freshEndless,freshLevel,getMatch3Level,MATCH3_LEVELS} from './match3/index.js'
 import {fmt,svg,btn,round,dimensions,piece,tile,sky,title} from './markup.js'
 import {downloadPoster,showPoster} from './poster.js'
 import {musicKey,musicModes,voiceKey,openedKey,loadSession} from './session.js'
@@ -31,11 +31,21 @@ export function mount(root,platform,launch={}){
   let m3=null
   let m3Mode='level'
   let m3Endless=loadMatch3Endless(storage)
+  let m3Campaign=loadMatch3Levels(storage) ?? {version:1,passed:Array(MATCH3_LEVELS.length).fill(false),active:null}
+  let m3LevelId=1
+  let mapGame='burst'
   let m3Ending=false
   let m3ResultSnapshot=null
   let homeGame='burst', homeSwipe=null, swipeConsumed=false, swipeClearTimer=null
   const isM3Endless=()=>view==='match3' && m3Mode==='endless'
-  const activeSound=()=>(isM3Endless() && m3Endless) ? m3Endless.sound : endless.sound
+  const isM3Level=()=>view==='match3' && m3Mode==='level'
+  const isM3CampaignScreen=()=>isM3Level() || (view==='map' && mapGame==='match3')
+  function persistMatch3Levels(){ saveMatch3Levels(storage,m3Campaign) }
+  const activeSound=()=>{
+    if(isM3Endless() && m3Endless) return m3Endless.sound
+    if(isM3CampaignScreen() && typeof m3Campaign.sound==='boolean') return m3Campaign.sound
+    return endless.sound
+  }
   const soundButton=()=>round('sound',activeSound()?'Sound on':'Sound off',activeSound()?'speaker':'mute')
   function persistMatch3Endless(){ if(m3Endless) saveMatch3Endless(storage,m3Endless) }
   function setMenuTools(open){ const t=find('[data-action=menu-tools]'); if(t) t.setAttribute('aria-expanded',String(Boolean(open))) }
@@ -281,10 +291,9 @@ export function mount(root,platform,launch={}){
     platform.addPrivacy?.(root)
     platform.addUpdateCheck?.(root,clock)
   }
-  function match3(mode='level'){
-    m3Mode=mode==='endless'?'endless':'level'
-    const endlessMode=m3Mode==='endless'
-    if(endlessMode){
+  function match3(mode='level',levelId=null,resume=false){
+    if(mode==='endless'){
+      m3Mode='endless'
       if(!m3Endless){
         m3Endless={...freshEndless(Math.random,0),sound:endless.sound}
         persistMatch3Endless()
@@ -292,13 +301,10 @@ export function mount(root,platform,launch={}){
         m3Endless={...m3Endless,sound:endless.sound}
         persistMatch3Endless()
       }
-    }
-    const restoredLost=endlessMode && m3Endless.phase==='lost'
-    view='match3'
-    const attrs=endlessMode?' data-mode="endless" data-has-tray="false"':' data-has-tray="false"'
-    screen('match3',`<section class="m3 game-shell"${attrs}>${shellUtilities({home:round('home','Home'),brand:'match3',tools:(endlessMode?soundButton():sound())+round('restart','Restart'),toolsClass:'m3-tools'})}<header class="m3-top"><strong class="level-title">${endlessMode?'ENDLESS':'LEVEL 1'}</strong></header></section>`)
-    root.classList.add('game-screen')
-    if(endlessMode){
+      const restoredLost=m3Endless.phase==='lost'
+      view='match3'
+      screen('match3',`<section class="m3 game-shell" data-mode="endless" data-has-tray="false">${shellUtilities({home:round('home','Home'),brand:'match3',tools:soundButton()+round('restart','Restart'),toolsClass:'m3-tools'})}<header class="m3-top"><strong class="level-title">ENDLESS</strong></header></section>`)
+      root.classList.add('game-screen')
       m3=openMatch3(find('.m3'),{
         createAudio:platform.createAudio,
         sound:m3Endless.sound,
@@ -322,17 +328,63 @@ export function mount(root,platform,launch={}){
           showOutcome(false,0,m3Endless,'match3')
         }
       })
+      fitShell(root)
+      m3.refit?.()
+      if(restoredLost){
+        results(m3Endless,'match3')
+        celebrate(m3Endless)
+      }
+      return
+    }
+    const targetId=levelId ?? (resume && m3Campaign.active ? m3Campaign.active.levelId : 1)
+    const cfg=getMatch3Level(targetId)
+    if(!cfg || (cfg.id>1 && !m3Campaign.passed[cfg.id-2])) return
+    m3Mode='level'
+    m3LevelId=cfg.id
+    view='match3'
+    let initial
+    if(resume && m3Campaign.active && m3Campaign.active.levelId===cfg.id){
+      initial=m3Campaign.active
     }else{
-      m3=openMatch3(find('.m3'),{createAudio:platform.createAudio,sound:endless.sound,voice,reducedMotion:reducedMotion.matches,still:weakDevice,clock,hint:m3Hint})
+      initial=freshLevel(cfg,Math.random)
+      m3Campaign={...m3Campaign,active:initial}
+      persistMatch3Levels()
     }
+    screen('match3',`<section class="m3 game-shell" data-has-tray="false">${shellUtilities({home:round('home','Home'),brand:'match3',tools:soundButton()+round('restart','Restart'),toolsClass:'m3-tools'})}<header class="m3-top"><strong class="level-title">LEVEL ${cfg.id}</strong></header></section>`)
+    root.classList.add('game-screen')
+    m3=openMatch3(find('.m3'),{
+      createAudio:platform.createAudio,
+      sound:activeSound(),
+      voice,
+      reducedMotion:reducedMotion.matches,
+      still:weakDevice,
+      clock,
+      hint:cfg.id===1?m3Hint:null,
+      mode:'level',
+      level:cfg,
+      state:initial,
+      intro:!resume,
+      isFinal:cfg.id===MATCH3_LEVELS.length,
+      onCommit(nextState){
+        if(!nextState) return
+        if(nextState.phase==='complete'){
+          const passed=m3Campaign.passed.slice()
+          passed[cfg.id-1]=true
+          m3Campaign={...m3Campaign,passed,active:null}
+        }else if(nextState.phase==='lost'){
+          m3Campaign={...m3Campaign,active:null}
+        }else{
+          m3Campaign={...m3Campaign,active:nextState}
+        }
+        persistMatch3Levels()
+      },
+      onNext:cfg.id<MATCH3_LEVELS.length?()=>match3('level',cfg.id+1,false):null,
+      onMap:()=>map('match3')
+    })
     fitShell(root)
-    m3.refit?.()
-    if(restoredLost){
-      results(m3Endless,'match3')
-      celebrate(m3Endless)
-    }
   }
   function map(game='burst'){
+    mapGame=game==='match3'?'match3':'burst'
     const x=i=>50+29*Math.sin(i*1.33)
     // Interleave three fixed dash patterns. Non-scaling strokes keep the
     // 14px spacing and round caps even on wide or resized maps.
@@ -343,20 +395,25 @@ export function mount(root,platform,launch={}){
       </g>`).join('')
     }
     if(game==='match3'){
-      const islands=Array.from({length:MATCH3_ISLANDS},(_,i)=>{
-        const locked=i>=MATCH3_LEVELS.length
-        const trail=i===MATCH3_ISLANDS-1?'':`<svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          ${route(i)}</svg>`
+      const next=m3Campaign.passed.indexOf(false)
+      const selected=m3Campaign.active ? m3Campaign.active.levelId : next===-1 ? MATCH3_LEVELS.length : next+1
+      const islands=MATCH3_LEVELS.map((lvl,i)=>{
+        const passed=m3Campaign.passed[i]
+        const locked=i>0 && !m3Campaign.passed[i-1]
+        const trail=i===MATCH3_LEVELS.length-1?'':`<svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${route(i)}</svg>`
         const sparks=locked?'':Array.from({length:14},(_,j)=>
           `<i aria-hidden="true" class="spark" style="--angle:${j*360/14}deg;--lag:${j%4*65}ms;--reach:${81+j%3*12}"></i>`
         ).join('')
+        const crown=lvl.boss?`<span class="boss-crown" aria-hidden="true">${svg('crown')}</span>`:''
+        const cls=[i+1===selected?'selected':'',lvl.boss?'boss':''].filter(Boolean).join(' ')
         return `<div class="stage">${trail}<div class="island" style="left:${x(i)}%">
-          <button aria-label="Level ${i+1}" data-m3-stage="${i+1}" ${locked?'disabled':''}
-            class="${i===0?'selected':''}"><span class="face">${i+1}${locked?svg('lock'):''}</span></button><i aria-hidden="true" class="thruster"></i>${sparks}</div></div>`
+          <button aria-label="Level ${lvl.id}" data-m3-stage="${lvl.id}"${lvl.boss?' data-boss="true"':''} ${locked?'disabled':''}
+            class="${cls}"><span class="face">${lvl.id}${locked?svg('lock'):passed?svg('check'):''}${crown}</span></button><i aria-hidden="true" class="thruster"></i>${sparks}</div></div>`
       }).reverse().join('')
-      screen('map',`<header>${round('home','Home')}${musicButton()}${title('match3')}${sound()}</header>
-        <div class="islands">${islands}</div>${btn('m3start','▶  Play Level 1','action','Play Level 1')}`)
-      find('[data-action="m3start"]')?.setAttribute('data-start','1')
+      view='map'
+      screen('map',`<header>${round('home','Home')}${musicButton()}${title('match3')}${soundButton()}</header>
+        <div class="islands">${islands}</div>${m3Campaign.active?btn('m3resume','Resume'):btn('m3start','▶  Play Level '+selected,'action','Play Level '+selected)}`)
+      find('[data-action="m3start"]')?.setAttribute('data-start',String(selected))
       find('.selected')?.scrollIntoView({block:'center'})
       if(weakDevice)return
       routes=new IntersectionObserver(entries=>{
@@ -636,7 +693,7 @@ export function mount(root,platform,launch={}){
     // scrolling and captured map drags do not click the island.
     const locked=e.target.closest('.island')?.querySelector('button:disabled .face')
     if(locked && !hidden){
-      if(endless.sound)uiAudio.locked?.()
+      if(activeSound())uiAudio.locked?.()
       for(const a of locked.getAnimations())if(a.id==='locked')a.cancel()
       const shifts=reducedMotion.matches || weakDevice?[0,0,0]:[0,-5,4,-3,2,0]
       const tint=locked.animate(shifts.map(x=>({transform:`translateX(${x}px)`})),
@@ -656,7 +713,11 @@ export function mount(root,platform,launch={}){
       else start(id)
       return
     }
-    if(b.dataset.m3Stage){ match3(); return }
+    if(b.dataset.m3Stage){
+      const id=Number(b.dataset.m3Stage)
+      match3('level',id,m3Campaign.active?.levelId===id)
+      return
+    }
     switch(b.dataset.action){
       case 'peek': {
         const on=find('.shade').classList.toggle('peeking')
@@ -702,6 +763,15 @@ export function mount(root,platform,launch={}){
           b.setAttribute('aria-label',m3Endless.sound?'Sound on':'Sound off')
           b.innerHTML=svg(m3Endless.sound?'speaker':'mute')
           persistMatch3Endless()
+        }else if(isM3CampaignScreen()){
+          const nextSound=!activeSound()
+          m3Campaign={...m3Campaign,sound:nextSound}
+          m3?.setSound(nextSound)
+          syncAudio()
+          if(nextSound) uiAudio.click?.()
+          b.setAttribute('aria-label',nextSound?'Sound on':'Sound off')
+          b.innerHTML=svg(nextSound?'speaker':'mute')
+          persistMatch3Levels()
         }else{
           endless={...endless,sound:!endless.sound}
           fx?.setSound(endless.sound)
@@ -716,18 +786,33 @@ export function mount(root,platform,launch={}){
       case 'endless': if(homeGame==='match3') match3('endless'); else play('endless',firstEndless); break
       case 'levels': map(homeGame); break
       case 'switch-game': setMenuTools(false); applyHomeGame(b.dataset.to); break
-      case 'm3start': match3(); break
-      case 'match3': match3(); break
+      case 'm3start': match3('level',Number(b.dataset.start)||1,false); break
+      case 'm3resume': match3('level',m3Campaign.active?.levelId||1,true); break
+      case 'match3': match3('level',1,false); break
       case 'start': start(Number(b.dataset.start)); break
       case 'resume': play('level'); break
       case 'next': start(level.id+1); break
       case 'retry': start(level.id); break
       case 'restart':
         if(isM3Endless() && (m3Ending || m3Endless?.phase==='lost')) break
+        if(isM3Level() && !m3Campaign.active) break
         modal('<h2>Restart?</h2>'+btn(view==='level'?'retry':isM3Endless()?'m3again':view==='match3'?'m3restart':'again','Restart')+btn('cancel','Cancel','action alt'),'restart')
         break
       case 'cancel': find('.shade').remove(); find('.play,.m3').inert=false; break
-      case 'm3restart': find('.shade').remove(); find('.m3').inert=false; m3?.restart(); break
+      case 'm3restart': {
+        find('.shade')?.remove()
+        find('.m3').inert=false
+        const cfg=getMatch3Level(m3LevelId)
+        if(cfg && isM3Level()){
+          const freshState=freshLevel(cfg,Math.random)
+          m3Campaign={...m3Campaign,active:freshState}
+          persistMatch3Levels()
+          m3?.restart(freshState)
+        }else{
+          m3?.restart()
+        }
+        break
+      }
       case 'm3again':
         if(isM3Endless()){
           m3Ending=false
@@ -866,7 +951,7 @@ export function mount(root,platform,launch={}){
   listen(root,'click',e=>{
     const b=e.target.closest('button')
     if(!b || e.pointerType!=='touch' && !e.sourceCapabilities?.firesTouchEvents) return
-    ripple(e.clientX,e.clientY,b.matches('.levels,[data-stage],.action:not(.alt)'))
+    ripple(e.clientX,e.clientY,b.matches('.levels,[data-stage],[data-m3-stage],.action:not(.alt)'))
   })
 
   // Touch uses native momentum scrolling. Capture a mouse only once it
@@ -903,7 +988,7 @@ export function mount(root,platform,launch={}){
   // Wait for actual mouse movement before lighting it or playing a cue.
   let hoveredIsland
   function islandCue(island){
-    if(!island || hidden || !unlocked || !endless.sound || grab || velocity)return
+    if(!island || hidden || !unlocked || !activeSound() || grab || velocity)return
     if(island.querySelector('button:enabled'))uiAudio.hover?.()
   }
   listen(root,'pointermove',e=>{
@@ -1187,6 +1272,7 @@ export function mount(root,platform,launch={}){
     if(hidden){
       releasePress();burst?.remove();cancel();silence()
       if(isM3Endless()) persistMatch3Endless()
+      else if(isM3Level() && m3Campaign.active) persistMatch3Levels()
       else if(view==='endless' || view==='level') persist()
       m3?.pause()
     }

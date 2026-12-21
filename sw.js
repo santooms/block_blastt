@@ -1,6 +1,6 @@
 const scope=self.registration.scope
 const prefix='burst-grid:'+scope+':'
-const cacheName=prefix+'v28-qol22'
+const cacheName=prefix+'v28-qol23'
 const shell=['art/poster.webp','art/sky.webp','art/scenery.webp','art/burst-grid.png','art/endless.png','art/levels.png','art/island-base.webp','art/results.webp','art/tiles.webp','index.html','style.css','effects.css','src/match3/match3.css',
   'art/burst-grid.webp','art/burst-match.webp','art/burst-match-top.webp','art/poster-match3.webp','art/match3-discs.png',
   'art/voice/good.wav','art/voice/great.wav','art/voice/amazing.wav',

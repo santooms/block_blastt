@@ -1,4 +1,4 @@
-import {ROWS,COLS,MOVES,fresh,freshEndless,shift,findGroups,release} from './engine.js'
+import {ROWS,COLS,MOVES,fresh,freshEndless,freshLevel,shift,findGroups,release} from './engine.js'
 const fmt=n=>n.toLocaleString('en-US')
 // Sampled face colors for the flying SVG emblems. Board art is in match3-discs.png.
 const FLIGHT_COLORS=['#a52ffc','#fc8600','#8dea01','#01daf9','#ff0088']
@@ -25,7 +25,7 @@ const easeIn=t=>t*t*(2-t)*t
 const easeSmooth=t=>t*t*(3-2*t)
 const seg=(ms,a,b)=>Math.max(0,Math.min(1,(ms-a)/(b-a)))
 
-export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedMotion=false,still=false,shineRng=Math.random,clock=window,hint=null,state:initial,mode='level',crownSvg='',onCommit=null,onLost=null}={}){
+export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedMotion=false,still=false,shineRng=Math.random,clock=window,hint=null,state:initial,intro=false,mode='level',crownSvg='',onCommit=null,onLost=null,level=null,isFinal=false,onNext=null,onMap=null}={}){
   const isEndless=mode==='endless'||initial?.mode==='endless'
   if(still) container.classList.add('still')
   if(isEndless) container.dataset.mode='endless'
@@ -72,7 +72,8 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   praiseLayer.className='burst-layer'
   board.parentElement.append(praiseLayer)
 
-  let state=initial??(isEndless?freshEndless(rng,0):fresh(rng))
+  let state=initial??(isEndless?freshEndless(rng,0):level?freshLevel(level,rng):fresh(rng))
+  const startMoves=level?.moves??MOVES
   let elements=[]
   let shownScore=state.score
   let shownMoves=state.moves
@@ -191,7 +192,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     hintTimer=null
     if(!hint || !hint.shouldShow() || lifetime.signal.aborted) return
     if(hidden || hold || locked || panel || notice || opening || document.querySelector('.shade') || container.inert) return
-    if(state.phase!=='playing' || state.moves!==MOVES || state.score!==0) return
+    if(state.phase!=='playing' || state.moves!==startMoves || state.score!==0) return
     const origin=27, dest=28
     const disc=state.board[origin]
     if(!disc) return
@@ -224,7 +225,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     clearHint()
     if(!hint || !hint.shouldShow() || hidden || lifetime.signal.aborted) return
     if(opening || hold || locked || panel || notice || document.querySelector('.shade') || container.inert) return
-    if(state.phase!=='playing' || state.moves!==MOVES || state.score!==0) return
+    if(state.phase!=='playing' || state.moves!==startMoves || state.score!==0) return
     hintTimer=clock.setTimeout(showHint,4000)
   }
 
@@ -675,7 +676,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       if(k===0){
         a=document.createElement('div')
         a.className='m3-award'
-        a.textContent='+1'
+        a.textContent='+'+Math.max(1,group.cells.length-2)
       }
     }else{
       a=document.createElement('div')
@@ -1065,15 +1066,21 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     clearShine()
     clearHint()
     if(won) cue('m3Victory')
-    const heading=won?'LEVEL PASSED!':'LEVEL FAILED'
+    const heading=won?(isFinal?'CAMPAIGN COMPLETE!':'LEVEL PASSED!'):'LEVEL FAILED'
     panel=document.createElement('section')
     panel.className='shade m3-result'
-    panel.dataset.outcome=won?'won':'lost'
+    panel.dataset.outcome=won?(isFinal?'complete':'won'):'lost'
+    const buttons=won
+      ?`<button class="action" data-m3="replay">Replay</button>
+        ${!isFinal?`<button class="action" data-m3="next"${onNext?'':' disabled'}>Next</button>`:''}
+        ${onMap?'<button class="action alt" data-m3="map">Map</button>':''}
+        <button class="action alt" data-action="home">Home</button>`
+      :`<button class="action" data-m3="replay">Retry</button>
+        ${onMap?'<button class="action alt" data-m3="map">Map</button>':''}
+        <button class="action alt" data-action="home">Home</button>`
     panel.innerHTML=`<div class="m3-panel" role="dialog" aria-modal="true" aria-label="${heading}">
       <h2>${heading}</h2>
-      <button class="action" data-m3="replay">${won?'Replay':'Retry'}</button>
-      ${won?'<button class="action" disabled>Next</button>':''}
-      <button class="action alt" data-action="home">Home</button>
+      ${buttons}
     </div>`
     const header=container.querySelectorAll('.m3-top,.shell-utilities')
     header.forEach(h=>{h.inert=true})
@@ -1081,8 +1088,13 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     const replay=panel.querySelector('[data-m3="replay"]')
     replay.addEventListener('click',()=>{
       restart()
+      if(!isEndless) onCommit?.(state,null)
       board.focus({preventScroll:true})
     },{once:true})
+    const next=panel.querySelector('[data-m3="next"]')
+    if(next&&onNext) next.addEventListener('click',()=>onNext(),{once:true})
+    const map=panel.querySelector('[data-m3="map"]')
+    if(map&&onMap) map.addEventListener('click',()=>onMap(),{once:true})
     if(!won)return presentLoss(host,replay)
     play.inert=true
     panel.classList.add('presented')
@@ -1193,7 +1205,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     board.classList.remove('returning')
     track?.classList.remove('cleared','pulse')
     movesBox.classList.remove('pulse')
-    state=nextState??(isEndless?freshEndless(rng,state.best??0):fresh(rng))
+    state=nextState??(isEndless?freshEndless(rng,state.best??0):level?freshLevel(level,rng):fresh(rng))
     ended=isEndless&&state.phase==='lost'
     play.inert=ended
     board.inert=ended
@@ -1238,7 +1250,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     play.inert=true
     board.inert=true
     hud()
-  }else if(initial){render();scheduleShine();scheduleHint()}
+  }else if(initial&&!intro){render();scheduleShine();scheduleHint()}
   else deal()
   return {pause,resume,setSound,restart,cancelHint:clearHint,refit:fitEndlessStats,dispose}
 }

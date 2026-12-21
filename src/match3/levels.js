@@ -1,5 +1,73 @@
 // Pure Match-3 campaign island metadata. Zero imports from Burst Grid.
-export const MATCH3_ISLANDS=5
-export const MATCH3_LEVELS=Object.freeze([
-  Object.freeze({id:1,title:'LEVEL 1'})
-])
+export const MATCH3_ISLANDS=50
+
+const SPECS=[
+  // Chapter 1 — Foundations (L1–10)
+  [1,'classic',600,20,[22,22,22,22,12]],
+  [2,'classic',950,20,[22,22,22,22,12]],
+  [3,'classic',1300,20,[22,22,22,22,12]],
+  [4,'classic',1650,20,[22,22,22,22,12]],
+  [5,'classic',2700,20,[22,22,22,22,12]],
+  [6,'breather',1750,20,[22,22,22,22,12]],
+  [7,'classic',2250,20,[22,22,22,22,12]],
+  [8,'classic',2850,20,[22,22,22,22,12]],
+  [9,'classic',2350,20,[22,22,22,22,12]],
+  [10,'boss',3050,20,[22,22,22,22,12]],
+  // Chapter 2 — Cascades & Dominant Gems (L11–20)
+  [11,'fiesta',3200,12,[33,33,34,0,0]],
+  [12,'dominant',2350,20,[32,20,19,19,10]],
+  [13,'classic',2200,19,[22,22,22,22,12]],
+  [14,'dominant',2450,20,[19,32,20,19,10]],
+  [15,'dominant',2850,20,[19,19,32,20,10]],
+  [16,'fiesta',3500,12,[33,0,33,34,0]],
+  [17,'dominant',2250,19,[20,19,19,32,10]],
+  [18,'classic',2750,19,[22,22,22,22,12]],
+  [19,'dominant',2300,19,[32,20,19,19,10]],
+  [20,'boss',2800,18,[19,32,20,19,10]],
+  // Chapter 3 — Hourglass Rush (L21–30)
+  [21,'fiesta',3700,12,[0,33,33,34,0]],
+  [22,'rush',1500,11,[21,21,21,21,16]],
+  [23,'dominant',2300,19,[19,19,32,20,10]],
+  [24,'rush',1600,11,[21,21,21,21,16]],
+  [25,'rush',1950,11,[21,21,21,21,16]],
+  [26,'fiesta',3900,12,[34,33,0,33,0]],
+  [27,'rush',1450,10,[20.5,20.5,20.5,20.5,18]],
+  [28,'dominant',2650,18,[20,19,19,32,10]],
+  [29,'rush',1550,10,[20.5,20.5,20.5,20.5,18]],
+  [30,'boss',2250,10,[20.5,20.5,20.5,20.5,18]],
+  // Chapter 4 — Precision Sprints (L31–40)
+  [31,'fiesta',4000,12,[33,33,34,0,0]],
+  [32,'sprint',2300,15,[25,25,25,25,0]],
+  [33,'rush',1600,10,[20.5,20.5,20.5,20.5,18]],
+  [34,'sprint',2150,14,[25,25,25,25,0]],
+  [35,'sprint',2480,14,[25,25,25,25,0]],
+  [36,'fiesta',4100,12,[33,0,33,34,0]],
+  [37,'dominant',2250,18,[32,20,19,19,10]],
+  [38,'sprint',2280,13,[25,25,25,25,0]],
+  [39,'rush',1650,10,[20.5,20.5,20.5,20.5,18]],
+  [40,'boss',2480,13,[25,25,25,25,0]],
+  // Chapter 5 — Grand Mastery (L41–50)
+  [41,'fiesta',4200,12,[0,33,33,34,0]],
+  [42,'rush',1700,10,[20.5,20.5,20.5,20.5,18]],
+  [43,'sprint',2050,13,[25,25,25,25,0]],
+  [44,'dominant',2300,18,[19,19,32,20,10]],
+  [45,'rush',1680,9,[20.5,20.5,20.5,20.5,18]],
+  [46,'fiesta',4300,12,[34,33,0,33,0]],
+  [47,'sprint',1820,12,[25,25,25,25,0]],
+  [48,'sprint',2120,12,[25,25,25,25,0]],
+  [49,'dominant',2350,18,[20,19,19,32,10]],
+  [50,'boss',2780,18,[22.5,22.5,22.5,22.5,10]]
+]
+
+export const MATCH3_LEVELS=Object.freeze(SPECS.map(([id,archetype,target,moves,weights])=>Object.freeze({
+  id,
+  title:'LEVEL '+id,
+  chapter:Math.ceil(id/10),
+  archetype,
+  boss:id%10===0,
+  target,
+  moves,
+  weights:Object.freeze(weights)
+})))
+
+export const getMatch3Level=id=>Number.isInteger(id)&&id>=1&&id<=MATCH3_LEVELS.length?MATCH3_LEVELS[id-1]:null
