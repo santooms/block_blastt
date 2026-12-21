@@ -36,6 +36,10 @@ export function mount(root,platform,launch={}){
   let mapGame='burst'
   let m3Ending=false
   let m3ResultSnapshot=null
+  const HOME_MOTES=[
+    [12,18,.42],[86,21,.34],[24,33,.28],[75,35,.46],[9,52,.30],
+    [91,56,.38],[18,71,.44],[83,74,.26],[31,85,.32],[69,88,.40]
+  ]
   let homeGame='burst', homeSwipe=null, swipeConsumed=false, swipeClearTimer=null
   const isM3Endless=()=>view==='match3' && m3Mode==='endless'
   const isM3Level=()=>view==='match3' && m3Mode==='level'
@@ -54,7 +58,9 @@ export function mount(root,platform,launch={}){
     ? '<button class="game-switch" data-action="switch-game" data-to="burst" data-back="" aria-label="Back to Burst Grid"><span class="disc">'+svg('chevronLeft')+'</span></button>'
     : '<button class="game-switch" data-action="switch-game" data-to="match3" aria-label="Switch to Burst Match"><span class="disc">'+svg('chevronRight')+'</span></button>'
   function applyHomeGame(next,announce=true){
-    homeGame=next==='match3'?'match3':'burst'
+    const target=next==='match3'?'match3':'burst'
+    const changed=target!==homeGame
+    homeGame=target
     const launch=find('.launch')
     if(!launch) return
     launch.dataset.game=homeGame
@@ -80,6 +86,7 @@ export function mount(root,platform,launch={}){
       const live=launch.querySelector('.sr-live')
       if(live) live.textContent=homeGame==='match3'?'Burst Match':'Burst Grid'
     }
+    if(changed && !weakDevice && !reducedMotion.matches) replay(root,'pass')
   }
   function finishHomeSwipe(e,commit){
     if(!homeSwipe || homeSwipe.id!==e.pointerId) return
@@ -276,12 +283,21 @@ export function mount(root,platform,launch={}){
         const dust=document.createElement('div')
         dust.className='wind'
         dust.setAttribute('aria-hidden','true')
-        for(let i=0;i<26;i++){
-          const mote=document.createElement('i')
-          mote.style.cssText=`left:${(i*47+9)%99}%;top:${(i*31+12)%98}%;--phase:-${i*.83}s;--speed:${4+i%6}s`
-          dust.append(mote)
+        if(name==='home'){
+          HOME_MOTES.forEach(([left,top,restO],i)=>{
+            const mote=document.createElement('i')
+            mote.style.cssText=`left:${left}%;top:${top}%;--delay:${Math.round(i*600/9)}ms;--rest-o:${restO}`
+            dust.append(mote)
+          })
+        }else{
+          for(let i=0;i<26;i++){
+            const mote=document.createElement('i')
+            mote.style.cssText=`left:${(i*47+9)%99}%;top:${(i*31+12)%98}%;--phase:-${i*.83}s;--speed:${4+i%6}s`
+            dust.append(mote)
+          }
         }
         root.append(dust)
+        if(name==='home' && !reducedMotion.matches) root.classList.add('pass')
       }
     }
     syncAudio()
@@ -457,10 +473,12 @@ export function mount(root,platform,launch={}){
   function replay(node,name){
     node.classList.remove(name)
     // Resolve the removed style before reapplying, even during a previous pass.
-    void getComputedStyle(node.firstElementChild).animationName
+    if(node===root) void node.offsetWidth
+    else void getComputedStyle(node.firstElementChild || node).animationName
     node.classList.add(name)
   }
   listen(root,'animationend',e=>{
+    if(e.animationName==='prize-burst') e.target.closest('.shade')?.classList.add('rested')
     if(e.animationName==='magic-ring')e.target.classList.remove('lit')
   })
   function start(id){
@@ -477,10 +495,10 @@ export function mount(root,platform,launch={}){
     paint(!current().over,true)
     connect()
     if(!isLevel) firstEndless=false
-    if(intro && !current().over && !reducedMotion.matches) fx?.intro?.(tile)
+    const willIntro=Boolean(intro && !current().over && !reducedMotion.matches && !weakDevice && fx?.intro)
+    if(willIntro) fx.intro(tile)
     persist()
     if(!current().over){
-      const willIntro=Boolean(intro && !current().over && !reducedMotion.matches && fx?.intro)
       scheduleBurstHint((willIntro?1200:0)+HINT_IDLE_MS)
     }
     if(current().over){
@@ -519,6 +537,7 @@ export function mount(root,platform,launch={}){
     find('.play,.m3').inert=true
     root.insertAdjacentHTML('beforeend',`<section class="shade"><div role="dialog" aria-modal="true">${html}</div></section>`)
     const shade=find('.shade')
+    shade.classList.toggle('still',weakDevice)
     if(outcome==='finish'){
       // Results reveal their own state through the finish styles.
     }else if(outcome==='restart' || (view==='match3' && !outcome) || (!isM3Endless() && view!=='match3' && !current().over)){
@@ -561,7 +580,7 @@ export function mount(root,platform,launch={}){
     const record=snapshot.newRecord===true && target===snapshot.best
     prizeAudio=platform.createAudio()
     prizeAudio.setSound(snapshot.sound)
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches || weakDevice){
       total.textContent=fmt(target)
       if(record){
         crown(panel)

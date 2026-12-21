@@ -268,9 +268,10 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   }
   function deal(){
     render()
-    if(reducedMotion){scheduleShine();scheduleHint();return}
+    if(reducedMotion || still){scheduleShine();scheduleHint();return}
     cue('intro')
     // The live deal rises, holds, then settles from the top down.
+    const lastT=new Array(elements.length),lastO=new Array(elements.length)
     opening=motion(1100,ms=>{
       if(ms===1100)return reveal()
       elements.forEach((el,i)=>{
@@ -279,8 +280,16 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
         const settle=Math.min(1,Math.max(0,(ms-920+delay*.65)/180))
         const bounce=Math.sin(Math.PI*settle)
         const scale=1-(1-rise)**3+.13*Math.sin(Math.PI*rise)-.06*bounce
-        el.style.transform=`translateY(${18*(1-rise)+5*bounce}%) scale(${scale})`
-        el.style.opacity=String(Math.min(1,rise*3))
+        const t=`translateY(${18*(1-rise)+5*bounce}%) scale(${scale})`
+        const o=String(Math.min(1,rise*3))
+        if(t!==lastT[i]){
+          el.style.transform=t
+          lastT[i]=t
+        }
+        if(o!==lastO[i]){
+          el.style.opacity=o
+          lastO[i]=o
+        }
       })
     })
   }

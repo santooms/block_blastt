@@ -172,14 +172,16 @@ h1 span,.finish h2 span{opacity:0;position:absolute;pointer-events:none}
   .mode:after{
     content:"";pointer-events:none;position:absolute;left:50%;translate:-50% 0;
     top:calc(var(--label-y) + var(--art)*.075);width:calc(var(--art)*.6);height:calc(var(--art)*.11);
-    mix-blend-mode:screen;z-index:2;
+    mix-blend-mode:screen;z-index:2;opacity:.25;
     background:radial-gradient(ellipse 27% 5%,white,var(--beam) 27%,transparent),
       radial-gradient(ellipse 1% 39%,white,var(--beam) 18%,transparent),
       radial-gradient(ellipse 37% 23%,var(--rim),transparent);
-    animation:flare-up 3.3s ease-in-out infinite
+    animation:none
   }
-  .mode.levels:after{animation-delay:-1.7s;animation-duration:4.2s}
-  .launch .mode:is(:focus-visible,.pressed,:active):after{animation:solar-flare 1.4s ease-out infinite}
+  .home.pass .mode:after{animation:home-flare 1.2s ease-out 1 both}
+  .home.pass .mode.levels:after{animation-delay:.22s}
+  .launch .mode:focus-visible:after{opacity:.62;animation:none}
+  .launch .mode:is(.pressed,:active):after{opacity:.62;animation:press-flare .38s ease-out 1}
 }
 @keyframes trace-light{to{stroke-dashoffset:-50}}
 @keyframes switch-nudge{0%,72%,100%{translate:0 0}82%{translate:3px 0}92%{translate:0 0}}
@@ -255,6 +257,11 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 .finish h2{mix-blend-mode:screen;width:100%;height:min(18cqh,30cqw);background:url(art/results.webp) 0 0/200% 500%;mask-image:radial-gradient(ellipse closest-side,black 82%,transparent 126%);position:relative}
 .finish h2::after{content:'';position:absolute;inset:0;background:inherit;filter:brightness(1.15) drop-shadow(0 0 12px #ffb01080);opacity:0;pointer-events:none}
 .finish .round{position:absolute;top:max(15px,env(safe-area-inset-top));left:max(15px,env(safe-area-inset-left))}
+.shade.still *,.shade.still *:before,.shade.still *:after{animation:none!important;transition:none!important}
+.shade.still [role=dialog]:before,.shade.still [role=dialog]:after,
+.shade.still.finish h2::after,.shade.still.finish .final-grid .gem:not(.c0):after{content:none!important}
+.shade.still:not(.finish) h2::after{opacity:.45}
+.shade.rested [role=dialog]:after{content:none}
 .stats{width:98%;display:flex;justify-content:space-between}
 .stats p{display:block;text-align:center;width:48%;margin:0;background:#010d54;box-shadow:inset 0 0 0 2px #009dff,inset 0 0 20px #003cff;text-transform:uppercase;border-radius:.6em;font-size:min(4cqw,2.4cqh);transform:skew(-9deg);text-shadow:0 3px #001568}
 .stats b{display:block;font-size:1.9em;letter-spacing:-.04em}
@@ -281,6 +288,7 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
 .map button{transition-property:scale}
 :is(.map,.home).still *,:is(.map,.home).still *:before,:is(.map,.home).still *:after{animation:none!important;transition:none!important}
 .home.still .wind{display:none!important}
+.home.still .mode:after{display:none!important}
 .map.still button:is(:active,.pressed):enabled{scale:1}
 .map.still .island button.selected:enabled{scale:1.17}
 .island button.rejected .face{background:#b31c49;box-shadow:0 0 0 3px #ffb29d,0 0 24px #ff344e}
@@ -349,19 +357,28 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
     content:'';position:absolute;inset:0 -22%;
     background:radial-gradient(ellipse 36% 7% at 30% 46%,#74dfff2e,transparent),
                radial-gradient(ellipse 28% 5% at 70% 78%,#ecaaff38,transparent);
-    mix-blend-mode:screen;animation:mist 14s ease-in-out infinite alternate
+    mix-blend-mode:screen
   }
-  .wind:after{animation-delay:-9s;animation-duration:18s;scale:-1 1}
+  .wind:after{scale:-1 1}
   .wind i{
     position:absolute;width:3px;height:3px;border-radius:50%;background:white;
-    box-shadow:0 0 5px 2px #8cfeff,0 0 14px 4px #237fff;
-    animation:drift var(--speed) ease-in-out var(--phase) infinite
+    box-shadow:0 0 5px 2px #8cfeff,0 0 14px 4px #237fff
   }
   .wind i:nth-child(3n){box-shadow:0 0 6px 2px #ffdf83,0 0 12px 3px #ff7d00}
   .wind i:nth-child(odd):after{
     content:'';position:absolute;inset:-7px;background:white;
     clip-path:polygon(50% 0,57% 43%,100% 50%,57% 57%,50% 100%,43% 57%,0 50%,43% 43%)
   }
+  .home .wind:before{
+    inset:0 -8%;
+    background:radial-gradient(ellipse 36% 7% at 30% 46%,#74dfff30,transparent),
+               radial-gradient(ellipse 28% 5% at 70% 78%,#ecaaff34,transparent);
+    transform:translate3d(0,0,0);opacity:.45
+  }
+  .home .wind:after{content:none}
+  .home.pass .wind:before{animation:home-mist 4.5s ease-out 1 both}
+  .home .wind i{transform:translate3d(0,0,0) scale(1);opacity:var(--rest-o,.35)}
+  .home.pass .wind i{animation:home-mote 3s ease-out var(--delay,0ms) 1 both}
   .map .sky{transform:scale(1.01)}
   .map .wind:before,.map .wind:after{animation:map-mist 1.5s ease-in-out}
   .map .wind i{opacity:.55;animation:map-drift 1.5s ease-in-out}
@@ -387,13 +404,11 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   .tray [data-slot="1"]{--phase:-6.68s}
   .tray [data-slot="2"]{--phase:-6.36s}
 }
-@keyframes mist{from{translate:-14% 3%;opacity:.32}to{translate:14% -5%;opacity:.87}}
-@keyframes drift{
-  0%{opacity:0;transform:translate(-10px,25px) scale(.3)}
-  30%{opacity:.5}
-  44%{opacity:.98;transform:translate(7px,0) scale(1.12)}
-  65%{opacity:.2}
-  100%{opacity:0;transform:translate(27px,-48px) scale(.3)}
+@keyframes home-mist{from{transform:translate3d(-4%,1.5%,0);opacity:.32}to{transform:translate3d(0,0,0);opacity:.45}}
+@keyframes home-mote{
+  0%{transform:translate3d(0,8px,0) scale(.65);opacity:0}
+  45%{transform:translate3d(0,2px,0) scale(1.18);opacity:.95}
+  100%{transform:translate3d(0,0,0) scale(1);opacity:var(--rest-o,.35)}
 }
 @keyframes map-mist{from{transform:translate(-14%,3%);opacity:.32}}
 @keyframes map-drift{from{opacity:0;transform:translate(-10px,25px) scale(.3)}65%{opacity:.98;transform:translate(7px,-6px) scale(1.12)}}
@@ -545,16 +560,8 @@ h2{font-size:clamp(22px,6cqmin,48px);margin:0;line-height:1.1;text-align:center;
   .action:is(:hover,:focus-visible) svg,.round:is(:hover,:focus-visible,:active) svg{animation:icon-kick .48s ease-out}
   .round[data-action=restart]:is(:hover,:focus-visible) svg{animation:icon-spin .54s ease-out}
 }
-@keyframes flare-up{
-  0%,100%{opacity:.25}
-  40%{opacity:.64}
-  48%{opacity:.49}
-  56%{opacity:.96}
-}
-@keyframes solar-flare{
-  0%,100%{opacity:.5}
-  28%{opacity:1;filter:drop-shadow(0 0 9px var(--beam)) brightness(1.45)}
-}
+@keyframes home-flare{0%{opacity:.18}52%{opacity:.94}100%{opacity:.25}}
+@keyframes press-flare{0%{opacity:.4}35%{opacity:1}100%{opacity:.62}}
 @keyframes beckon{0%,65%,100%{translate:0}80%{translate:19%;filter:drop-shadow(0 0 .12em currentColor)}}
 @keyframes lift-logo{50%{transform:translateY(-2.5%)}}
 @keyframes route-wave{0%,33%{opacity:.65}16.67%,100%{opacity:1}}

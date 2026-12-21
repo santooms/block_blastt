@@ -22,7 +22,8 @@ for(const [device,width,height] of [['desktop',1366,768],['touch',390,844],['lan
     })
     await page.goto(url)
     await skipIntro(page)
-    const modes=await animated(page,'.mode')
+    const modes=await page.locator('.mode').evaluateAll(nodes=>nodes.every(el=>
+      el.getAnimations({subtree:true}).some(a=>a.animationName==='home-flare' && a.effect.getTiming().iterations===1)))
     await capture('menu')
     await page.emulateMedia({reducedMotion:'reduce'})
     assert.equal(await animated(page,'.mode'),false)
@@ -197,6 +198,30 @@ test('Home skips occluded stars and weak devices keep it static',async t=>{
   assert.equal(await page.locator('.home .sky').count(),1)
   assert.equal(await page.locator('.home .sky b').count(),0,'Home stars are fully occluded and must not be rendered')
   assert.equal(await page.locator('.home .wind').count(),1)
+  assert.equal(await page.locator('.home .wind i').count(),10)
+  const home=page.locator('#app.home')
+  async function checkEntrance(){
+    const passes=await home.evaluate(el=>el.getAnimations({subtree:true})
+      .filter(a=>a.playState==='running' && /^home-(mist|mote|flare)$/.test(a.animationName))
+      .map(a=>[a.animationName,a.effect.getTiming().iterations]))
+    assert.deepEqual(passes.sort(),[
+      ...Array.from({length:2},()=>['home-flare',1]),
+      ['home-mist',1],
+      ...Array.from({length:10},()=>['home-mote',1])
+    ])
+    const runningInfinite=await home.evaluate(el=>{
+      const animations=el.getAnimations({subtree:true})
+      for(const a of animations) if(a.effect.getTiming().iterations!==Infinity) a.finish()
+      return el.getAnimations({subtree:true})
+        .filter(a=>a.playState==='running' && a.effect.getTiming().iterations===Infinity)
+        .map(a=>a.animationName)
+    })
+    assert.deepEqual(runningInfinite,[])
+  }
+  await checkEntrance()
+  await page.locator('.game-switch').click()
+  assert.equal(await page.locator('.launch').getAttribute('data-game'),'match3')
+  await checkEntrance()
   const weak=await browserTest(t,{serviceWorkers:'block'})
   await weak.page.addInitScript(()=>{
     Object.defineProperty(navigator,'deviceMemory',{value:2})
@@ -209,8 +234,20 @@ test('Home skips occluded stars and weak devices keep it static',async t=>{
   assert.equal(await weak.page.locator('.home .wind').count(),0,'weak Home skips mist and sparkles')
   assert.equal(await weak.page.locator('.menu-logo source').count(),0,'weak Home uses the static PNG logo')
   assert.equal(await weak.page.locator('.menu-logo img').count(),1)
+  assert.deepEqual(await weak.page.locator('.mode').evaluateAll(nodes=>
+    nodes.map(el=>getComputedStyle(el,'::after').display)),['none','none'])
   assert.equal(await weak.page.locator('#app.home').evaluate(el=>
     el.getAnimations({subtree:true}).filter(a=>a.playState==='running').length),0,'weak Home runs no animations')
+  await weak.page.getByRole('button',{name:'Levels',exact:true}).click()
+  await weak.page.getByRole('button',{name:'Play Level 1'}).click()
+  assert.equal(await weak.page.locator('.burst-opening').count(),0)
+  await weak.page.getByRole('button',{name:'Restart',exact:true}).click()
+  const dialog=weak.page.locator('.shade.still [role=dialog]')
+  assert.deepEqual(await dialog.evaluate(el=>[
+    el.getAnimations({subtree:true}).length,
+    getComputedStyle(el,'::before').content,
+    getComputedStyle(el,'::after').content
+  ]),[0,'none','none'])
 })
 
 test('restart and level dialogs settle with zero infinite animations',async t=>{
@@ -238,6 +275,8 @@ test('restart and level dialogs settle with zero infinite animations',async t=>{
   await shade.evaluate(el=>{
     for(const a of el.getAnimations({subtree:true})) a.finish()
   })
+  await page.locator('.shade.rested').waitFor()
+  assert.equal(await page.getByRole('dialog').evaluate(el=>getComputedStyle(el,'::after').content),'none')
   const settled=await shade.evaluate(el=>{
     const animations=el.getAnimations({subtree:true})
     return {

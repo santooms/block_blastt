@@ -47,8 +47,8 @@ export function createEffects(overlay,audio){
     for(let row=0;row<8;row++){
       for(let col=0;col<8;col++){
         const color=Number(pattern[row][col])
-        if(tile) html.push('<div><span>'+tile(color)+'</span></div>')
-        else html.push('<div><span style="background-color:'+COLORS[color]+'"></span></div>')
+        if(tile) html.push('<div><span style="transform:scale(0);opacity:0">'+tile(color)+'</span></div>')
+        else html.push('<div><span style="background-color:'+COLORS[color]+';transform:scale(0);opacity:0"></span></div>')
       }
     }
     grid.className=tile ? 'burst-opening atlas' : 'burst-opening'
@@ -61,7 +61,7 @@ export function createEffects(overlay,audio){
       const cell=cells[i]
       const face=cell.firstElementChild
       const step=(7-row)*60+Math.floor(col/2)*15
-      groups.push({cell,face,step,done:false,scale:NaN,opacity:NaN})
+      groups.push({cell,face,step,done:false,scale:0,opacity:0})
     }
     try { audio.intro?.() } catch {}
     const start=performance.now()
@@ -83,7 +83,7 @@ export function createEffects(overlay,audio){
       }
       frame=requestAnimationFrame(draw)
     }
-    draw()
+    frame=requestAnimationFrame(draw)
   }
 
   function clear(){

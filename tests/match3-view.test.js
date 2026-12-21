@@ -29,8 +29,8 @@ async function open(t,reduced=false){
   return page
 }
 
-async function mount(page,{rows=null,extra={},values=[],seed=11,reduced=false,still=false,shineValues=null,shineSeed=17,level=null,isFinal=false,onNext=false,onMap=false}={}){
-  await page.evaluate(async ({rows,extra,values,seed,reduced,still,shineValues,shineSeed,level,isFinal,onNext,onMap})=>{
+async function mount(page,{rows=null,extra={},values=[],seed=11,reduced=false,still=false,shineValues=null,shineSeed=17,level=null,isFinal=false,onNext=false,onMap=false,hint=false}={}){
+  await page.evaluate(async ({rows,extra,values,seed,reduced,still,shineValues,shineSeed,level,isFinal,onNext,onMap,hint})=>{
     const {mountMatch3}=await import('./src/match3/view.js')
     const FAMILIES='fmsng'
     const parse=rows=>rows.join('').split('').map(ch=>({family:FAMILIES.indexOf(ch.toLowerCase()),tier:ch===ch.toUpperCase()?2:1}))
@@ -51,10 +51,11 @@ async function mount(page,{rows=null,extra={},values=[],seed=11,reduced=false,st
     const state=rows?{version:1,board:parse(rows),score:0,moves:20,target:600,phase:'playing',secured:false,...extra}:undefined
     const shineRng=shineValues?scripted(shineValues,shineSeed):lcg(shineSeed)
     const options={audio,sound:true,rng:scripted(values,seed),reducedMotion:reduced,still,shineRng,state,level,isFinal}
+    if(hint) options.hint={shouldShow:()=>true,markShown:()=>{},markDone:()=>{}}
     if(onNext) options.onNext=()=>{window.nextCalls++}
     if(onMap) options.onMap=()=>{window.mapCalls++}
     window.view=mountMatch3(document.querySelector('#m3host'),options)
-  },{rows,extra,values,seed,reduced,still,shineValues,shineSeed,level,isFinal,onNext,onMap})
+  },{rows,extra,values,seed,reduced,still,shineValues,shineSeed,level,isFinal,onNext,onMap,hint})
 }
 
 async function centre(page,i){
@@ -1884,4 +1885,46 @@ test('level results enable Next and Map callbacks and final level shows CAMPAIGN
   assert.equal(await finalPanel.locator('[data-m3="map"]').isVisible(),true)
   await finalPanel.locator('[data-m3="map"]').click()
   assert.equal(await page.evaluate(()=>window.mapCalls),1)
+})
+
+test('still deals reveal all tokens immediately and schedule the idle hint',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page,{still:true,hint:true})
+  const tokens=page.locator('.m3-token')
+  assert.equal(await tokens.count(),64)
+  assert.ok(await tokens.evaluateAll(nodes=>nodes.every(el=>el.style.transform==='' && el.style.opacity==='')))
+  assert.ok(!(await cues(page)).includes('intro'))
+  assert.equal(await page.locator('.m3-hint').count(),0)
+  await page.clock.runFor(4016)
+  assert.equal(await page.locator('.m3-hint').count(),1)
+})
+
+test('normal deals skip plateau writes and retain the late bounce',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mount(page)
+  await page.clock.runFor(600)
+  const token=page.locator('.m3-token[data-cell="0"]')
+  const plateau=await token.evaluate(el=>{
+    window.dealWrites={transform:0,opacity:0}
+    for(const property of Object.keys(window.dealWrites)){
+      Object.defineProperty(el.style,property,{
+        configurable:true,
+        get(){return this.getPropertyValue(property)},
+        set(value){window.dealWrites[property]++;this.setProperty(property,value)}
+      })
+    }
+    return el.style.transform
+  })
+  await page.clock.runFor(32)
+  assert.deepEqual(await page.evaluate(()=>window.dealWrites),{transform:0,opacity:0})
+  await page.clock.runFor(168)
+  assert.notEqual(await token.evaluate(el=>el.style.transform),plateau)
+  const writes=await page.evaluate(()=>window.dealWrites)
+  assert.ok(writes.transform>0)
+  assert.equal(writes.opacity,0)
+  await page.clock.runFor(320)
+  assert.ok(await page.locator('.m3-token').evaluateAll(nodes=>
+    nodes.every(el=>el.style.transform==='' && el.style.opacity==='')))
 })

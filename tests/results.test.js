@@ -8,13 +8,14 @@ const saved=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('burst-grid.
 const score='.stats p:first-child b'
 const crown='.stats p:first-child svg'
 
-async function launch(t,mode='Endless',over=true){
+async function launch(t,mode='Endless',over=true,deviceMemory=8){
   const {page,url}=await browserTest(t,{serviceWorkers:'block',viewport:{width:1280,height:900}})
   page.setDefaultTimeout(3000)
   await page.clock.install({time:new Date('2026-01-01T00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-01T00:01Z'))
-  await page.addInitScript(over=>{
-    for(const key of ['hardwareConcurrency','deviceMemory'])Object.defineProperty(navigator,key,{value:8})
+  await page.addInitScript(({over,deviceMemory})=>{
+    Object.defineProperty(navigator,'hardwareConcurrency',{value:8})
+    Object.defineProperty(navigator,'deviceMemory',{value:deviceMemory})
     const board=Array.from({length:64},(_,i)=>(i+Math.floor(i/8))%2)
     const tray=[over?null:{shape:'dot',color:2},{shape:'box',color:1},null]
     if(!localStorage.getItem('burst-grid.v1')) localStorage.setItem('burst-grid.v1',JSON.stringify({
@@ -23,7 +24,7 @@ async function launch(t,mode='Endless',over=true){
     window.shares=0
     Object.defineProperty(navigator,'canShare',{value:()=>true})
     Object.defineProperty(navigator,'share',{value:async()=>window.shares++})
-  },over)
+  },{over,deviceMemory})
   await page.goto(url)
   await skipIntro(page)
   await button(page,mode).click()
@@ -199,4 +200,29 @@ test('restart dialog pauses the current orbit and Cancel resumes the same pass',
   assert.deepEqual(await state(),['paused',1])
   await button(page.getByRole('dialog'),'Cancel').click()
   assert.deepEqual(await state(),['running',1])
+})
+
+test('weak-device Game Over shows the final record immediately with no particles',async t=>{
+  const page=await launch(t,'Endless',false,2)
+  await page.locator('[data-slot="0"]').hover()
+  await page.mouse.down()
+  const b=await page.locator('#board').boundingBox()
+  await page.mouse.move(b.x+b.width/16,b.y+b.height/16,{steps:4})
+  await page.mouse.up()
+  const run=await saved(page)
+  assert.ok(run.over && run.score===run.best)
+  const finish=page.locator('.finish.still')
+  await finish.evaluate(async el=>{
+    const reveal=el.getAnimations()[0]
+    reveal.finish()
+    await reveal.finished
+  })
+  assert.equal(Number((await page.locator(score).textContent()).replaceAll(',','')),run.score)
+  assert.ok(await page.locator(crown).isVisible())
+  assert.equal(await page.locator('.coin').count(),0)
+  assert.deepEqual(await finish.evaluate(el=>{
+    const dialog=el.querySelector('[role=dialog]')
+    return [el.getAnimations({subtree:true}).filter(a=>a.playState==='running').length,
+      getComputedStyle(dialog,'::before').content,getComputedStyle(dialog,'::after').content]
+  }),[0,'none','none'])
 })

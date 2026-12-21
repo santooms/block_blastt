@@ -104,7 +104,7 @@ const ready=Promise.allSettled(warm.map(file=>{
 }))
 let warmTiles
 ready.then(()=>{
-  warmTiles=['./art/tiles.webp','./art/burst-match.webp','./art/burst-match-top.webp'].map(src=>{
+  warmTiles=['./art/tiles.webp','./art/burst-match.webp','./art/burst-match-top.webp','./art/match3-discs.png'].map(src=>{
     const img=new Image()
     img.src=src
     img.decode().catch(()=>{})
