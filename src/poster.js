@@ -9,7 +9,7 @@ async function asset(name){
 export async function downloadPoster(state,kind='burst'){
   const match3=kind==='match3'
   const [art,sheet]=match3
-    ?await Promise.all([asset('poster.webp'),asset('match3-discs.png')])
+    ?await Promise.all([asset('poster-match3.webp'),asset('match3-discs.png')])
     :await Promise.all([asset('poster.webp'),asset('tiles.webp')])
   const canvas=document.createElement('canvas')
   canvas.width=1024

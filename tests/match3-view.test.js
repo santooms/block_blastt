@@ -1231,7 +1231,7 @@ test('Moves relay 6 -> 7 hourglass refund runs yellow to green to white',async t
   assert.equal(settled.plusOpacity,0)
 })
 
-test('Moves relay last-move save keeps Resolving until the hourglass lands, then green 1 settles red',async t=>{
+test('Moves relay last-move save shows red 0 until the hourglass lands, then green 1 settles red',async t=>{
   const page=await open(t)
   await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
   await mount(page,{rows:GOLD,extra:{moves:1},values:GOLD_VALUES,seed:11})
@@ -1240,7 +1240,7 @@ test('Moves relay last-move save keeps Resolving until the hourglass lands, then
   await page.clock.runFor(100)
   const pending=await movesState(page)
   assert.equal(pending.left,'0')
-  assert.equal(pending.text,'Resolving…')
+  assert.equal(pending.text,'0')
   assert.equal(pending.color,'rgb(255, 83, 103)')
   assert.equal(pending.plusOpacity,0,'prefix stays hidden while the hourglass flies')
   assert.equal(pending.bonus,0)
@@ -1619,10 +1619,9 @@ test('Endless live loss calls onLost once without a result panel or banner',asyn
   const mid=await page.evaluate(()=>({
     lost:window.lostCalls.length,
     left:document.querySelector('.m3-moves').dataset.left,
-    text:document.querySelector('.m3-moves b').textContent,
-    resolving:document.querySelector('.m3-moves').classList.contains('resolving')
+    text:document.querySelector('.m3-moves b').textContent
   }))
-  assert.deepEqual(mid,{lost:0,left:'0',text:'Resolving…',resolving:true})
+  assert.deepEqual(mid,{lost:0,left:'0',text:'0'})
   await page.clock.runFor(3000)
   const done=await page.evaluate(()=>({
     lost:window.lostCalls.map(s=>({score:s.score,best:s.best,moves:s.moves,phase:s.phase,newRecord:s.newRecord})),

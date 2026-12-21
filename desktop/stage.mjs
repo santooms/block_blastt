@@ -7,7 +7,7 @@ const dev=process.argv.includes('--dev')
 const outdir=dev?'desktop/dev':'desktop/dist'
 const assets=[
   'style.css','effects.css','src/match3/match3.css','manifest.webmanifest','art/video/intro.mp4','art/video/intro transition.mp4',
-  'art/poster.webp','art/sky.webp','art/scenery.webp','art/burst-grid.png','art/burst-grid.webp','art/burst-match.webp','art/burst-match-top.webp',
+  'art/poster.webp','art/poster-match3.webp','art/sky.webp','art/scenery.webp','art/burst-grid.png','art/burst-grid.webp','art/burst-match.webp','art/burst-match-top.webp',
   'art/endless.png','art/levels.png','art/island-base.webp','art/results.webp','art/tiles.webp','art/match3-discs.png',
   'art/voice/good.wav','art/voice/great.wav','art/voice/amazing.wav',
   'art/icons/logo.png','art/icons/icon-192.png','art/icons/apple-touch-icon.png'

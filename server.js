@@ -36,7 +36,7 @@ export function serve(port=0,host='127.0.0.1'){
         }
         if(host!=='127.0.0.1' && file==='harness.html') throw Error()
         const branding=['manifest.webmanifest','art/icons/logo.png','art/icons/icon-192.png','art/icons/apple-touch-icon.png']
-        if(!branding.includes(file) && !/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/(?:match3\/)?[a-z]+\.js|src\/match3\/match3\.css|harness\.html|art\/(?:burst-grid|burst-match|burst-match-top|island-base|scenery|sky|poster|results|tiles)\.webp|art\/(?:match3-discs|burst-grid|endless|levels)\.png|art\/voice\/(?:good|great|amazing)\.wav)$/.test(file)) throw Error()
+        if(!branding.includes(file) && !/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/(?:match3\/)?[a-z]+\.js|src\/match3\/match3\.css|harness\.html|art\/(?:burst-grid|burst-match|burst-match-top|island-base|scenery|sky|poster|poster-match3|results|tiles)\.webp|art\/(?:match3-discs|burst-grid|endless|levels)\.png|art\/voice\/(?:good|great|amazing)\.wav)$/.test(file)) throw Error()
         const data=await readFile(new URL(file,import.meta.url))
         const ext=file.split('.').pop()
         res.setHeader('Content-Type',ext==='wav'?'audio/wav':({webmanifest:'application/manifest+json',webp:'image/webp',png:'image/png','html':'text/html','css':'text/css','js':'text/javascript'})[ext]+'; charset=utf-8')

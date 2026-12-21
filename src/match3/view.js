@@ -76,7 +76,6 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   let elements=[]
   let shownScore=state.score
   let shownMoves=state.moves
-  let pendingRefunds=0
   let movesFx=null
   let movesFxCommit=null
   let movesFxId=0
@@ -325,11 +324,9 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       fill.style.setProperty('--gap',(100-fillRatio()*100)+'%')
       check.hidden=!wonCue
     }
-    const resolving=shownMoves===0&&(locked||pendingRefunds>0)&&!panel&&!ended
     movesBox.dataset.left=String(shownMoves)
-    movesText.textContent=resolving?'Resolving…':fmt(shownMoves)
+    movesText.textContent=fmt(shownMoves)
     movesBox.classList.toggle('safe',!isEndless&&wonCue)
-    movesBox.classList.toggle('resolving',resolving)
   }
 
   function lanes(cell){
@@ -864,15 +861,13 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   }
 
   // One layout read per refund: keeps the prefix clear of the gold divider and the digits.
-  function plusFit(wasResolving){
+  function plusFit(){
     const hr=hudEl.getBoundingClientRect()
     const hudUnit=Math.max(1,hr.width/100)
     const numPx=parseFloat(getComputedStyle(movesText).fontSize)||(7.5*hudUnit)
     const dr=divider.getBoundingClientRect()
     const vr=movesVal.getBoundingClientRect()
-    const mr=movesBox.getBoundingClientRect()
-    const numericLeft=wasResolving?(mr.left+mr.width/2-0.35*numPx):vr.left
-    const gapPx=Math.max(0,numericLeft-dr.right-0.9*hudUnit)
+    const gapPx=Math.max(0,vr.left-dr.right-0.9*hudUnit)
     const plusW=movesPlus.getBoundingClientRect().width||(5.2*hudUnit)
     let slideInPx=0.65*hudUnit
     if(plusW+0.9*hudUnit+slideInPx>gapPx) slideInPx=Math.max(0,Math.min(slideInPx,gapPx-0.9*hudUnit-plusW))
@@ -884,13 +879,12 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     if(gen!==movesGen) return
     if(movesFxCommit) movesFxCommit()
     shownMoves+=amount
-    pendingRefunds=Math.max(0,pendingRefunds-amount)
     hud()
     cue('m3Bonus',waveIndex)
     clearMovesFx()
     const fxId=movesFxId
     movesPlus.innerHTML='<span class="m3-plus-sign">+</span>'+amount
-    const {fitScale}=plusFit(false)
+    const {fitScale}=plusFit()
     movesPlus.style.transform=`translate(0px, -50%) scale(${fitScale.toFixed(3)})`
     movesPlus.style.opacity='1'
     movesText.style.color='#47ffaa'
@@ -901,11 +895,10 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     if(gen!==movesGen || panel) return
     if(movesFxCommit) movesFxCommit()
     clearMovesFx()
-    const wasResolving=shownMoves===0 && movesBox.classList.contains('resolving')
     const oldCount=shownMoves
     const newCount=oldCount+amount
     movesPlus.innerHTML='<span class="m3-plus-sign">+</span>'+amount
-    const {hudUnit,numPx,slideInPx,fitScale}=plusFit(wasResolving)
+    const {hudUnit,numPx,slideInPx,fitScale}=plusFit()
     const twoDigit=oldCount>=10||newCount>=10
     const peakScale=twoDigit?1.055:1.095
     const GREEN='#47ffaa'
@@ -920,7 +913,6 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       swapped=true
       movesFxCommit=null
       shownMoves+=amount
-      pendingRefunds=Math.max(0,pendingRefunds-amount)
       hud()
       cue('m3Bonus',waveIndex)
     }
@@ -935,25 +927,16 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       if(ms<50){
         // Relay lift-out and prefix entry.
         const u=seg(ms,0,50)
-        if(!wasResolving){
-          movesPlus.style.opacity=String(u)
-          movesPlus.style.transform=`translate(${(-slideInPx*(1-easeOut(u))).toFixed(2)}px, -50%) scale(${(fitScale*(0.86+0.18*easeOut(u))).toFixed(3)})`
-          const iu=easeIn(u)
-          movesText.style.opacity=String(1-iu)
-          movesText.style.transform=`translateY(${(-numPx*0.09*iu).toFixed(2)}px)`
-        }else{
-          movesPlus.style.opacity='0'
-          movesText.style.opacity=String(1-easeIn(u))
-        }
+        movesPlus.style.opacity=String(u)
+        movesPlus.style.transform=`translate(${(-slideInPx*(1-easeOut(u))).toFixed(2)}px, -50%) scale(${(fitScale*(0.86+0.18*easeOut(u))).toFixed(3)})`
+        const iu=easeIn(u)
+        movesText.style.opacity=String(1-iu)
+        movesText.style.transform=`translateY(${(-numPx*0.09*iu).toFixed(2)}px)`
         return
       }
       // Swap, ping and prism bloom rise.
       const targetHex=restHex(shownMoves,wonCue)
-      if(wasResolving&&ms<100){
-        const u=seg(ms,50,100)
-        movesPlus.style.opacity=String(u)
-        movesPlus.style.transform=`translate(${(-slideInPx*(1-easeOut(u))).toFixed(2)}px, -50%) scale(${(fitScale*(0.86+0.14*easeOut(u))).toFixed(3)})`
-      }else if(ms<230){
+      if(ms<230){
         movesPlus.style.opacity='1'
         movesPlus.style.transform=`translate(0px, -50%) scale(${fitScale.toFixed(3)})`
       }else if(ms<340){
@@ -1122,7 +1105,6 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     }
     if(isEndless){
       after(reducedMotion?0:1000,()=>{
-        pendingRefunds=0
         clearMovesFx()
         shownScore=state.score
         shownMoves=state.moves
@@ -1136,7 +1118,6 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       return
     }
     after(reducedMotion?0:1000,()=>{
-      pendingRefunds=0
       clearMovesFx()
       shownScore=state.score
       shownMoves=state.moves
@@ -1157,7 +1138,6 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     play.querySelectorAll('.m3-fly-plus').forEach(el=>el.remove())
     movesGen++
     const gen=movesGen
-    pendingRefunds=result.waves.reduce((sum,wave)=>sum+wave.refunds,0)
     shownMoves=before.moves-1
     hud()
     let at=0
@@ -1206,7 +1186,6 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     cancelDrag()
     closeResult()
     movesGen++
-    pendingRefunds=0
     clearMovesFx()
     play.querySelectorAll('.m3-award,.m3-fly,.m3-fly-plus').forEach(el=>el.remove())
     praiseLayer.replaceChildren()
@@ -1244,7 +1223,6 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     closeResult()
     clearAssistTimer()
     movesGen++
-    pendingRefunds=0
     clearMovesFx()
     clearShine()
     clearHint()

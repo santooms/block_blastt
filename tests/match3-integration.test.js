@@ -275,7 +275,7 @@ test('AC41 Burst Match Endless opens Match-3 Endless and Levels opens 5-island m
   assert.ok(await page.locator('#board').isVisible(),'Burst Grid Endless launches after switching back')
 })
 
-test('M3-13 1-move emphasis, safe reset, and Resolving… label size hold inside the unified shell',async t=>{
+test('M3-13 1-move emphasis, safe reset, and 0-move numeric display hold inside the unified shell',async t=>{
   const {page}=await open(t)
   await button(page,'Switch to Burst Match').click()
   await button(page,'Levels').click()
@@ -287,11 +287,10 @@ test('M3-13 1-move emphasis, safe reset, and Resolving… label size hold inside
   assert.ok(await size('.m3-moves b')>normal+1,'1-move emphasis is larger')
   await page.locator('.m3-moves').evaluate(e=>e.classList.add('safe'))
   assert.ok(Math.abs(await size('.m3-moves b')-normal)<=.5,'safe resets size')
-  await page.locator('.m3-moves').evaluate(e=>{e.classList.remove('safe');e.setAttribute('data-left','0');e.classList.add('resolving');e.querySelector('b').textContent='Resolving\u2026'})
-  const label=await size('.m3-moves-label')
-  assert.ok(Math.abs(await size('.m3-moves b')-label)<=.5,'Resolving matches label size')
+  await page.locator('.m3-moves').evaluate(e=>{e.classList.remove('safe');e.setAttribute('data-left','0');e.querySelector('b').textContent='0'})
+  assert.ok(Math.abs(await size('.m3-moves b')-normal)<=.5,'0 stays normal digit size')
   const r=await page.evaluate(()=>({b:document.querySelector('.m3-moves b').getBoundingClientRect().right,h:document.querySelector('.m3-moves').getBoundingClientRect().right}))
-  assert.ok(r.b<=r.h+1,'Resolving is not clipped')
+  assert.ok(r.b<=r.h+1,'0 is not clipped')
 })
 
 test('Production shell HUD keeps moves digits and +N prefix contained across desktop, short-rail and phone',async t=>{
@@ -597,12 +596,13 @@ test('Match-3 module files and Burst Match Home assets are served and precached'
     ['src/match3/match3.css','text/css'],
     ['src/match3/levels.js','text/javascript'],
     ['art/burst-match.webp','image/webp'],
-    ['art/burst-match-top.webp','image/webp']
+    ['art/burst-match-top.webp','image/webp'],
+    ['art/poster-match3.webp','image/webp']
   ]){
     const res=await page.request.get(url+file)
     assert.equal(res.status(),200,file)
     assert.ok((res.headers()['content-type']??'').startsWith(type),file+' content-type '+res.headers()['content-type'])
   }
   const sw=await (await page.request.get(url+'sw.js')).text()
-  for(const entry of ["'src/match3/match3.css'","'match3/index'","'match3/engine'","'match3/view'","'match3/audio'","'match3/levels'","'art/burst-match.webp'","'art/burst-match-top.webp'"]) assert.ok(sw.includes(entry),entry)
+  for(const entry of ["'src/match3/match3.css'","'match3/index'","'match3/engine'","'match3/view'","'match3/audio'","'match3/levels'","'art/burst-match.webp'","'art/burst-match-top.webp'","'art/poster-match3.webp'"]) assert.ok(sw.includes(entry),entry)
 })
