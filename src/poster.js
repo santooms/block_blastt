@@ -6,8 +6,11 @@ async function asset(name){
   await image.decode()
   return image
 }
-export async function downloadPoster(state){
-  const [art,tiles]=await Promise.all([asset('poster.webp'),asset('tiles.webp')])
+export async function downloadPoster(state,kind='burst'){
+  const match3=kind==='match3'
+  const [art,sheet]=match3
+    ?await Promise.all([asset('poster.webp'),asset('match3-discs.png')])
+    :await Promise.all([asset('poster.webp'),asset('tiles.webp')])
   const canvas=document.createElement('canvas')
   canvas.width=1024
   canvas.height=1536
@@ -69,14 +72,31 @@ export async function downloadPoster(state){
   frame(19,35,edge)
   frame(12,29,'#011762')
   frame(8,23,'#000424')
-  state.board.forEach((color,index)=>{
-    const [x,y,w,h]=sprites[color]
-    const left=128+(index%8)*96,top=656+(index>>3)*96
-    ctx.save()
-    if(color===6) ctx.filter='hue-rotate(18deg) brightness(1.22)'
-    ctx.drawImage(tiles,x,y,w,h,left+2,top+2,92,92)
-    ctx.restore()
-  })
+  if(match3){
+    const discs=sheet
+    const sw=discs.naturalWidth/5
+    const sh=discs.naturalHeight/2
+    for(let index=0;index<64;index++){
+      const col=index%8,row=index>>3
+      const left=128+col*96,top=656+row*96
+      ctx.fillStyle=(row+col)%2===0?'#102d62':'#0b2151'
+      ctx.fillRect(left,top,96,96)
+      const cell=state.board[index]
+      const valid=cell&&typeof cell==='object'&&Number.isInteger(cell.family)&&cell.family>=0&&cell.family<=4&&
+        Number.isInteger(cell.tier)&&(cell.family===4?cell.tier===1:(cell.tier===1||cell.tier===2))
+      if(valid) ctx.drawImage(discs,cell.family*sw,(cell.tier-1)*sh,sw,sh,left+6,top+6,84,84)
+    }
+  }else{
+    const tiles=sheet
+    state.board.forEach((color,index)=>{
+      const [x,y,w,h]=sprites[color]
+      const left=128+(index%8)*96,top=656+(index>>3)*96
+      ctx.save()
+      if(color===6) ctx.filter='hue-rotate(18deg) brightness(1.22)'
+      ctx.drawImage(tiles,x,y,w,h,left+2,top+2,92,92)
+      ctx.restore()
+    })
+  }
   // Avoid waiting for an idle frame to encode during the results animation.
   if(typeof OffscreenCanvas!=='undefined' && OffscreenCanvas.prototype.convertToBlob){
     try {

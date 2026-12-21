@@ -4,15 +4,63 @@ import {browserTest,skipIntro} from '../fixtures.js'
 
 const button=(page,name)=>page.getByRole('button',{name,exact:true})
 const overlap=(a,b)=>a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y+a.height
+const FAMILIES='fmsng'
+const parseRows=rows=>rows.join('').split('').map(ch=>({family:FAMILIES.indexOf(ch.toLowerCase()),tier:ch===ch.toUpperCase()?2:1}))
+const BOARD_A=['fmsnfmsn','snfmsnfm','fmsnfmsn','snmgnsfm','fmsnfmsn','snfmsnfm','fmsnfmsn','smnfsmnf']
+const endlessSeed=(overrides={})=>({
+  version:1,mode:'endless',board:parseRows(BOARD_A),score:0,best:0,moves:20,phase:'playing',newRecord:false,sound:true,...overrides
+})
+const savedMatch3=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('burst-match.v1')))
 
-async function open(t){
-  const {page,url}=await browserTest(t,{viewport:{width:390,height:844},serviceWorkers:'block'})
+async function open(t,options={}){
+  const {viewport={width:390,height:844},seed=null,reducedMotion='no-preference'}=options
+  const {page,url}=await browserTest(t,{viewport,serviceWorkers:'block',reducedMotion})
   page.setDefaultTimeout(2500)
   await page.clock.install({time:new Date('2025-01-01T12:00Z')})
+  if(seed) await page.addInitScript(seed=>{
+    for(const [key,value] of Object.entries(seed)){
+      if(localStorage.getItem(key)===null) localStorage.setItem(key,typeof value==='string'?value:JSON.stringify(value))
+    }
+  },seed)
   await page.goto(url)
   await skipIntro(page)
   return {page,url}
 }
+
+async function startMatch3Endless(page,{expectBoard=true}={}){
+  if(await page.locator('.launch').getAttribute('data-game')!=='match3'){
+    await button(page,'Switch to Burst Match').click()
+    await page.clock.runFor(300)
+  }
+  await button(page,'Endless').click()
+  if(expectBoard) await page.locator('.m3-board').waitFor({state:'visible'})
+}
+
+async function centre(page,i){
+  const box=await page.locator('.m3-board').boundingBox()
+  return [box.x+(i%8+.5)*box.width/8,box.y+(Math.floor(i/8)+.5)*box.height/8]
+}
+
+async function dragCells(page,from,to){
+  const a=await centre(page,from),b=await centre(page,to)
+  await page.mouse.move(...a)
+  await page.mouse.down()
+  await page.mouse.move(...b,{steps:6})
+  await page.mouse.up()
+}
+
+const installCyclicRandom=page=>page.evaluate(()=>{
+  window.__realRandom=Math.random
+  const values=[0.3,0.5,0.7]
+  let i=0
+  Math.random=()=>values[(i++)%values.length]
+})
+const restoreRealRandom=page=>page.evaluate(()=>{
+  if(window.__realRandom){
+    Math.random=window.__realRandom
+    delete window.__realRandom
+  }
+})
 
 test('AC41 Home switches between Burst Grid and Burst Match via edge button, swipe and keyboard across viewports',async t=>{
   const {page}=await open(t)
@@ -134,20 +182,48 @@ test('AC41 Home switches between Burst Grid and Burst Match via edge button, swi
   assert.equal(await page.locator('.launch').getAttribute('data-game'),'burst','ArrowLeft switches to Burst Grid')
 })
 
-test('AC41 Burst Match Levels opens 5-island map, Level 1 launches with BURST MATCH banner, Endless shows Coming soon, saves untouched',async t=>{
+test('AC41 Burst Match Endless opens Match-3 Endless and Levels opens 5-island map, saves isolated',async t=>{
   const {page}=await open(t)
   const before=await page.evaluate(()=>[localStorage.getItem('burst-grid.v1'),localStorage.getItem('burst-grid.levels.v1')])
   await button(page,'Switch to Burst Match').click()
   await page.clock.runFor(300)
 
+  assert.equal(await page.locator('.soon-pill').count(),0,'Coming soon pill is removed from Home')
+  await button(page,'Home controls').click()
+  assert.ok(await button(page,'Coming soon').isVisible(),'placeholder button remains in Home controls')
+  assert.equal(await button(page,'Coming soon').isDisabled(),true,'placeholder button stays disabled')
+  await button(page,'Home controls').click()
+
   await button(page,'Endless').click()
-  await page.clock.runFor(100)
-  assert.equal(await page.locator('#app.home').count(),1,'Endless stays on Home from Burst Match')
-  const pill=page.locator('.soon-pill')
-  assert.ok(await pill.isVisible(),'Coming soon pill is visible')
-  assert.equal((await pill.innerText()).trim(),'Coming soon')
-  await page.clock.runFor(2200)
-  assert.equal(await pill.isVisible(),false,'Coming soon pill hides again')
+  await page.locator('.m3-board').waitFor({state:'visible'})
+  assert.equal(await page.locator('.soon-pill').count(),0,'Endless has no Coming soon pill')
+  assert.equal(await page.locator('#app.game-screen .m3').getAttribute('data-mode'),'endless','Endless opens Match-3 endless mode')
+  const title=page.locator('.m3-top strong.level-title')
+  assert.equal(await title.innerText(),'ENDLESS')
+  assert.ok(await title.isVisible())
+  const hud=page.locator('.m3-hud')
+  assert.equal((await hud.locator('.m3-stat-score .m3-stat-label').innerText()).trim(),'Score')
+  assert.equal((await hud.locator('.m3-stat-best .m3-stat-label').innerText()).trim(),'Best')
+  assert.equal((await hud.locator('.m3-moves-label').innerText()).trim(),'Moves')
+  assert.equal((await hud.locator('.m3-score-num').innerText()).trim(),'0')
+  assert.equal((await hud.locator('.m3-best-num').innerText()).trim(),'0')
+  assert.equal(await hud.locator('.m3-moves').getAttribute('data-left'),'20')
+  assert.equal(await page.locator('.m3-token').count(),64)
+  const saved=await savedMatch3(page)
+  assert.equal(saved.mode,'endless')
+  assert.equal(saved.phase,'playing')
+  assert.equal(saved.moves,20)
+  assert.equal(saved.score,0)
+  assert.equal(saved.best,0)
+  assert.equal(saved.sound,true)
+  assert.equal(saved.board.length,64)
+
+  await button(page,'Home').click()
+  await page.clock.runFor(300)
+  assert.equal(await page.locator('#app.home').count(),1,'Home returns to Home')
+  assert.equal(await page.locator('.launch').getAttribute('data-game'),'match3','Home stays on the Burst Match side')
+  assert.equal(await page.locator('.soon-pill').count(),0,'Coming soon pill stays removed after returning Home')
+  assert.ok(await button(page,'Back to Burst Grid').isVisible(),'Back to Burst Grid visible after returning Home')
 
   await button(page,'Levels').click()
   await page.clock.runFor(300)
@@ -161,10 +237,10 @@ test('AC41 Burst Match Levels opens 5-island map, Level 1 launches with BURST MA
 
   await button(page,'Level 1').click()
   await page.locator('.m3-board').waitFor({state:'visible'})
-  const title=page.locator('.m3-top strong.level-title')
-  assert.equal(await title.innerText(),'LEVEL 1')
-  assert.ok(await title.isVisible())
-  assert.equal(overlap(await title.boundingBox(),await page.locator('.m3-tools').boundingBox()),false,'level title clears tools')
+  const levelTitle=page.locator('.m3-top strong.level-title')
+  assert.equal(await levelTitle.innerText(),'LEVEL 1')
+  assert.ok(await levelTitle.isVisible())
+  assert.equal(overlap(await levelTitle.boundingBox(),await page.locator('.m3-tools').boundingBox()),false,'level title clears tools')
   const banner=page.locator('.shell-banner')
   assert.ok(await banner.isVisible(),'Burst Match banner is visible')
   const bannerImg=banner.locator('img')
@@ -260,6 +336,258 @@ test('Production shell HUD keeps moves digits and +N prefix contained across des
     assert.ok(m.plus.left>=m.divider.right,at+' prefix left '+m.plus.left+' stays right of divider '+m.divider.right)
     assert.ok(m.plusFont<m.bFont,at+' prefix font '+m.plusFont+' smaller than digits '+m.bFont)
     assert.ok(m.plus.height<m.b.height,at+' prefix height '+m.plus.height+' smaller than digits '+m.b.height)
+  }
+})
+
+test('Match-3 Endless saves stay isolated from Burst Grid and resume after reload',async t=>{
+  const {page}=await open(t)
+  assert.equal(await page.evaluate(()=>localStorage.getItem('burst-match.v1')),null,'startup does not create Match-3 Endless save')
+  const seed=endlessSeed({moves:2})
+  await page.evaluate(state=>localStorage.setItem('burst-match.v1',JSON.stringify(state)),seed)
+  await page.reload()
+  await skipIntro(page)
+  const burstBefore=await page.evaluate(()=>localStorage.getItem('burst-grid.v1'))
+  await installCyclicRandom(page)
+  await startMatch3Endless(page)
+  await page.clock.runFor(1200)
+  await dragCells(page,29,26)
+  await page.clock.runFor(3000)
+  assert.equal(await page.locator('.m3-moves').getAttribute('data-left'),'1')
+  assert.equal((await page.locator('.m3-score-num').innerText()).trim(),'30')
+  assert.equal((await page.locator('.m3-best-num').innerText()).trim(),'30')
+  const saved=await savedMatch3(page)
+  assert.equal(saved.phase,'playing')
+  assert.equal(saved.score,30)
+  assert.equal(saved.best,30)
+  assert.equal(saved.moves,1)
+  assert.equal(saved.newRecord,true)
+  assert.equal(saved.sound,true)
+  assert.equal(await page.evaluate(()=>localStorage.getItem('burst-grid.v1')),burstBefore,'Burst Grid save untouched by Match-3 Endless')
+  await restoreRealRandom(page)
+  await page.reload()
+  await skipIntro(page)
+  await startMatch3Endless(page)
+  assert.equal(await page.locator('.m3-moves').getAttribute('data-left'),'1')
+  assert.equal((await page.locator('.m3-score-num').innerText()).trim(),'30')
+  assert.equal((await page.locator('.m3-best-num').innerText()).trim(),'30')
+  const restored=await page.locator('.m3-token').evaluateAll(els=>els.map(el=>({
+    cell:Number(el.dataset.cell),family:Number(el.dataset.family),tier:Number(el.dataset.tier)
+  })).sort((a,b)=>a.cell-b.cell))
+  assert.equal(restored.length,64)
+  saved.board.forEach((cell,i)=>{
+    assert.equal(restored[i].cell,i)
+    assert.equal(restored[i].family,cell.family,'restored family '+i)
+    assert.equal(restored[i].tier,cell.tier,'restored tier '+i)
+  })
+  assert.equal(await page.evaluate(()=>localStorage.getItem('burst-grid.v1')),burstBefore,'reload keeps Burst Grid save untouched')
+})
+
+test('Match-3 Endless mid-run Restart confirms, cancels and resets preserving best and sound',async t=>{
+  const seed=endlessSeed({score:30,best:100,moves:7,sound:false})
+  const {page}=await open(t,{seed:{'burst-match.v1':seed}})
+  const burstBefore=await page.evaluate(()=>localStorage.getItem('burst-grid.v1'))
+  await startMatch3Endless(page)
+  assert.equal(await page.locator('.m3-moves').getAttribute('data-left'),'7')
+  assert.equal((await page.locator('.m3-score-num').innerText()).trim(),'30')
+  assert.equal((await page.locator('.m3-best-num').innerText()).trim(),'100')
+  assert.ok(await button(page,'Sound off').isVisible(),'Endless uses its own sound setting')
+  const before=await savedMatch3(page)
+  assert.equal(before.sound,false)
+  await button(page,'Restart').click()
+  const shade=page.locator('.shade')
+  assert.ok(await shade.isVisible())
+  assert.equal((await shade.locator('h2').textContent()).trim(),'Restart?')
+  await shade.getByRole('button',{name:'Cancel',exact:true}).click()
+  assert.equal(await page.locator('.shade').count(),0)
+  assert.equal(await page.locator('.m3').evaluate(el=>el.inert),false)
+  assert.equal(await page.locator('.m3-moves').getAttribute('data-left'),'7')
+  assert.equal((await page.locator('.m3-score-num').innerText()).trim(),'30')
+  assert.deepEqual(await savedMatch3(page),before,'Cancel leaves run unchanged')
+
+  await button(page,'Restart').click()
+  await page.locator('.shade').getByRole('button',{name:'Restart',exact:true}).click()
+  await page.clock.runFor(1500)
+  assert.equal(await page.locator('.shade').count(),0)
+  assert.equal(await page.locator('.m3').evaluate(el=>el.inert),false)
+  assert.equal(await page.locator('.m3-token').count(),64)
+  assert.equal(await page.locator('.m3-moves').getAttribute('data-left'),'20')
+  assert.equal((await page.locator('.m3-score-num').innerText()).trim(),'0')
+  assert.equal((await page.locator('.m3-best-num').innerText()).trim(),'100')
+  assert.ok(await button(page,'Sound off').isVisible(),'Restart preserves Match-3 sound setting')
+  const after=await savedMatch3(page)
+  assert.equal(after.phase,'playing')
+  assert.equal(after.moves,20)
+  assert.equal(after.score,0)
+  assert.equal(after.best,100)
+  assert.equal(after.sound,false)
+  assert.equal(after.newRecord,false)
+  assert.equal(after.board.length,64)
+  assert.equal(await page.evaluate(()=>localStorage.getItem('burst-grid.v1')),burstBefore,'Restart does not write Burst Grid save')
+})
+
+test('Match-3 Endless Game Over, Peek, PNG poster, restored loss and Home reset',async t=>{
+  const seed=endlessSeed({moves:1})
+  const {page}=await open(t,{seed:{'burst-match.v1':seed}})
+  const burstBefore=await page.evaluate(()=>localStorage.getItem('burst-grid.v1'))
+  await installCyclicRandom(page)
+  await startMatch3Endless(page)
+  await page.clock.runFor(1200)
+  await dragCells(page,29,26)
+  await page.clock.runFor(3000)
+
+  const banner=page.locator('.well > .no-moves[role="status"]')
+  assert.equal(await banner.count(),1,'Out of moves banner appears')
+  assert.equal(await banner.textContent(),'Out of moves')
+  assert.ok(await banner.boundingBox(),'Out of moves banner is laid out')
+  const shade=page.locator('.shade.finish')
+  assert.equal(await shade.count(),1,'Game Over shade exists')
+  assert.equal(await shade.getAttribute('data-kind'),'match3')
+  assert.equal((await shade.locator('h2').textContent()).trim(),'Game over')
+  assert.equal(await shade.locator('.final-grid.m3-final-grid').count(),1)
+  assert.equal(await shade.locator('.final-grid.m3-final-grid .m3-mini').count(),64)
+  assert.equal(await shade.locator('.stats p').count(),2)
+  assert.equal((await shade.locator('.stats p').nth(0).locator('span').textContent()).trim(),'Score')
+  assert.match(await shade.locator('.stats p').nth(1).textContent(),/Best/)
+  assert.equal((await shade.locator('.stats p').nth(1).locator('b').textContent()).trim(),'30')
+  const savedLost=await savedMatch3(page)
+  assert.equal(savedLost.phase,'lost')
+  assert.equal(savedLost.moves,0)
+  assert.equal(savedLost.score,30)
+  assert.equal(savedLost.best,30)
+  assert.equal(savedLost.newRecord,true)
+  assert.equal(savedLost.sound,true)
+  assert.equal(await page.evaluate(()=>localStorage.getItem('burst-grid.v1')),burstBefore)
+
+  await page.evaluate(()=>{for(const a of document.querySelector('.shade').getAnimations())a.finish()})
+  await page.clock.runFor(3000)
+  assert.equal((await shade.locator('.stats p').nth(0).locator('b').textContent()).trim(),'30')
+  assert.equal(await shade.locator('.stats .record').count(),1,'New best crown shows')
+  assert.match(await shade.locator('.stats .record span').textContent(),/New best!/)
+  assert.equal(await shade.locator('.stats .record svg').count(),1)
+
+  const peek=shade.locator('.peek')
+  await peek.click()
+  assert.equal(await shade.evaluate(el=>el.classList.contains('peeking')),true)
+  assert.equal(await peek.getAttribute('aria-pressed'),'true')
+  assert.equal((await page.locator('.m3-moves b').textContent()).trim(),'0','Peek shows 0 moves')
+  assert.equal(await page.locator('.m3-moves').getAttribute('data-left'),'0')
+  assert.equal(await page.locator('.m3-moves.resolving').count(),0)
+  await peek.click()
+  assert.equal(await shade.evaluate(el=>el.classList.contains('peeking')),false)
+
+  await page.evaluate(()=>{
+    for(const name of ['share','canShare']) Object.defineProperty(navigator,name,{value:undefined,configurable:true})
+    window.__posterBlobs=[]
+    const real=URL.createObjectURL.bind(URL)
+    URL.createObjectURL=blob=>{
+      window.__posterBlobs.push({type:blob.type,size:blob.size})
+      return real(blob)
+    }
+  })
+  await button(page,'Share Score').click()
+  const poster=page.locator('dialog.score-poster')
+  await poster.waitFor({state:'visible',timeout:15000})
+  const blobs=await page.evaluate(()=>window.__posterBlobs)
+  assert.equal(blobs.length,1)
+  assert.equal(blobs[0].type,'image/png')
+  assert.ok(blobs[0].size>1000,'poster blob is a real PNG')
+  await poster.getByRole('button',{name:'Close',exact:true}).click()
+  await poster.waitFor({state:'detached'})
+
+  await page.reload()
+  await skipIntro(page)
+  await startMatch3Endless(page,{expectBoard:false})
+  const restoredShade=page.locator('.shade.finish')
+  await restoredShade.waitFor({state:'visible'})
+  assert.equal(await page.locator('.m3-board').isVisible(),false,'covered Game Over pauses and hides .m3 behind the finish screen')
+  await page.clock.runFor(3000)
+  assert.equal(await page.locator('.well > .no-moves').count(),0,'restored loss has no Out of moves banner')
+  assert.equal(await page.locator('.m3-result').count(),0,'restored loss has no level-fail panel')
+  assert.equal(await restoredShade.getAttribute('data-kind'),'match3')
+  assert.equal(await restoredShade.locator('.final-grid.m3-final-grid .m3-mini').count(),64)
+  assert.equal((await restoredShade.locator('.stats p').nth(0).locator('b').textContent()).trim(),'30')
+  assert.equal((await restoredShade.locator('.stats p').nth(1).locator('b').textContent()).trim(),'30')
+  assert.equal(await restoredShade.locator('.stats .record').count(),1)
+  assert.match(await restoredShade.locator('.stats .record span').textContent(),/New best!/)
+  assert.equal(await page.locator('.m3-moves').getAttribute('data-left'),'0')
+  assert.equal((await page.locator('.m3-moves b').textContent()).trim(),'0')
+  assert.equal(await page.evaluate(()=>localStorage.getItem('burst-grid.v1')),burstBefore)
+
+  await restoredShade.getByRole('button',{name:'Home',exact:true}).click()
+  await page.clock.runFor(300)
+  assert.equal(await page.locator('#app.home').count(),1)
+  assert.equal(await page.locator('.launch').getAttribute('data-game'),'match3')
+  const fresh=await savedMatch3(page)
+  assert.equal(fresh.phase,'playing')
+  assert.equal(fresh.moves,20)
+  assert.equal(fresh.score,0)
+  assert.equal(fresh.best,30)
+  assert.equal(fresh.sound,true)
+  assert.equal(fresh.newRecord,false)
+  assert.equal(fresh.board.length,64)
+  assert.equal(await page.evaluate(()=>localStorage.getItem('burst-grid.v1')),burstBefore)
+  await button(page,'Endless').click()
+  await page.locator('.m3-board').waitFor({state:'visible'})
+  assert.equal(await page.locator('.shade').count(),0)
+  assert.equal(await page.locator('.m3-moves').getAttribute('data-left'),'20')
+  assert.equal((await page.locator('.m3-score-num').textContent()).trim(),'0')
+  assert.equal((await page.locator('.m3-best-num').textContent()).trim(),'30')
+})
+
+test('Match-3 Endless HUD containment holds across five viewports with large score and +1 prefix',async t=>{
+  const seed=endlessSeed({score:12450,best:12450,moves:20})
+  const {page}=await open(t,{seed:{'burst-match.v1':seed}})
+  await startMatch3Endless(page)
+  await page.clock.runFor(300)
+  for(const [width,height] of [[390,844],[844,390],[840,920],[768,1024],[1366,768]]){
+    const at=width+'x'+height
+    await page.setViewportSize({width,height})
+    await page.clock.runFor(300)
+    const m=await page.evaluate(()=>{
+      const rect=selector=>{
+        const r=document.querySelector(selector).getBoundingClientRect()
+        return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}
+      }
+      const plus=document.querySelector('#app.game-screen .m3-moves-plus')
+      plus.innerHTML='<span class="m3-plus-sign">+</span>1'
+      plus.style.opacity='1'
+      const selectors=['.m3-hud','.m3-endless-stats','.m3-stat-score','.m3-stat-best','.m3-stat-label','.m3-score-num','.m3-best-num','.m3-divider','.m3-moves','.m3-moves-label','.m3-moves-val','.m3-moves b','.m3-moves-plus']
+      const hud=rect('#app.game-screen .m3-hud')
+      const boxes=selectors.map(selector=>{
+        const el=document.querySelector('#app.game-screen '+selector)
+        const r=el.getBoundingClientRect()
+        return {selector,box:{left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}}
+      })
+      const clip=selectors.flatMap(selector=>[...document.querySelectorAll('#app.game-screen '+selector)].map(el=>({
+        selector,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,text:el.textContent.trim()
+      }))).filter(item=>item.scrollWidth>item.clientWidth+1)
+      const outside=boxes.filter(item=>{
+        const r=item.box
+        return r.left<hud.left-1||r.right>hud.right+1||r.top<hud.top-1||r.bottom>hud.bottom+1
+      }).map(item=>item.selector)
+      const result={
+        score:document.querySelector('#app.game-screen .m3-score-num').textContent.trim(),
+        best:document.querySelector('#app.game-screen .m3-best-num').textContent.trim(),
+        moves:document.querySelector('#app.game-screen .m3-moves b').textContent.trim(),
+        divider:rect('#app.game-screen .m3-divider'),
+        plus:rect('#app.game-screen .m3-moves-plus'),
+        clip,outside,
+        plusFont:parseFloat(getComputedStyle(plus).fontSize),
+        bFont:parseFloat(getComputedStyle(document.querySelector('#app.game-screen .m3-moves b')).fontSize),
+        bHeight:rect('#app.game-screen .m3-moves b').height
+      }
+      plus.innerHTML=''
+      plus.style.opacity=''
+      return result
+    })
+    assert.equal(m.score,'12,450',at+' score')
+    assert.equal(m.best,'12,450',at+' best')
+    assert.equal(m.moves,'20',at+' moves')
+    assert.deepEqual(m.outside,[],at+' HUD elements outside .m3-hud')
+    assert.deepEqual(m.clip,[],at+' clipped HUD text')
+    assert.ok(m.plus.left>=m.divider.right,at+' +1 prefix left '+m.plus.left+' stays right of divider '+m.divider.right)
+    assert.ok(m.plusFont<m.bFont,at+' prefix font '+m.plusFont+' smaller than digits '+m.bFont)
+    assert.ok(m.plus.height<m.bHeight,at+' prefix height '+m.plus.height+' smaller than digits '+m.bHeight)
   }
 })
 

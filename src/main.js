@@ -1,9 +1,9 @@
 import {LEVELS} from './levels.js'
 import {menuMarkup,outlineMarkup} from './menu.js'
 import {fresh,preview,place,startLevel,playLevel} from './engine.js'
-import {save,saveLevels} from './save.js'
+import {save,saveLevels,loadMatch3Endless,saveMatch3Endless} from './save.js'
 import {createEffects} from './effects.js'
-import {openMatch3,MATCH3_LEVELS,MATCH3_ISLANDS} from './match3/index.js'
+import {openMatch3,freshEndless,MATCH3_LEVELS,MATCH3_ISLANDS} from './match3/index.js'
 import {fmt,svg,btn,round,dimensions,piece,tile,sky,title} from './markup.js'
 import {downloadPoster,showPoster} from './poster.js'
 import {musicKey,musicModes,voiceKey,openedKey,loadSession} from './session.js'
@@ -29,34 +29,22 @@ export function mount(root,platform,launch={}){
   hidden=Boolean(launch.hidden)
   let unlocked=false, grab=null
   let m3=null
-  let homeGame='burst', soonTimer=null, homeSwipe=null, swipeConsumed=false, swipeClearTimer=null
+  let m3Mode='level'
+  let m3Endless=loadMatch3Endless(storage)
+  let m3Ending=false
+  let m3ResultSnapshot=null
+  let homeGame='burst', homeSwipe=null, swipeConsumed=false, swipeClearTimer=null
+  const isM3Endless=()=>view==='match3' && m3Mode==='endless'
+  const activeSound=()=>(isM3Endless() && m3Endless) ? m3Endless.sound : endless.sound
+  const soundButton=()=>round('sound',activeSound()?'Sound on':'Sound off',activeSound()?'speaker':'mute')
+  function persistMatch3Endless(){ if(m3Endless) saveMatch3Endless(storage,m3Endless) }
   function setMenuTools(open){ const t=find('[data-action=menu-tools]'); if(t) t.setAttribute('aria-expanded',String(Boolean(open))) }
   const placeholderButton=()=>'<button class="round placeholder" data-action="placeholder" aria-label="Coming soon" disabled>'+svg('placeholder')+'</button>'
   const switchButton=game=>game==='match3'
     ? '<button class="game-switch" data-action="switch-game" data-to="burst" data-back="" aria-label="Back to Burst Grid"><span class="disc">'+svg('chevronLeft')+'</span></button>'
     : '<button class="game-switch" data-action="switch-game" data-to="match3" aria-label="Switch to Burst Match"><span class="disc">'+svg('chevronRight')+'</span></button>'
-  function clearSoon(){
-    if(soonTimer!==null){ clock.clearTimeout(soonTimer); soonTimer=null }
-    const pill=find('.soon-pill')
-    if(pill) pill.hidden=true
-  }
-  function showSoon(){
-    clearSoon()
-    if(!hidden && endless.sound) uiAudio.locked?.()
-    const pill=find('.soon-pill')
-    if(pill){
-      pill.hidden=false
-      if(!reducedMotion.matches && !weakDevice) pill.animate([{scale:.92},{scale:1.05},{scale:1}],{duration:260,easing:'ease-out'})
-    }
-    soonTimer=clock.setTimeout(()=>{
-      soonTimer=null
-      const p=find('.soon-pill')
-      if(p) p.hidden=true
-    },1600)
-  }
   function applyHomeGame(next,announce=true){
     homeGame=next==='match3'?'match3':'burst'
-    clearSoon()
     const launch=find('.launch')
     if(!launch) return
     launch.dataset.game=homeGame
@@ -108,7 +96,7 @@ export function mount(root,platform,launch={}){
     }
   }
   function syncAudio(){
-    const enabled=unlocked && !hidden && endless.sound
+    const enabled=unlocked && !hidden && activeSound()
     uiAudio.setSound(enabled)
     uiAudio.setVoice?.(voice)
     fx?.setVoice?.(voice)
@@ -118,7 +106,7 @@ export function mount(root,platform,launch={}){
   function unlock(){
     if(hidden || root.inert) return
     if(unlocked){
-      if(endless.sound) uiAudio.prime?.()
+      if(activeSound()) uiAudio.prime?.()
       return
     }
     unlocked=true
@@ -249,7 +237,6 @@ export function mount(root,platform,launch={}){
   const weakDevice=(navigator.deviceMemory??Infinity)<=2 || (navigator.hardwareConcurrency??Infinity)<=4
   let routes
   function screen(name,html){
-    clearSoon()
     homeSwipe=null
     routes?.disconnect()
     routes=null
@@ -257,6 +244,8 @@ export function mount(root,platform,launch={}){
     silence()
     m3?.dispose()
     m3=null
+    m3Ending=false
+    m3ResultSnapshot=null
     poster=null
     view=name
     resetShell(root)
@@ -292,11 +281,56 @@ export function mount(root,platform,launch={}){
     platform.addPrivacy?.(root)
     platform.addUpdateCheck?.(root,clock)
   }
-  function match3(){
-    screen('match3',`<section class="m3 game-shell" data-has-tray="false">${shellUtilities({home:round('home','Home'),brand:'match3',tools:sound()+round('restart','Restart'),toolsClass:'m3-tools'})}<header class="m3-top"><strong class="level-title">LEVEL 1</strong></header></section>`)
+  function match3(mode='level'){
+    m3Mode=mode==='endless'?'endless':'level'
+    const endlessMode=m3Mode==='endless'
+    if(endlessMode){
+      if(!m3Endless){
+        m3Endless={...freshEndless(Math.random,0),sound:endless.sound}
+        persistMatch3Endless()
+      }else if(typeof m3Endless.sound!=='boolean'){
+        m3Endless={...m3Endless,sound:endless.sound}
+        persistMatch3Endless()
+      }
+    }
+    const restoredLost=endlessMode && m3Endless.phase==='lost'
+    view='match3'
+    const attrs=endlessMode?' data-mode="endless" data-has-tray="false"':' data-has-tray="false"'
+    screen('match3',`<section class="m3 game-shell"${attrs}>${shellUtilities({home:round('home','Home'),brand:'match3',tools:(endlessMode?soundButton():sound())+round('restart','Restart'),toolsClass:'m3-tools'})}<header class="m3-top"><strong class="level-title">${endlessMode?'ENDLESS':'LEVEL 1'}</strong></header></section>`)
     root.classList.add('game-screen')
-    m3=openMatch3(find('.m3'),{createAudio:platform.createAudio,sound:endless.sound,voice,reducedMotion:reducedMotion.matches,still:weakDevice,clock,hint:m3Hint})
+    if(endlessMode){
+      m3=openMatch3(find('.m3'),{
+        createAudio:platform.createAudio,
+        sound:m3Endless.sound,
+        voice,
+        reducedMotion:reducedMotion.matches,
+        still:weakDevice,
+        clock,
+        hint:restoredLost?null:m3Hint,
+        mode:'endless',
+        state:m3Endless,
+        crownSvg:svg('crown'),
+        onCommit:next=>{
+          m3Endless={...next,sound:m3Endless?.sound ?? next.sound ?? endless.sound}
+          persistMatch3Endless()
+        },
+        onLost:next=>{
+          if(disposed || !isM3Endless()) return
+          m3Ending=true
+          m3Endless={...next,sound:m3Endless?.sound ?? next.sound ?? endless.sound}
+          persistMatch3Endless()
+          showOutcome(false,0,m3Endless,'match3')
+        }
+      })
+    }else{
+      m3=openMatch3(find('.m3'),{createAudio:platform.createAudio,sound:endless.sound,voice,reducedMotion:reducedMotion.matches,still:weakDevice,clock,hint:m3Hint})
+    }
     fitShell(root)
+    m3.refit?.()
+    if(restoredLost){
+      results(m3Endless,'match3')
+      celebrate(m3Endless)
+    }
   }
   function map(game='burst'){
     const x=i=>50+29*Math.sin(i*1.33)
@@ -421,14 +455,16 @@ export function mount(root,platform,launch={}){
     // Replace the current pass on entry or a committed move. Resize only redraws.
     if(animate && !weakDevice && !reducedMotion.matches) replay(panel,'pass')
   }
-  function modal(html){
+  function modal(html,outcome=null){
     cancel()
     cancelHint()
     m3?.cancelHint?.()
     find('.play,.m3').inert=true
     root.insertAdjacentHTML('beforeend',`<section class="shade"><div role="dialog" aria-modal="true">${html}</div></section>`)
     const shade=find('.shade')
-    if(view==='match3' || !current().over){
+    if(outcome==='finish'){
+      // Results reveal their own state through the finish styles.
+    }else if(outcome==='restart' || (view==='match3' && !outcome) || (!isM3Endless() && view!=='match3' && !current().over)){
       shade.dataset.outcome='restart'
       shade.classList.add('presented')
     }else if(view==='level'){
@@ -447,15 +483,16 @@ export function mount(root,platform,launch={}){
     finish.classList.add('settled','covered')
     for(const effect of total.getAnimations()) effect.cancel()
     for(const coin of finish.querySelectorAll('.coin')) coin.remove()
-    total.textContent=fmt(endless.score)
-    if(endless.newRecord===true && endless.score===endless.best) crown(total.parentElement)
+    const run=m3ResultSnapshot ?? endless
+    total.textContent=fmt(run.score)
+    if(run.newRecord===true && run.score===run.best) crown(total.parentElement)
   }
   function crown(panel){
     if(panel.classList.contains('record')) return
     panel.classList.add('record')
     panel.querySelector('span').innerHTML=svg('crown')+' New best!'
   }
-  function celebrate(){
+  function celebrate(snapshot=m3ResultSnapshot ?? endless){
     const finish=find('.finish')
     if(!finish) return
     finish.classList.add('covered')
@@ -463,10 +500,10 @@ export function mount(root,platform,launch={}){
     finish.classList.add('entered')
     const panel=find('.stats p')
     const total=panel.querySelector('b')
-    const target=endless.score
-    const record=endless.newRecord===true && target===endless.best
+    const target=snapshot.score
+    const record=snapshot.newRecord===true && target===snapshot.best
     prizeAudio=platform.createAudio()
-    prizeAudio.setSound(endless.sound)
+    prizeAudio.setSound(snapshot.sound)
     if(matchMedia('(prefers-reduced-motion: reduce)').matches){
       total.textContent=fmt(target)
       if(record){
@@ -521,37 +558,47 @@ export function mount(root,platform,launch={}){
     advance()
   }
   let poster
-  function results(){
+  function results(snapshot=endless,kind='burst'){
     const peek=btn('peek',svg('eye'),'round peek','Peek at board').replace('<button','<button aria-pressed="false"')
     const win=level?.status==='won'
     const final=win&&level.id===LEVELS.length
     const homeButton=round('home','Home')
-    if(view==='endless'){
+    if(kind==='match3' || view==='endless'){
+      const run=kind==='match3'?snapshot:endless
+      m3ResultSnapshot=kind==='match3'?run:null
       // Prepare locally so the share gesture need not wait for PNG encoding.
-      poster=downloadPoster(endless).catch(()=>null)
+      poster=downloadPoster(run,kind).catch(()=>null)
       const action=platform.nativeShare || matchMedia('(max-width: 600px), (pointer: coarse)').matches
         ?btn('share','Share Score','action alt')
         :btn('download','Share Score','action alt','Share Score')
+      const cells=kind==='match3'
+        ?run.board.map(cell=>`<span class="m3-mini" data-family="${cell.family}" data-tier="${cell.tier}" style="background-position:${cell.family*25}% ${cell.tier===2?100:0}%"></span>`).join('')
+        :run.board.map(tile).join('')
+      const again=kind==='match3'?'m3again':'again'
+      const gridClass=kind==='match3'?' m3-final-grid':''
       modal(`<h2><span>Game over</span></h2>
         <div class="stats"><p><span>Score</span><b>0</b></p>
-        <p>Best ${svg('crown')}<b>${fmt(endless.best)}</b></p></div>
-        <div class="final-grid">${endless.board.map(tile).join('')}</div>
-        <div class="actions">${btn('again',svg('restart')+'Play Again','action','Play again')}${action}</div>${homeButton}${peek}`)
-      find('.stats').style.setProperty('--digits',fmt(endless.best).length)
-      find('.shade').classList.add('finish')
+        <p>Best ${svg('crown')}<b>${fmt(run.best)}</b></p></div>
+        <div class="final-grid${gridClass}">${cells}</div>
+        <div class="actions">${btn(again,svg('restart')+'Play Again','action','Play again')}${action}</div>${homeButton}${peek}`,'finish')
+      find('.stats').style.setProperty('--digits',fmt(run.best).length)
+      const shade=find('.shade')
+      shade.classList.add('finish')
+      shade.dataset.kind=kind
     }
     else modal(`<h2>${final?'Campaign complete!':win?'Level passed!':'Level failed'}</h2>
       ${win&&!final?btn('next','Next level'):''}${btn('retry','Retry')}${btn('levels','Map','action alt')}${homeButton}${peek}`)
   }
   async function share(button){
-    const snapshot=endless
+    const kind=find('.shade')?.dataset.kind==='match3'?'match3':'burst'
+    const snapshot=kind==='match3'?(m3ResultSnapshot ?? m3Endless):endless
     button.disabled=true
     try{
-      const blob=await poster || await downloadPoster(snapshot)
+      const blob=await poster || await downloadPoster(snapshot,kind)
       if(!blob||!button.isConnected) return
       if(button.dataset.action==='download') return platform.savePng(blob)
       const result=await platform.sharePng(blob).catch(()=>'unavailable')
-      if(result==='unavailable' && button.isConnected) showPoster(root,platform,lifetime.signal,endless.score,blob)
+      if(result==='unavailable' && button.isConnected) showPoster(root,platform,lifetime.signal,snapshot.score,blob)
     }finally{button.disabled=false}
   }
   // Exercise the real scoring and effect paths on an isolated example board.
@@ -602,7 +649,7 @@ export function mount(root,platform,launch={}){
     if(!b || b.disabled) return
     if(b.closest('.shade') && reveal?.playState==='running' && notice) return
     unlock()
-    if(b.dataset.action!=='sound' && !hidden && endless.sound) uiAudio.click?.()
+    if(b.dataset.action!=='sound' && !hidden && activeSound()) uiAudio.click?.()
     if(b.dataset.stage){
       const id=Number(b.dataset.stage)
       if(id===level?.id && level.status==='playing') play('level')
@@ -614,6 +661,7 @@ export function mount(root,platform,launch={}){
       case 'peek': {
         const on=find('.shade').classList.toggle('peeking')
         b.setAttribute('aria-pressed',String(on))
+        if(on){fitShell(root);m3?.refit?.()}
         break
       }
       case 'home':
@@ -621,6 +669,10 @@ export function mount(root,platform,launch={}){
           firstEndless=true
           endless=fresh(Math.random,endless.best,endless.sound)
           persist()
+        }
+        if(isM3Endless() && m3Endless?.phase==='lost'){
+          m3Endless={...freshEndless(Math.random,m3Endless.best),sound:m3Endless.sound}
+          persistMatch3Endless()
         }
         home()
         break
@@ -642,16 +694,26 @@ export function mount(root,platform,launch={}){
         b.innerHTML=svg(musicIcon())
         break
       case 'sound':
-        endless={...endless,sound:!endless.sound}
-        fx?.setSound(endless.sound)
-        m3?.setSound(endless.sound)
-        syncAudio()
-        if(endless.sound) uiAudio.click?.()
-        b.setAttribute('aria-label',endless.sound?'Sound on':'Sound off')
-        b.innerHTML=svg(endless.sound?'speaker':'mute')
-        persist()
+        if(isM3Endless() && m3Endless){
+          m3Endless={...m3Endless,sound:!m3Endless.sound}
+          m3?.setSound(m3Endless.sound)
+          syncAudio()
+          if(m3Endless.sound) uiAudio.click?.()
+          b.setAttribute('aria-label',m3Endless.sound?'Sound on':'Sound off')
+          b.innerHTML=svg(m3Endless.sound?'speaker':'mute')
+          persistMatch3Endless()
+        }else{
+          endless={...endless,sound:!endless.sound}
+          fx?.setSound(endless.sound)
+          m3?.setSound(endless.sound)
+          syncAudio()
+          if(endless.sound) uiAudio.click?.()
+          b.setAttribute('aria-label',endless.sound?'Sound on':'Sound off')
+          b.innerHTML=svg(endless.sound?'speaker':'mute')
+          persist()
+        }
         break
-      case 'endless': if(homeGame==='match3') showSoon(); else play('endless',firstEndless); break
+      case 'endless': if(homeGame==='match3') match3('endless'); else play('endless',firstEndless); break
       case 'levels': map(homeGame); break
       case 'switch-game': setMenuTools(false); applyHomeGame(b.dataset.to); break
       case 'm3start': match3(); break
@@ -661,10 +723,29 @@ export function mount(root,platform,launch={}){
       case 'next': start(level.id+1); break
       case 'retry': start(level.id); break
       case 'restart':
-        modal('<h2>Restart?</h2>'+btn(view==='level'?'retry':view==='match3'?'m3restart':'again','Restart')+btn('cancel','Cancel','action alt'))
+        if(isM3Endless() && (m3Ending || m3Endless?.phase==='lost')) break
+        modal('<h2>Restart?</h2>'+btn(view==='level'?'retry':isM3Endless()?'m3again':view==='match3'?'m3restart':'again','Restart')+btn('cancel','Cancel','action alt'),'restart')
         break
       case 'cancel': find('.shade').remove(); find('.play,.m3').inert=false; break
       case 'm3restart': find('.shade').remove(); find('.m3').inert=false; m3?.restart(); break
+      case 'm3again':
+        if(isM3Endless()){
+          m3Ending=false
+          cancel()
+          silence()
+          m3ResultSnapshot=null
+          const best=m3Endless?.best ?? 0
+          m3Endless={...freshEndless(Math.random,best),sound:m3Endless?.sound ?? endless.sound}
+          persistMatch3Endless()
+          find('.shade').remove()
+          find('.m3').inert=false
+          fitShell(root)
+          if(m3){
+            m3.restart(m3Endless)
+            m3.refit?.()
+          }else match3('endless')
+        }
+        break
       case 'again': endless=fresh(Math.random,endless.best,endless.sound); play('endless',true); break
       case 'download':
       case 'share': share(b); break
@@ -1032,16 +1113,17 @@ export function mount(root,platform,launch={}){
       showOutcome(challenge,delay)
     }
   })
-  function showOutcome(challenge,delay){
-    results()
+  function showOutcome(challenge,delay,snapshot=endless,kind='burst'){
+    results(snapshot,kind)
     const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
     const lost=!challenge || level.status==='lost'
     if(lost){
-      if(endless.sound) uiAudio.fail?.(delay/1000)
+      if(kind==='match3'?snapshot.sound:endless.sound) uiAudio.fail?.(delay/1000)
       notice=document.createElement('div')
       notice.className='no-moves'
       notice.setAttribute('role','status')
       notice.textContent='Out of moves'
+      notice.style.fontFamily=getComputedStyle(root).fontFamily
       // Stay hidden through the pause in both motion modes.
       notice.style.opacity='0'
       find('.well').append(notice)
@@ -1062,6 +1144,7 @@ export function mount(root,platform,launch={}){
     const show=reveal
     show.finished.then(()=>{
       if(reveal!==show) return
+      if(kind==='match3') m3Ending=false
       if(challenge){
         shade.classList.add('presented')
         if(!hidden && endless.sound){
@@ -1069,7 +1152,7 @@ export function mount(root,platform,launch={}){
           else uiAudio.levelWin?.(level.id===LEVELS.length)
         }
       }
-      else celebrate()
+      else celebrate(snapshot)
     },()=>{})
   }
   // CSS grid handles layout. Recreate transient layers on density changes.
@@ -1077,13 +1160,17 @@ export function mount(root,platform,launch={}){
     cancel()
     silence()
     if(find('#board')) paint()
-    else fitShell(root)
+    else{
+      fitShell(root)
+      m3?.refit?.()
+    }
     connect()
   }
   listen(window,'resize',resize)
   document.fonts?.ready?.then(()=>{
     if(disposed || !find('.game-shell')) return
     fitShell(root)
+    m3?.refit?.()
     if(view==='endless' && find('#score')) maskScore(find('#score'))
   })
   listen(window,'blur',cancel)
@@ -1097,7 +1184,12 @@ export function mount(root,platform,launch={}){
     if(hidden===!visible || disposed) return
     hidden=!visible
     syncAudio()
-    if(hidden){releasePress();burst?.remove();cancel();silence();persist();m3?.pause()}
+    if(hidden){
+      releasePress();burst?.remove();cancel();silence()
+      if(isM3Endless()) persistMatch3Endless()
+      else if(view==='endless' || view==='level') persist()
+      m3?.pause()
+    }
     else{resize();m3?.resume()}
   })
   home()
@@ -1108,7 +1200,6 @@ export function mount(root,platform,launch={}){
   })
   return ()=>{
     routes?.disconnect()
-    clearSoon()
     if(swipeClearTimer!==null){ clock.clearTimeout(swipeClearTimer); swipeClearTimer=null }
     homeSwipe=null
     swipeConsumed=false

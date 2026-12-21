@@ -1,4 +1,4 @@
-import {ROWS,COLS,MOVES,fresh,shift,findGroups,release} from './engine.js'
+import {ROWS,COLS,MOVES,fresh,freshEndless,shift,findGroups,release} from './engine.js'
 const fmt=n=>n.toLocaleString('en-US')
 // Sampled face colors for the flying SVG emblems. Board art is in match3-discs.png.
 const FLIGHT_COLORS=['#a52ffc','#fc8600','#8dea01','#01daf9','#ff0088']
@@ -25,12 +25,20 @@ const easeIn=t=>t*t*(2-t)*t
 const easeSmooth=t=>t*t*(3-2*t)
 const seg=(ms,a,b)=>Math.max(0,Math.min(1,(ms-a)/(b-a)))
 
-export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedMotion=false,still=false,shineRng=Math.random,clock=window,hint=null,state:initial}={}){
+export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedMotion=false,still=false,shineRng=Math.random,clock=window,hint=null,state:initial,mode='level',crownSvg='',onCommit=null,onLost=null}={}){
+  const isEndless=mode==='endless'||initial?.mode==='endless'
   if(still) container.classList.add('still')
+  if(isEndless) container.dataset.mode='endless'
   const play=document.createElement('div')
   play.className='m3-play'
+  const hudLead=isEndless
+    ?`<div class="m3-endless-stats">
+      <div class="m3-stat m3-stat-score"><span class="m3-stat-label">Score</span><b class="m3-score-num"></b></div>
+      <div class="m3-stat m3-stat-best"><span class="m3-stat-label">${crownSvg}Best</span><b class="m3-best-num"></b></div>
+    </div>`
+    :`<div class="m3-track"><div class="m3-fill"></div><span class="m3-score"></span><i class="m3-check" hidden>✓</i></div>`
   play.innerHTML=`<div class="m3-hud">
-    <div class="m3-track"><div class="m3-fill"></div><span class="m3-score"></span><i class="m3-check" hidden>✓</i></div>
+    ${hudLead}
     <i class="m3-divider" aria-hidden="true"></i>
     <div class="m3-moves" data-left=""><span class="m3-moves-label">Moves</span><span class="m3-moves-val"><span class="m3-moves-plus" aria-hidden="true"></span><b></b><span class="m3-moves-glint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 0L14.4 9.6 24 12 14.4 14.4 12 24 9.6 14.4 0 12 9.6 9.6Z"/></svg></span></span></div>
   </div>
@@ -46,6 +54,10 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   const fill=play.querySelector('.m3-fill')
   const track=play.querySelector('.m3-track')
   const check=play.querySelector('.m3-check')
+  const scoreStatEl=play.querySelector('.m3-stat-score')
+  const bestStatEl=play.querySelector('.m3-stat-best')
+  const scoreNumEl=play.querySelector('.m3-score-num')
+  const bestNumEl=play.querySelector('.m3-best-num')
   const movesBox=play.querySelector('.m3-moves')
   const movesText=movesBox.querySelector('b')
   const movesVal=movesBox.querySelector('.m3-moves-val')
@@ -60,7 +72,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   praiseLayer.className='burst-layer'
   board.parentElement.append(praiseLayer)
 
-  let state=initial??fresh(rng)
+  let state=initial??(isEndless?freshEndless(rng,0):fresh(rng))
   let elements=[]
   let shownScore=state.score
   let shownMoves=state.moves
@@ -78,7 +90,11 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   let panel=null,notice=null
   let shineTimer=null
   let hintTimer=null,hintHideTimer=null,hintEl=null
-  let wonCue=state.secured
+  let wonCue=Boolean(state.secured)
+  let bestBase=isEndless?(state.best??0):0
+  let crossedBest=isEndless?Boolean(state.newRecord):false
+  let ended=isEndless&&state.phase==='lost'
+  let lastScoreLen=0,lastBestLen=0
   const cue=(name,...args)=>{if(soundOn && !hidden) audio?.[name]?.(...args)}
   const lifetime=new AbortController()
 
@@ -278,15 +294,42 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
   function fillRatio(){
     return Math.min(Math.round(shownScore)/state.target,1)
   }
+  function fitEndlessStats(){
+    if(!isEndless)return
+    for(const [statEl,numEl] of [[scoreStatEl,scoreNumEl],[bestStatEl,bestNumEl]]){
+      numEl.style.removeProperty('font-size')
+      const avail=statEl.clientWidth-6
+      if(!(avail>0))continue
+      const needed=numEl.scrollWidth
+      if(needed>avail){
+        const base=parseFloat(getComputedStyle(numEl).fontSize)||16
+        numEl.style.fontSize=Math.max(10,Math.floor(base*avail/needed*10)/10)+'px'
+      }
+    }
+  }
   function hud(){
-    scoreText.textContent=fmt(Math.round(shownScore))+' / '+fmt(state.target)
-    fill.style.setProperty('--gap',(100-fillRatio()*100)+'%')
-    const resolving=shownMoves===0 && (locked || pendingRefunds>0) && !panel
+    if(isEndless){
+      const displayScore=Math.round(shownScore)
+      const displayBest=Math.max(bestBase,displayScore)
+      const sTxt=fmt(displayScore)
+      const bTxt=fmt(displayBest)
+      scoreNumEl.textContent=sTxt
+      bestNumEl.textContent=bTxt
+      if(sTxt.length!==lastScoreLen||bTxt.length!==lastBestLen){
+        lastScoreLen=sTxt.length
+        lastBestLen=bTxt.length
+        fitEndlessStats()
+      }
+    }else{
+      scoreText.textContent=fmt(Math.round(shownScore))+' / '+fmt(state.target)
+      fill.style.setProperty('--gap',(100-fillRatio()*100)+'%')
+      check.hidden=!wonCue
+    }
+    const resolving=shownMoves===0&&(locked||pendingRefunds>0)&&!panel&&!ended
     movesBox.dataset.left=String(shownMoves)
-    movesText.textContent=resolving ? 'Resolving…' : fmt(shownMoves)
-    movesBox.classList.toggle('safe',wonCue)
+    movesText.textContent=resolving?'Resolving…':fmt(shownMoves)
+    movesBox.classList.toggle('safe',!isEndless&&wonCue)
     movesBox.classList.toggle('resolving',resolving)
-    check.hidden=!wonCue
   }
 
   function lanes(cell){
@@ -600,14 +643,22 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     motion(delay+950,ms=>{
       const elapsed=ms-delay
       if(elapsed<0)return
-      const box=track.getBoundingClientRect()
       const origin=play.getBoundingClientRect()
-      const dx=box.left+box.width*fillRatio()-origin.left-x
-      const dy=box.top+box.height/2-origin.top-y
+      let dx,dy,arc
+      if(isEndless){
+        const box=scoreNumEl.getBoundingClientRect()
+        dx=box.left+box.width/2-origin.left-x
+        dy=box.top+box.height/2-origin.top-y
+        arc=Math.min(hudEl.getBoundingClientRect().width*.12,Math.abs(dy)*.25)
+      }else{
+        const box=track.getBoundingClientRect()
+        dx=box.left+box.width*fillRatio()-origin.left-x
+        dy=box.top+box.height/2-origin.top-y
+        arc=Math.min(box.width*.16,Math.abs(dy)*.25)
+      }
       const t=Math.min(1,elapsed/850)
       const lift=Math.min(1,elapsed/150)
       const u=Math.min(1,Math.max(0,(elapsed-150)/700))
-      const arc=Math.min(box.width*.16,Math.abs(dy)*.25)
       const wave=Math.sin(3*Math.PI*u)*Math.sin(Math.PI*u)
       const tx=dx*u+arc*.55*wave
       const ty=dy*u-arc*(1-(1-lift)**2)*(1-u)-arc*.6*Math.sin(Math.PI*u)
@@ -745,8 +796,18 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
 
   function arrive(points){
     cue('m3Arrive')
-    pulse(track)
-    if(reducedMotion){shownScore+=points;hud();return}
+    pulse(isEndless?scoreStatEl:track)
+    const crossed=()=>{
+      if(isEndless&&!crossedBest&&Math.round(shownScore)>bestBase){
+        crossedBest=true
+        if(!reducedMotion){
+          bestStatEl.classList.remove('m3-crown-glow')
+          void bestStatEl.offsetWidth
+          bestStatEl.classList.add('m3-crown-glow')
+        }
+      }
+    }
+    if(reducedMotion){shownScore+=points;hud();crossed();return}
     const start=shownScore
     const end=shownScore+points
     // One displayed value drives the digits, clip and traveling symbols.
@@ -754,6 +815,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       after(i*16,()=>{
         shownScore=start+(end-start)*i/15
         hud()
+        crossed()
       })
     }
   }
@@ -1058,6 +1120,21 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       scheduleShine()
       return
     }
+    if(isEndless){
+      after(reducedMotion?0:1000,()=>{
+        pendingRefunds=0
+        clearMovesFx()
+        shownScore=state.score
+        shownMoves=state.moves
+        ended=true
+        locked=true
+        hud()
+        play.inert=true
+        board.inert=true
+        onLost?.(state)
+      })
+      return
+    }
     after(reducedMotion?0:1000,()=>{
       pendingRefunds=0
       clearMovesFx()
@@ -1075,6 +1152,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     locked=true
     const before=state
     state=result.state
+    onCommit?.(result.state,result)
     clearMovesFx()
     play.querySelectorAll('.m3-fly-plus').forEach(el=>el.remove())
     movesGen++
@@ -1086,7 +1164,7 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     let running=before.score
     result.waves.forEach((wave,index)=>{
       after(at,()=>playWave(wave,index,gen))
-      if(!wonCue && running<state.target && running+wave.points>=state.target) after(at+90,clearCue)
+      if(!isEndless&&!wonCue&&running<state.target&&running+wave.points>=state.target) after(at+90,clearCue)
       running+=wave.points
       at+=waveLength(wave)
     })
@@ -1115,9 +1193,10 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
       else if(!opening && !locked && !panel) scheduleShine()
     },{signal:lifetime.signal})
   }
-  window.addEventListener('resize',clearHint,{signal:lifetime.signal})
+  window.addEventListener('resize',()=>{clearHint();fitEndlessStats()},{signal:lifetime.signal})
   window.addEventListener('blur',()=>{cancelDrag();clearHint()},{signal:lifetime.signal})
-  function restart(){
+  if(isEndless) document.fonts?.ready?.then?.(()=>{if(!lifetime.signal.aborted) fitEndlessStats()})
+  function restart(nextState){
     try{audio?.stopPraise?.()}catch{}
     reveal()
     motions.clear()
@@ -1133,17 +1212,25 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     praiseLayer.replaceChildren()
     note.textContent=''
     board.classList.remove('returning')
-    track.classList.remove('cleared','pulse')
+    track?.classList.remove('cleared','pulse')
     movesBox.classList.remove('pulse')
-    state=fresh(rng)
-    shownScore=0
+    state=nextState??(isEndless?freshEndless(rng,state.best??0):fresh(rng))
+    ended=isEndless&&state.phase==='lost'
+    play.inert=ended
+    board.inert=ended
+    bestBase=isEndless?(state.best??0):0
+    crossedBest=isEndless?Boolean(state.newRecord):false
+    scoreStatEl?.classList.remove('pulse')
+    bestStatEl?.classList.remove('m3-crown-glow')
+    shownScore=state.score
     shownMoves=state.moves
-    locked=false
-    wonCue=false
+    locked=ended
+    wonCue=Boolean(state.secured)
     focusCell=0
     clearShine()
     clearHint()
-    deal()
+    if(ended) render()
+    else deal()
   }
   function setSound(on){
     soundOn=on
@@ -1162,10 +1249,18 @@ export function mountMatch3(container,{audio,sound=true,rng=Math.random,reducedM
     clearShine()
     clearHint()
     if(still) container.classList.remove('still')
+    if(isEndless) delete container.dataset.mode
     play.remove()
   }
 
-  if(initial){render();scheduleShine();scheduleHint()}
+  if(isEndless&&state.phase==='lost'){
+    render()
+    ended=true
+    locked=true
+    play.inert=true
+    board.inert=true
+    hud()
+  }else if(initial){render();scheduleShine();scheduleHint()}
   else deal()
-  return {pause,resume,setSound,restart,cancelHint:clearHint,dispose}
+  return {pause,resume,setSound,restart,cancelHint:clearHint,refit:fitEndlessStats,dispose}
 }

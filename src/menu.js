@@ -21,7 +21,7 @@ export function menuMarkup(logo,controls,btn,dots='',game='burst',switchBtn=''){
     const outlineKey=id==='endless' && game==='match3' ? 'match3' : id
     const art=`<svg class="mode-outline" aria-hidden="true" viewBox="0 0 1024 1536">
         ${outlineMarkup(outlineKey)}
-      </svg><img class="mode-label" src="./art/${id}.png" alt="" draggable="false">${id==='endless'?'<span class="soon-pill" role="status" aria-live="polite" hidden>Coming soon</span>':''}`
+      </svg><img class="mode-label" src="./art/${id}.png" alt="" draggable="false">`
     return btn(id,art,'mode '+id,label)
   }
   const top=dots?`${dots}<div id="home-actions" class="top-actions" role="group" aria-label="Home actions">${controls}</div>`:controls

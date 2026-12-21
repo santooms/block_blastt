@@ -3,16 +3,17 @@
 import {mountMatch3} from './view.js'
 import {match3Cues} from './audio.js'
 export {MATCH3_LEVELS,MATCH3_ISLANDS} from './levels.js'
+export {freshEndless,validateEndlessSnapshot} from './engine.js'
 
-export function openMatch3(container,{createAudio,sound=true,voice=true,reducedMotion=false,still=false,rng=Math.random,shineRng=Math.random,clock=window,hint=null}){
+export function openMatch3(container,{createAudio,sound=true,voice=true,reducedMotion=false,still=false,rng=Math.random,shineRng=Math.random,clock=window,hint=null,mode='level',state=null,crownSvg='',onCommit=null,onLost=null}){
   const audio=createAudio(match3Cues)
   audio.setSound(sound)
   audio.setVoice?.(voice)
-  const view=mountMatch3(container,{audio,sound,rng,reducedMotion,still,shineRng,clock,hint})
+  const view=mountMatch3(container,{audio,sound,rng,reducedMotion,still,shineRng,clock,hint,mode,state,crownSvg,onCommit,onLost})
   return {
     pause(){view.pause();audio.stopPraise?.();audio.setSound(false)},
     resume(){audio.setVoice?.(voice);audio.setSound(sound);view.resume()},
-    restart:view.restart,
+    restart(nextState){return view.restart(nextState)},
     cancelHint:view.cancelHint,
     setSound(on){
       sound=on
@@ -23,6 +24,7 @@ export function openMatch3(container,{createAudio,sound=true,voice=true,reducedM
       voice=on
       audio.setVoice?.(on)
     },
+    refit:view.refit,
     dispose(){
       view.dispose()
       audio.dispose()

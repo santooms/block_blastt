@@ -1396,3 +1396,413 @@ test('Moves relay reduced motion multi-wave refunds keep the later +1 until its 
   assert.equal(settled.plusOpacity,0)
   assert.equal(settled.inline,'')
 })
+
+const CROWN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18L19 6l-5 4-2-6-2 6-5-4z"/></svg>'
+
+async function mountEndless(page,{rows=A,extra={},values=[],seed=11,reduced=false,still=false,shineValues=null,shineSeed=17,crownSvg='',hint=false}={}){
+  await page.evaluate(async ({rows,extra,values,seed,reduced,still,shineValues,shineSeed,crownSvg,hint})=>{
+    const {mountMatch3}=await import('./src/match3/view.js')
+    const FAMILIES='fmsng'
+    const parse=rows=>rows.join('').split('').map(ch=>({family:FAMILIES.indexOf(ch.toLowerCase()),tier:ch===ch.toUpperCase()?2:1}))
+    function lcg(seed){
+      return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32)
+    }
+    function scripted(values,seed=11){
+      let i=0
+      const rest=lcg(seed)
+      return ()=>i<values.length?values[i++]:rest()
+    }
+    window.cues=[]
+    window.waveArgs=[]
+    window.praiseArgs=[]
+    window.commits=[]
+    window.lostCalls=[]
+    const audio=new Proxy({},{get:(_,name)=>(...args)=>{window.cues.push(name);if(name==='m3Wave')window.waveArgs.push(args);if(name==='praise')window.praiseArgs.push(args[0])}})
+    const state={version:1,mode:'endless',board:parse(rows),score:0,best:0,moves:20,phase:'playing',newRecord:false,...extra}
+    const hintObj=hint?{shouldShow:()=>true,markShown:()=>{},markDone:()=>{}}:null
+    const shineRng=shineValues?scripted(shineValues,shineSeed):lcg(shineSeed)
+    window.view=mountMatch3(document.querySelector('#m3host'),{
+      audio,sound:true,rng:scripted(values,seed),reducedMotion:reduced,still,shineRng,state,
+      mode:'endless',crownSvg,hint:hintObj,
+      onCommit:(next,result)=>window.commits.push({state:next,result}),
+      onLost:next=>window.lostCalls.push(next)
+    })
+  },{rows,extra,values,seed,reduced,still,shineValues,shineSeed,crownSvg,hint})
+}
+
+test('Endless view renders Score, Best and Moves without the level track and clears its mode on dispose',async t=>{
+  const page=await open(t)
+  await mountEndless(page,{rows:A,extra:{score:120,best:450,moves:12},crownSvg:CROWN})
+  assert.equal(await page.locator('#m3host').getAttribute('data-mode'),'endless')
+  assert.equal(await page.locator('.m3-endless-stats').count(),1)
+  assert.equal(await page.locator('.m3-stat').count(),2)
+  assert.equal(await page.locator('.m3-stat-score .m3-stat-label').textContent(),'Score')
+  const bestLabel=page.locator('.m3-stat-best .m3-stat-label')
+  assert.equal((await bestLabel.textContent()).trim(),'Best')
+  assert.equal(await bestLabel.locator('svg').count(),1)
+  assert.equal(await page.locator('.m3-score-num').textContent(),'120')
+  assert.equal(await page.locator('.m3-best-num').textContent(),'450')
+  assert.equal(await page.locator('.m3-moves b').textContent(),'12')
+  assert.equal(await left(page),'12')
+  assert.equal(await page.locator('.m3-track').count(),0)
+  assert.equal(await page.locator('.m3-check').count(),0)
+  assert.equal(await page.locator('.m3-score').count(),0)
+  assert.equal(await page.locator('.m3-fill').count(),0)
+
+  await page.evaluate(()=>window.view.dispose())
+  assert.equal(await page.locator('#m3host').getAttribute('data-mode'),null)
+  assert.equal(await page.locator('.m3-play').count(),0)
+})
+
+test('Endless onCommit fires synchronously before effects with the committed state',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mountEndless(page,{rows:A,values:[0.95,0.3,0.7],seed:11})
+  await dragNow(page,29,26)
+  const immediate=await page.evaluate(()=>({
+    commits:window.commits.map(c=>({
+      state:{mode:c.state.mode,score:c.state.score,best:c.state.best,moves:c.state.moves,phase:c.state.phase,newRecord:c.state.newRecord},
+      points:c.result.waves[0].points,
+      waves:c.result.waves.length,
+      valid:c.result.valid,
+      shuffled:c.result.shuffled
+    })),
+    flights:document.querySelectorAll('.m3-fly').length,
+    awards:document.querySelectorAll('.m3-award').length,
+    score:document.querySelector('.m3-score-num').textContent,
+    best:document.querySelector('.m3-best-num').textContent,
+    moves:document.querySelector('.m3-moves b').textContent
+  }))
+  assert.equal(immediate.commits.length,1)
+  assert.deepEqual(immediate.commits[0],{
+    state:{mode:'endless',score:30,best:30,moves:19,phase:'playing',newRecord:true},
+    points:30,waves:1,valid:true,shuffled:false
+  })
+  assert.equal(immediate.flights,0)
+  assert.equal(immediate.awards,0)
+  assert.equal(immediate.score,'0')
+  assert.equal(immediate.best,'0')
+  assert.equal(immediate.moves,'19')
+
+  await page.clock.runFor(300)
+  assert.ok(await page.locator('.m3-fly').count()>0,'effects appear after the synchronous commit')
+  assert.equal(await page.evaluate(()=>window.commits.length),1)
+  await page.clock.runFor(2000)
+  assert.equal(await page.locator('.m3-score-num').textContent(),'30')
+  assert.equal(await page.locator('.m3-best-num').textContent(),'30')
+  assert.equal(await page.locator('.m3-moves b').textContent(),'19')
+})
+
+test('Endless score flights land centered on the live Score number',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mountEndless(page,{rows:A,extra:{score:300,best:300},values:[0.95,0.3,0.7],seed:11})
+  await dragNow(page,29,26)
+  const flights=page.locator('.m3-score-flight')
+  await page.clock.runFor(600)
+  assert.equal(await flights.count(),3)
+  assert.ok(await flights.first().evaluate(el=>el.offsetWidth>el.parentElement.offsetWidth*.07))
+  const landing=()=>flights.first().evaluate(el=>{
+    const box=el.getBoundingClientRect()
+    const target=document.querySelector('.m3-score-num').getBoundingClientRect()
+    return {
+      score:document.querySelector('.m3-score-num').textContent,
+      missX:Math.abs(box.left+box.width/2-(target.left+target.width/2)),
+      missY:Math.abs(box.top+box.height/2-(target.top+target.height/2))
+    }
+  })
+  await page.clock.runFor(440)
+  const first=await landing()
+  await page.clock.runFor(48)
+  const second=await landing()
+  const value=text=>Number(text.replace(/,/g,''))
+  assert.ok(value(second.score)>value(first.score),`${first.score} -> ${second.score}`)
+  for(const pos of [first,second]) assert.ok(pos.missX<1&&pos.missY<1,JSON.stringify(pos))
+  await page.clock.runFor(400)
+  assert.equal(await flights.count(),0)
+  assert.equal(await page.locator('.m3-score-num').textContent(),'330')
+  assert.equal(await page.locator('.m3-best-num').textContent(),'330')
+  assert.equal(await left(page),'19')
+})
+
+test('Endless Best updates live while rolling, glows once beaten and keeps the record',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mountEndless(page,{rows:A,extra:{score:280,best:300},values:[0.95,0.3,0.7],seed:11,crownSvg:CROWN})
+  await dragNow(page,29,26)
+  await page.clock.runFor(900)
+  const snap=()=>page.evaluate(()=>({
+    score:document.querySelector('.m3-score-num').textContent,
+    best:document.querySelector('.m3-best-num').textContent,
+    glow:document.querySelector('.m3-stat-best').classList.contains('m3-crown-glow')
+  }))
+  const samples=[await snap()]
+  assert.deepEqual(samples[0],{score:'280',best:'300',glow:false})
+  for(let i=0;i<120;i++){
+    await page.clock.runFor(16)
+    const current=await snap()
+    samples.push(current)
+    if(current.score==='310'&&current.best==='310') break
+  }
+  const value=text=>Number(text.replace(/,/g,''))
+  const parsed=samples.map(s=>({...s,score:value(s.score),best:value(s.best)}))
+  const pre=parsed.filter(s=>s.score<=300)
+  assert.ok(pre.some(s=>s.score>280&&s.score<300),'score should roll between the old score and the best')
+  assert.ok(pre.every(s=>s.best===300&&!s.glow),'Best stays at 300 without glow until strictly beaten')
+  assert.ok(parsed.some(s=>s.score>300&&s.best===s.score&&s.glow),'Best updates and glows after crossing 300')
+  for(const s of parsed) assert.equal(s.best,Math.max(300,s.score),JSON.stringify(s))
+  const last=parsed[parsed.length-1]
+  assert.deepEqual(last,{score:310,best:310,glow:true})
+  assert.equal(await page.locator('.m3-stat-best .m3-stat-label svg').count(),1)
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.m3-stat-best .m3-stat-label svg')).animationName),'m3-crown-pop')
+})
+
+test('Endless reduced motion updates Best without the crown glow',async t=>{
+  const page=await open(t,true)
+  await mountEndless(page,{rows:A,extra:{score:280,best:300},values:[0.95,0.3,0.7],seed:11,reduced:true,crownSvg:CROWN})
+  await drag(page,29,26)
+  assert.equal(await page.locator('.m3-score-num').textContent(),'310')
+  assert.equal(await page.locator('.m3-best-num').textContent(),'310')
+  assert.equal(await page.locator('.m3-stat-best.m3-crown-glow').count(),0)
+  assert.equal(await page.evaluate(()=>window.commits.length),1)
+})
+
+test('Endless large Score and Best fit their stats and refit is callable',async t=>{
+  const page=await open(t)
+  await mountEndless(page,{rows:A,extra:{score:12450,best:12450,moves:12}})
+  const fits=()=>page.evaluate(()=>Array.from(document.querySelectorAll('.m3-stat')).map(stat=>{
+    const num=stat.querySelector('.m3-score-num,.m3-best-num')
+    const r=stat.getBoundingClientRect()
+    const nr=num.getBoundingClientRect()
+    return {
+      text:num.textContent,
+      statOverflow:stat.scrollWidth-stat.clientWidth,
+      numOverflow:num.scrollWidth-num.clientWidth,
+      inside:nr.left>=r.left-.5&&nr.right<=r.right+.5&&nr.top>=r.top-.5&&nr.bottom<=r.bottom+.5,
+      font:parseFloat(getComputedStyle(num).fontSize)
+    }
+  }))
+  const before=await fits()
+  assert.deepEqual(before.map(s=>s.text),['12,450','12,450'])
+  for(const s of before){
+    assert.ok(s.statOverflow<=1,JSON.stringify(s))
+    assert.ok(s.numOverflow<=1,JSON.stringify(s))
+    assert.ok(s.inside,JSON.stringify(s))
+    assert.ok(s.font>=10,JSON.stringify(s))
+  }
+  assert.equal(await page.evaluate(()=>typeof window.view.refit),'function')
+  assert.equal(await page.evaluate(()=>{window.view.refit();return true}),true)
+  await page.evaluate(()=>{
+    const box=document.querySelector('#m3host')
+    box.style.width='240px'
+    box.style.height='520px'
+    window.dispatchEvent(new Event('resize'))
+    window.view.refit()
+  })
+  const after=await fits()
+  for(const s of after){
+    assert.ok(s.statOverflow<=1,JSON.stringify(s))
+    assert.ok(s.numOverflow<=1,JSON.stringify(s))
+    assert.ok(s.inside,JSON.stringify(s))
+  }
+})
+
+test('Endless live loss calls onLost once without a result panel or banner',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await mountEndless(page,{rows:A,extra:{moves:1},values:[0.95,0.3,0.7],seed:11})
+  await dragNow(page,29,26)
+  assert.equal(await page.evaluate(()=>window.commits.length),1)
+  assert.equal(await page.evaluate(()=>window.commits[0].state.phase),'lost')
+  assert.equal(await page.evaluate(()=>window.lostCalls.length),0)
+  await page.clock.runFor(500)
+  const mid=await page.evaluate(()=>({
+    lost:window.lostCalls.length,
+    left:document.querySelector('.m3-moves').dataset.left,
+    text:document.querySelector('.m3-moves b').textContent,
+    resolving:document.querySelector('.m3-moves').classList.contains('resolving')
+  }))
+  assert.deepEqual(mid,{lost:0,left:'0',text:'Resolving…',resolving:true})
+  await page.clock.runFor(3000)
+  const done=await page.evaluate(()=>({
+    lost:window.lostCalls.map(s=>({score:s.score,best:s.best,moves:s.moves,phase:s.phase,newRecord:s.newRecord})),
+    panels:document.querySelectorAll('.m3-result,.m3-panel,.no-moves').length,
+    left:document.querySelector('.m3-moves').dataset.left,
+    text:document.querySelector('.m3-moves b').textContent,
+    resolving:document.querySelector('.m3-moves').classList.contains('resolving'),
+    playInert:document.querySelector('.m3-play').inert,
+    boardInert:document.querySelector('.m3-board').inert
+  }))
+  assert.equal(done.lost.length,1)
+  assert.deepEqual(done.lost[0],{score:30,best:30,moves:0,phase:'lost',newRecord:true})
+  assert.equal(done.panels,0)
+  assert.equal(done.left,'0')
+  assert.equal(done.text,'0')
+  assert.equal(done.resolving,false)
+  assert.equal(done.playInert,true)
+  assert.equal(done.boardInert,true)
+  await page.clock.runFor(5000)
+  const later=await page.evaluate(()=>({
+    lost:window.lostCalls.length,
+    panels:document.querySelectorAll('.m3-result,.m3-panel,.no-moves').length
+  }))
+  assert.deepEqual(later,{lost:1,panels:0})
+})
+
+test('Endless restored lost state is inert with no deal, hint or result panel',async t=>{
+  const page=await open(t)
+  await mountEndless(page,{rows:A,extra:{score:120,best:300,moves:0,phase:'lost'},hint:true})
+  const initial=await page.evaluate(()=>({
+    tokens:document.querySelectorAll('.m3-token').length,
+    inline:Array.from(document.querySelectorAll('.m3-token')).every(el=>!el.style.transform&&!el.style.opacity),
+    cues:window.cues.slice(),
+    score:document.querySelector('.m3-score-num').textContent,
+    best:document.querySelector('.m3-best-num').textContent,
+    moves:document.querySelector('.m3-moves b').textContent,
+    left:document.querySelector('.m3-moves').dataset.left,
+    resolving:document.querySelector('.m3-moves').classList.contains('resolving'),
+    panels:document.querySelectorAll('.m3-result,.m3-panel,.no-moves').length,
+    playInert:document.querySelector('.m3-play').inert,
+    boardInert:document.querySelector('.m3-board').inert
+  }))
+  assert.equal(initial.tokens,64)
+  assert.equal(initial.inline,true)
+  assert.equal(initial.cues.includes('intro'),false)
+  assert.equal(initial.score,'120')
+  assert.equal(initial.best,'300')
+  assert.equal(initial.moves,'0')
+  assert.equal(initial.left,'0')
+  assert.equal(initial.resolving,false)
+  assert.equal(initial.panels,0)
+  assert.equal(initial.playInert,true)
+  assert.equal(initial.boardInert,true)
+
+  await page.clock.runFor(4500)
+  assert.equal(await page.locator('.m3-hint').count(),0)
+  const hash=()=>page.evaluate(()=>Array.from(document.querySelectorAll('.m3-token'))
+    .sort((a,b)=>Number(a.dataset.cell)-Number(b.dataset.cell))
+    .map(el=>el.dataset.cell+':'+el.dataset.family+':'+el.dataset.tier).join('|'))
+  const before=await hash()
+  await drag(page,29,26)
+  const after=await page.evaluate(()=>({
+    hash:Array.from(document.querySelectorAll('.m3-token'))
+      .sort((a,b)=>Number(a.dataset.cell)-Number(b.dataset.cell))
+      .map(el=>el.dataset.cell+':'+el.dataset.family+':'+el.dataset.tier).join('|'),
+    score:document.querySelector('.m3-score-num').textContent,
+    best:document.querySelector('.m3-best-num').textContent,
+    moves:document.querySelector('.m3-moves b').textContent,
+    commits:window.commits.length,
+    lost:window.lostCalls.length,
+    hint:document.querySelectorAll('.m3-hint').length
+  }))
+  assert.equal(after.hash,before)
+  assert.equal(after.score,'120')
+  assert.equal(after.best,'300')
+  assert.equal(after.moves,'0')
+  assert.equal(after.commits,0)
+  assert.equal(after.lost,0)
+  assert.equal(after.hint,0)
+})
+
+test('openMatch3 forwards endless mode, state, crown, callbacks, restart and refit',async t=>{
+  const page=await open(t)
+  await page.clock.pauseAt(new Date('2025-01-01T12:01Z'))
+  await page.evaluate(async crownSvg=>{
+    const {openMatch3}=await import('./src/match3/index.js')
+    const F='fmsng'
+    const rows=['fmsnfmsn','snfmsnfm','fmsnfmsn','snmgnsfm','fmsnfmsn','snfmsnfm','fmsnfmsn','smnfsmnf']
+    const parse=()=>rows.join('').split('').map(ch=>({family:F.indexOf(ch.toLowerCase()),tier:ch===ch.toUpperCase()?2:1}))
+    const state={version:1,mode:'endless',board:parse(),score:40,best:300,moves:7,phase:'playing',newRecord:false}
+    const seq=[0.95,0.3,0.7]
+    let i=0,seed=11
+    const rng=()=>i<seq.length?seq[i++]:((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32)
+    window.commits=[];window.lostCalls=[];window.calls=[]
+    window.mode=openMatch3(document.querySelector('#m3host'),{
+      mode:'endless',state,crownSvg,rng,
+      createAudio:()=>({
+        setSound:on=>window.calls.push('sound:'+on),
+        setVoice:on=>window.calls.push('voice:'+on),
+        stopPraise:()=>window.calls.push('stopPraise'),
+        dispose:()=>window.calls.push('dispose')
+      }),
+      onCommit:(next,result)=>window.commits.push({
+        state:{score:next.score,best:next.best,moves:next.moves,phase:next.phase,newRecord:next.newRecord},
+        points:result.waves[0].points
+      }),
+      onLost:next=>window.lostCalls.push({score:next.score,moves:next.moves,phase:next.phase})
+    })
+    window.parse=parse
+  },CROWN)
+  const initial=await page.evaluate(()=>({
+    mode:document.querySelector('#m3host').dataset.mode,
+    crown:document.querySelectorAll('.m3-stat-best .m3-stat-label svg').length,
+    score:document.querySelector('.m3-score-num').textContent,
+    best:document.querySelector('.m3-best-num').textContent,
+    moves:document.querySelector('.m3-moves b').textContent,
+    refit:typeof window.mode.refit
+  }))
+  assert.deepEqual(initial,{mode:'endless',crown:1,score:'40',best:'300',moves:'7',refit:'function'})
+  assert.equal(await page.evaluate(()=>{window.mode.refit();return true}),true)
+
+  await dragNow(page,29,26)
+  const committed=await page.evaluate(()=>({
+    commits:window.commits,
+    flights:document.querySelectorAll('.m3-fly').length,
+    awards:document.querySelectorAll('.m3-award').length
+  }))
+  assert.equal(committed.commits.length,1)
+  assert.deepEqual(committed.commits[0],{
+    state:{score:70,best:300,moves:6,phase:'playing',newRecord:false},
+    points:30
+  })
+  assert.equal(committed.flights,0)
+  assert.equal(committed.awards,0)
+  await page.clock.runFor(3000)
+  const played=await page.evaluate(()=>({
+    score:document.querySelector('.m3-score-num').textContent,
+    best:document.querySelector('.m3-best-num').textContent,
+    moves:document.querySelector('.m3-moves b').textContent
+  }))
+  assert.deepEqual(played,{score:'70',best:'300',moves:'6'})
+
+  const restarted=await page.evaluate(()=>{
+    window.mode.restart({version:1,mode:'endless',board:window.parse(),score:88,best:300,moves:5,phase:'playing',newRecord:false})
+    return {
+      score:document.querySelector('.m3-score-num').textContent,
+      best:document.querySelector('.m3-best-num').textContent,
+      moves:document.querySelector('.m3-moves b').textContent
+    }
+  })
+  assert.deepEqual(restarted,{score:'88',best:'300',moves:'5'})
+  await page.clock.runFor(1500)
+  const disposed=await page.evaluate(()=>{
+    window.mode.dispose()
+    return {
+      mode:document.querySelector('#m3host').getAttribute('data-mode'),
+      plays:document.querySelectorAll('.m3-play').length,
+      disposed:window.calls.includes('dispose')
+    }
+  })
+  assert.deepEqual(disposed,{mode:null,plays:0,disposed:true})
+
+  // A second mount checks live onLost forwarding through the adapter.
+  await page.evaluate(async()=>{
+    const {openMatch3}=await import('./src/match3/index.js')
+    const F='fmsng'
+    const rows=['fmsnfmsn','snfmsnfm','fmsnfmsn','snmgnsfm','fmsnfmsn','snfmsnfm','fmsnfmsn','smnfsmnf']
+    const board=rows.join('').split('').map(ch=>({family:F.indexOf(ch.toLowerCase()),tier:ch===ch.toUpperCase()?2:1}))
+    const seq=[0.95,0.3,0.7]
+    let i=0
+    const rng=()=>seq[i++]??0.3
+    window.lostCalls=[]
+    window.mode=openMatch3(document.querySelector('#m3host'),{
+      mode:'endless',state:{version:1,mode:'endless',board,score:0,best:0,moves:1,phase:'playing',newRecord:false},rng,
+      createAudio:()=>({setSound(){},setVoice(){},dispose(){}}),
+      onLost:next=>window.lostCalls.push({score:next.score,moves:next.moves,phase:next.phase})
+    })
+  })
+  await dragNow(page,29,26)
+  await page.clock.runFor(3000)
+  assert.deepEqual(await page.evaluate(()=>window.lostCalls),[{score:30,moves:0,phase:'lost'}])
+  await page.evaluate(()=>window.mode.dispose())
+})

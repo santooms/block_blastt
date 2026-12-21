@@ -125,10 +125,48 @@ export function fresh(rng){
   }
 }
 
+export function freshEndless(rng,best=0){
+  const safeBest=Number.isSafeInteger(best)&&best>=0?best:0
+  for(;;){
+    const board=Array.from({length:ROWS*COLS},()=>draw(rng))
+    if(findGroups(board).length===0&&hasLegalMove(board))return {version:1,mode:'endless',board,score:0,best:safeBest,moves:MOVES,phase:'playing',newRecord:false}
+  }
+}
+
+const isNonNegInt=n=>Number.isSafeInteger(n)&&n>=0
+const validCell=cell=>cell!==null&&typeof cell==='object'&&
+  Number.isInteger(cell.family)&&cell.family>=0&&cell.family<=4&&
+  Number.isInteger(cell.tier)&&(cell.family===4?cell.tier===1:(cell.tier===1||cell.tier===2))
+
+export function validateEndlessSnapshot(data){
+  if(!data||typeof data!=='object')return null
+  if(data.version!==1||data.mode!=='endless')return null
+  if(!Array.isArray(data.board)||data.board.length!==ROWS*COLS)return null
+  for(let i=0;i<ROWS*COLS;i++){
+    if(!(i in data.board)||!validCell(data.board[i]))return null
+  }
+  if(findGroups(data.board).length!==0)return null
+  if(!isNonNegInt(data.score)||!isNonNegInt(data.best)||!isNonNegInt(data.moves))return null
+  if(data.best<data.score)return null
+  if(typeof data.newRecord!=='boolean')return null
+  if(data.newRecord===true&&(data.score!==data.best||data.score===0))return null
+  const playing=data.phase==='playing'&&data.moves>0&&hasLegalMove(data.board)
+  const lost=data.phase==='lost'&&data.moves===0
+  if(!playing&&!lost)return null
+  if('sound' in data&&data.sound!==undefined&&typeof data.sound!=='boolean')return null
+  return {
+    version:1,mode:'endless',
+    board:data.board.map(c=>({family:c.family,tier:c.tier})),
+    score:data.score,best:data.best,moves:data.moves,phase:data.phase,newRecord:data.newRecord,
+    ...(typeof data.sound==='boolean'?{sound:data.sound}:{})
+  }
+}
+
 export function release(state,from,to,rng){
   if(state.phase!=='playing')return {valid:false,state}
   const moved=shift(state.board,from,to)
   if(!moved||findGroups(moved).length===0)return {valid:false,state}
+  const endless=state.mode==='endless'
   let board=moved
   let score=state.score
   let moves=state.moves-1
@@ -169,11 +207,24 @@ export function release(state,from,to,rng){
     board=next
     score+=points
     moves+=refunds
-    if(!secured&&score>=state.target){
+    if(!endless&&!secured&&score>=state.target){
       secured=true
       latched=true
     }
     waves.push({groups,points,refunds,board})
+  }
+  if(endless){
+    const prevBest=state.best??0
+    const best=Math.max(prevBest,score)
+    const newRecord=Boolean(state.newRecord)||score>prevBest
+    let phase='playing'
+    let shuffled=false
+    if(moves<=0)phase='lost'
+    else if(!hasLegalMove(board)){
+      board=shuffle(board,rng)
+      shuffled=true
+    }
+    return {valid:true,state:{...state,board,score,best,moves,phase,newRecord},waves,secured:false,shuffled}
   }
   let phase='playing'
   let shuffled=false
