@@ -2,7 +2,6 @@ What's new
 • New Burst Match mode on Home (swipe or tap the edge arrow to switch)
 • Burst Match Endless: 20-move survival with Share Score poster & auto-resume
 • 50 Burst Match levels across 5 chapters with Boss islands & Resume
-• Scaling extra-move hourglasses (3→+1, 4→+2, 5→+3) with a new glow effect
 
 Improvements
 • Unified responsive layout across phones, landscape & tablets
