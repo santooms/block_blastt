@@ -2,7 +2,7 @@
 
 **Live** · Android 1.0 (1) is published to Google Play closed testing (Alpha) from tag `v1.0.0-1`. Production access requires 12 or more testers opted in continuously for 14 days. See [Play Store status](PLAY_STORE.md).
 
-**Next step** · Tackle the next-session **Burst Match** priorities (see Leftovers & `.work/backlog-2026-12-21/NEXT-SESSION-BURST-MATCH.md`): (1) open **Endless** on Burst Match, (2) build **50 levels** for Burst Match, and (3) redesign **hourglass** animation and moves interaction. `main` now includes AC40 (unified responsive shell + Match-3 8×8), unified triple-dot Home controls across all viewports, and AC41 (**BURST MATCH** Home menu + ornate Starlane + 5-island map, `sw.js` `v28-qol19`). When ready for Play upload, bump release notes in [release-notes-en-US.txt](store/google-play/release-notes-en-US.txt) for `v1.2.0` and build the signed AAB. The Windows preview is usable locally and has not been distributed.
+**Next step** · Run real-device Android verification (Privacy link, Android Back side-flip, phone heat check, update popup, Burst Match Endless/Levels + Share Score) and prepare the `v1.2.0` Play upload (`store/google-play/release-notes-en-US.txt` is drafted and ready). `main` now ships AC40 (unified responsive shell), AC41 (**BURST MATCH** Home menu + Starlane), and AC42 (**Burst Match** Relay + Prism Bloom hourglasses with `N − 2` scaling, playable Endless mode with `art/poster-match3.webp`, and 50 progressive levels across 5 chapters with Boss crowns and isolated saves; `sw.js` `v28-qol23`). The Windows preview is usable locally and has not been distributed.
 
 ## Current builds
 
@@ -38,19 +38,20 @@ Drop assist and a lifted grab (AC30–31), immediate out of moves with a 2.5 s p
 
 ## Leftovers and open decisions
 
-- **Next-session priorities (owner 2026-12-21, in order):**
-  1. **Burst Match — Hourglass animation & moves interaction:** Redesign how the pink hourglass (`+1 move` gold tile) animates and interacts with the Moves counter (clarify desired visual/timing/feel with owner + Astra before coding).
-  2. **Burst Match — Open Endless mode:** Design and implement playable Burst Match Endless (rules, scoring/escalation/loss condition, save schema isolated from `burst-grid.v1`, replacing the current `Coming soon` pill on Burst Match Home).
-  3. **Burst Match — 50 Levels:** Expand `src/match3/levels.js` from 1 playable level (5 islands with 2–5 locked) to 50 progressive levels with campaign progression/save isolation (`burst-match` progress separate from Burst Grid's `burst-grid.levels.v1`).
 - **Release & device checks still open:**
-  - Full `npm test` run on final `main` after the 4 post-review AC41 fixes (288/289 passed on prior full run; the 1 failing `playtest.test.js` + all 44 targeted tests passed 44/44 and independent **checker** signed off `PASS`, but no formal S3 tag has been cut yet).
-  - Real-device Android checks (Privacy link, Android Back flipping Burst Match → Burst Grid → exit, phone heat check, `v1.2.0` Play release prep).
+  - Real-device Android checks (Privacy link, Android Back flipping Burst Match → Burst Grid → exit, Burst Match Share Score native chooser, phone heat check, `v1.2.0` Play release prep + formal S3 release sign-off before tagging).
 - **Update popup** · Not yet seen by the owner. Load the game twice so the new build is installed, publish a test cache name in sw.js, then reload. The prompt must appear, Later must dismiss it, and the next launch must use the new version. Automation can't intercept the service-worker update, so this path was checked by hand only.
 - **False Out of moves** · The owner saw a loss with a box or zigzag apparently still fitting. Two Endless boards and the Level 3 board were reconstructed from screenshots, and the engine judged them correctly on both v28 and the previous build. Next time, use the Peek eye and screenshot the board and tray before Play Again.
 - **Orca browser** · Orca's built-in browser kept showing the old island box. That's stale storage there. Real browsers show the fix.
 - **Ratchets** · Skipped until the owner picks a baseline. Recommended: total shell asset size and test count. Not frame rate.
 - **Performance leftovers** · The glowing dialog titles, the Home mist and stars, and the first board-fill stall are still open.
 - **Mouse drag** · Desktop drags keep the piece under the cursor and add no finger gap. This is by design (AC31), and the owner was told why.
+
+## AC42 Burst Match Expansion update (2026-12-21)
+
+- **Hourglass Relay + Prism Bloom (`f1c2f35`, `d4b7c1d`):** Pink hourglasses arc to the left of Moves, pinch into a white `+` spark, slide a mint-green `+N` (with enlarged `+`) beside the counter, and tick the new count up in glowing mint green with a 4-point star glint before easing to its resting color (`7+` white, `4–6` yellow, `0–3` red). Zero moves displays numeric red `0` (removed `"Resolving…"`).
+- **Burst Match Endless Mode (`dd15774`, `d4b7c1d`):** Replaced the Home `"Coming soon"` pill with playable Moves Survival Endless (20 moves, hourglass sustain, Score + gold-crowned Best HUD, isolated `burst-match.v1` auto-save/resume, Game Over count-up + Peek + Play Again + dedicated arched colorful-crystal `art/poster-match3.webp` Share Score PNG staged for web/Android/Windows).
+- **50 Progressive Levels & Scaling Hourglass Rule (`0c2154e`):** Added scaling hourglass refunds (`N − 2`: `3→+1`, `4→+2`, `5→+3`) across both Endless and Levels, expanded `src/match3/levels.js` to 50 calibrated Proposal 2A levels across 5 chapters (Classic, 3-Color Fiesta with instant constructive dealing, Dominant Gem, Hourglass Rush, Precision Sprint), upgraded `map('match3')` to 50 crystal islands with golden Boss crowns on Levels 10/20/30/40/50, added isolated `burst-match.levels.v1` saves with mid-level Resume, enabled Next (1–49), Map on results, and `CAMPAIGN COMPLETE!` (`data-outcome="complete"`) on Level 50 (`sw.js` `v28-qol23`).
 
 ## AC40 & AC41 update (2026-12-21)
 

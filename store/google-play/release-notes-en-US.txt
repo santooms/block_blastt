@@ -1,18 +1,9 @@
 What's new
-• New block shapes
-• Different starting blocks every Endless game
-• Redesigned early levels
-• Peek button on the results screen
+• New Burst Match mode on Home (swipe or tap the edge arrow to switch)
+• Burst Match Endless: 20-move survival with Share Score poster & auto-resume
+• 50 Burst Match levels across 5 chapters with Boss islands & Resume
+• Scaling extra-move hourglasses (3→+1, 4→+2, 5→+3) with a new glow effect
 
 Improvements
-• Easier block dropping
-• Blocks no longer hidden under your finger
-• Clearer "Out of moves" moment
-• Louder sound
-• Menu picture fills every screen
-
-Performance
-• Much faster loading (about 8× smaller download)
-
-Bug fixes
-• Fixed a box appearing around islands on the map
+• Unified responsive layout across phones, landscape & tablets
+• Peek button on results & separate local saves per mode

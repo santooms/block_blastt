@@ -11,4 +11,6 @@ In Endless, choose the order of three pieces and leave room for the next deal. T
 
 In Levels, explore a map of crystal islands. Each of the 50 challenges has a fixed starting board and a line target. Retry as often as you like.
 
+Switch to Burst Match right from Home for an 8×8 slide-and-match puzzle with its own Endless survival mode, Share Score poster, scaling extra-move hourglasses, and 50 progressive levels across 5 chapters.
+
 Play at your own pace with no timer or ads. Return to an unfinished run and adjust music and sound effects separately.
