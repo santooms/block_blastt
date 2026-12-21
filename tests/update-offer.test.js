@@ -14,7 +14,7 @@ const controlled=page=>page.waitForFunction(()=>navigator.serviceWorker.controll
 async function switchableGame(t){
   const root=new URL('..',import.meta.url)
   const state={version:'a'}
-  const allowed=/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/(?:match3\/)?[a-z]+\.js|src\/match3\/match3\.css|art\/(?:burst-grid|burst-match|burst-match-top|island-base|scenery|sky|poster|results|tiles)\.webp|art\/(?:match3-discs|burst-grid|endless|levels)\.png|art\/voice\/(?:good|great|amazing)\.wav|manifest\.webmanifest|art\/icons\/(?:logo|icon-192|apple-touch-icon)\.png)$/
+  const allowed=/^(?:index\.html|(?:effects|style)\.css|sw\.js|src\/(?:match3\/)?[a-z]+\.js|src\/match3\/match3\.css|art\/(?:burst-grid|burst-match|burst-match-top|island-base|scenery|sky|poster|poster-match3|results|tiles)\.webp|art\/(?:match3-discs|burst-grid|endless|levels)\.png|art\/voice\/(?:good|great|amazing)\.wav|manifest\.webmanifest|art\/icons\/(?:logo|icon-192|apple-touch-icon)\.png)$/
   const server=await new Promise((resolve,reject)=>{
     const s=createServer(async(req,res)=>{
       try{
